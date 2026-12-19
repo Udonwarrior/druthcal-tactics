@@ -358,7 +358,7 @@ export function resolveMove(D, s, u, path, rand = Math.random) {
     for (const o of enemiesOf(s, u)) {
       if (!u.alive) break;
       if (meleeThreat(D, o) && distance(o.c, o.r, u.c, u.r) === 1 && distance(o.c, o.r, nc, nr) > 1) {
-        ev.push({ type: 'note', text: o.name + ' gets a free attack!' });
+        ev.push({ type: 'aoo', uid: o.uid, text: `Attack of opportunity: ${o.name} strikes as ${u.name} pulls away!` });
         ev.push(...useSkill(D, s, o, basicAttack(D, o), u, rand, true));
       }
     }
@@ -367,7 +367,7 @@ export function resolveMove(D, s, u, path, rand = Math.random) {
     let stopped = false;
     for (const o of enemiesOf(s, u)) {
       if (o.fx.spearwall && distance(o.c, o.r, nc, nr) === 1 && distance(o.c, o.r, u.c, u.r) > 1) {
-        ev.push({ type: 'note', text: o.name + "'s spearwall!" });
+        ev.push({ type: 'aoo', uid: o.uid, text: `${o.name}'s spearwall catches ${u.name}!` });
         const r = useSkill(D, s, o, basicAttack(D, o), u, rand, true);
         ev.push(...r);
         if (r.some(e => e.type === 'hit' || e.type === 'death')) { stopped = true; break; }
@@ -380,6 +380,23 @@ export function resolveMove(D, s, u, path, rand = Math.random) {
   }
   checkEnd(s);
   return ev;
+}
+
+// Who would strike a unit walking this path: attacks of opportunity for leaving
+// a melee enemy's reach, and spearwalls next to hexes it steps into.
+export function threatsOnPath(D, s, u, path) {
+  const out = [];
+  let [c, r] = [u.c, u.r];
+  for (const [nc, nr] of path) {
+    for (const o of enemiesOf(s, u)) {
+      if (out.some(x => x.o === o)) continue;
+      const leaving = meleeThreat(D, o) && distance(o.c, o.r, c, r) === 1 && distance(o.c, o.r, nc, nr) > 1;
+      const wall = o.fx.spearwall && distance(o.c, o.r, nc, nr) === 1 && distance(o.c, o.r, c, r) > 1;
+      if (leaving || wall) out.push({ o, kind: wall ? 'spearwall' : 'opportunity', chance: hitChance(D, s, o, u, basicAttack(D, o)).chance });
+    }
+    [c, r] = [nc, nr];
+  }
+  return out;
 }
 
 // ---------------- Enemy AI ----------------

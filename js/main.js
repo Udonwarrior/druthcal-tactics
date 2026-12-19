@@ -124,6 +124,12 @@ function drawOverlay() {
           <polyline points="${pts}" fill="none" stroke="#f6d77a" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round"/>
           <rect x="${x - 22}" y="${y - S - 16}" width="44" height="22" rx="6" fill="#111" fill-opacity=".85"/>
           <text x="${x}" y="${y - S}" text-anchor="middle" font-size="14" font-weight="700" fill="#f6d77a">${n.ap} AP</text>`;
+        for (const t of G.threatsOnPath(D, s, u, G.pathTo(reach, n.c, n.r))) {
+          const [tx, ty] = toPixel(t.o.c, t.o.r, S);
+          o += `<circle cx="${tx}" cy="${ty}" r="${S * 0.95}" fill="none" stroke="#ff4d3d" stroke-width="4" stroke-dasharray="7 4"/>
+            <rect x="${tx - 20}" y="${ty - S - 14}" width="40" height="20" rx="6" fill="#ff4d3d"/>
+            <text x="${tx}" y="${ty - S + 1}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${t.chance}%</text>`;
+        }
       }
     }
   }
@@ -177,6 +183,7 @@ function drawPanel() {
     <div class="actions">
       <button id="btnWait" type="button" ${myTurn && !a.waited && s.turn < s.order.length - 1 ? '' : 'disabled'}>Wait</button>
       <button id="btnEnd" class="primary" type="button" ${myTurn ? '' : 'disabled'}>End turn</button>
+      <button id="btnRound" type="button" ${myTurn ? '' : 'disabled'} title="Every hero still to act this round stands by">End round</button>
     </div>
     <div class="stats">
       ${bar('AP', u === a ? u.ap : 0, D.rules.apPerTurn, '#d9a521')}
@@ -190,6 +197,12 @@ function drawPanel() {
   $('panel').querySelectorAll('.skill').forEach(b => b.onclick = () => chooseSkill(G.skillsOf(D, a)[+b.dataset.i]));
   $('btnWait').onclick = () => { if (G.waitTurn(D, s)) { rec(a.name + ' waits.'); nextTurn(); } };
   $('btnEnd').onclick = () => { G.endTurn(D, s); nextTurn(); };
+  $('btnRound').onclick = () => {
+    const rest = s.order.slice(s.turn).map(i => s.units[i]).filter(x => x.alive && x.side === 'player' && x.morale > 0);
+    s.skipRound = s.round;
+    rec(`Round ${s.round} ended: ${rest.map(x => x.name).join(', ')} stand${rest.length === 1 ? 's' : ''} by.`);
+    G.endTurn(D, s); nextTurn();
+  };
 }
 
 function render() { drawOrder(); drawOverlay(); drawPanel(); }
@@ -230,6 +243,7 @@ async function play(events) {
     else if (e.type === 'moved') { placeToken(u); await wait(200); }
     else if (e.type === 'status' || e.type === 'buff' || e.type === 'stance') { floatText(u, e.text, '#f6d77a'); placeToken(u); await wait(450); }
     else if (e.type === 'note') { rec(e.text); await wait(350); }
+    else if (e.type === 'aoo') { floatText(u, 'Opportunity!', '#ff9a8a'); rec(e.text); await wait(500); }
     else if (e.type === 'morale') { floatText(u, D.rules.morale.states[e.state], e.up ? '#f6d77a' : '#f0a020'); rec(e.text); placeToken(u); await wait(500); }
     else if (e.type === 'fled') { floatText(u, 'Fled', '#ffffff'); rec(e.text); await wait(450); placeToken(u); }
   }
@@ -246,6 +260,7 @@ async function nextTurn() {
   if (s.result) { render(); showResult(); return; }
   const u = G.active(s);
   const auto = u.side === 'enemy' || u.morale === 0;
+  if (!auto && s.skipRound === s.round) { G.endTurn(D, s); render(); await wait(150); return nextTurn(); }
   reach = auto ? new Map() : G.reachable(D, s, u);
   if (!auto) log(`${u.name}'s turn. Move by tapping a hex twice, or pick a skill.`);
   else if (u.side === 'player') log(`${u.name} is fleeing and won't take orders.`);
@@ -312,8 +327,9 @@ function onBoardClick(e) {
   if (!reach.has(k)) { plan = null; render(); return; }
   if (plan !== k) {
     plan = k; render();
-    const leaving = G.enemiesOf(s, a).filter(o => !D.weapons[o.weapon].ranged && Math.abs(o.c - a.c) + Math.abs(o.r - a.r) > 0 && G.inZoc(s, a, a.c, a.r)).length;
-    log(`Move costs ${reach.get(k).ap} AP and ${reach.get(k).fat} fatigue.${leaving ? ' Leaving an enemy draws a free attack.' : ''} Tap again to march.`);
+    const th = G.threatsOnPath(D, s, a, G.pathTo(reach, c, r));
+    const warn = th.map(x => `${x.o.name} (${x.kind === 'spearwall' ? 'spearwall, ' : ''}${x.chance}% to hit)`).join(', ');
+    log(`Move costs ${reach.get(k).ap} AP and ${reach.get(k).fat} fatigue.${th.length ? ` ⚠ ${th.length === 1 ? 'An attack' : th.length + ' attacks'} of opportunity: ${warn}.` : ''} Tap again to march.`);
     return;
   }
   const path = G.pathTo(reach, c, r);
