@@ -23,6 +23,7 @@ aside{display:flex;flex-direction:column;gap:12px}
 #board{display:block;width:100%;height:auto;max-height:calc(100svh - 170px);touch-action:manipulation}
 #board .hex{stroke:#1d2416;stroke-width:1.2}
 #board .tok{transition:transform .13s linear}
+#board .tok image{image-rendering:pixelated}
 #board .reach{fill:#fff;fill-opacity:.18;pointer-events:none}
 #board .reach.zoc{fill:#f0a020;fill-opacity:.3}
 #board .dest{fill:var(--gold);fill-opacity:.5}

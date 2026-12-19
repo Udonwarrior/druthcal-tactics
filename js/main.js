@@ -53,11 +53,13 @@ function drawBoard() {
     const art = tpl(u.id).token;
     return `<g class="tok" id="u${u.uid}" pointer-events="none">
       <clipPath id="clip${u.uid}"><circle r="${R - 1}"/></clipPath>
-      <circle r="${R}" fill="${TEAM[u.side]}"/>
+      <circle r="${R}" fill="${art ? '#2b2620' : TEAM[u.side]}"/>
       ${art ? `<image href="${esc(art)}" x="${-R}" y="${-R * 0.92}" width="${R * 2}" height="${R * 2}" clip-path="url(#clip${u.uid})" preserveAspectRatio="xMidYMid slice"/>`
             : `<text text-anchor="middle" dy="6" font-size="18" font-weight="700" fill="#fff">${esc(u.short)}</text>`}
       <circle class="mring" r="${R}" fill="none" stroke="#111" stroke-width="2"/>
-      ${art ? `<circle r="${R + 2.5}" fill="none" stroke="${TEAM[u.side]}" stroke-width="3"/>` : ''}
+      ${art ? `<circle r="${R + 3}" fill="none" stroke="${TEAM[u.side]}" stroke-width="4"/>
+        <rect x="${R * 0.15}" y="${R * 0.45}" width="${R * 0.95}" height="13" rx="4" fill="#111" fill-opacity=".8"/>
+        <text x="${R * 0.62}" y="${R * 0.45 + 10}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${esc(u.short)}</text>` : ''}
       <rect x="-15" y="${R + 1}" width="30" height="5" rx="2" fill="#111"/>
       <rect class="hpbar" x="-15" y="${R + 1}" width="30" height="5" rx="2" fill="#8fd16a"/>
       ${u.leader ? `<text x="-15" y="-11" text-anchor="middle" font-size="14" fill="#d9a521" stroke="#111" stroke-width="2.5" paint-order="stroke">★</text>` : ''}

@@ -14,7 +14,8 @@
       "initiative": 95,
       "maxFatigue": 110,
       "resolve": 50,
-      "armourFatigue": 1
+      "armourFatigue": 1,
+      "token": "assets/tokens/zenthrax.png"
     },
     {
       "id": "garrick",
@@ -81,7 +82,8 @@
       "initiative": 110,
       "maxFatigue": 110,
       "resolve": 60,
-      "armourFatigue": 0
+      "armourFatigue": 0,
+      "token": "assets/tokens/ting.png"
     }
   ],
   "enemies": [
@@ -102,7 +104,8 @@
       "initiative": 100,
       "maxFatigue": 100,
       "resolve": 55,
-      "armourFatigue": 1
+      "armourFatigue": 1,
+      "token": "assets/tokens/orc-bearer.png"
     },
     {
       "id": "spear1",
@@ -120,7 +123,8 @@
       "initiative": 98,
       "maxFatigue": 100,
       "resolve": 45,
-      "armourFatigue": 1
+      "armourFatigue": 1,
+      "token": "assets/tokens/orc-brute.png"
     },
     {
       "id": "spear2",
@@ -138,7 +142,8 @@
       "initiative": 96,
       "maxFatigue": 100,
       "resolve": 45,
-      "armourFatigue": 1
+      "armourFatigue": 1,
+      "token": "assets/tokens/orc-brute.png"
     },
     {
       "id": "axe",
@@ -155,7 +160,8 @@
       "initiative": 102,
       "maxFatigue": 100,
       "resolve": 45,
-      "armourFatigue": 1
+      "armourFatigue": 1,
+      "token": "assets/tokens/orc-blade.png"
     },
     {
       "id": "mace",
@@ -173,7 +179,8 @@
       "initiative": 97,
       "maxFatigue": 100,
       "resolve": 45,
-      "armourFatigue": 1
+      "armourFatigue": 1,
+      "token": "assets/tokens/orc-brute.png"
     },
     {
       "id": "archer",
@@ -190,7 +197,8 @@
       "initiative": 108,
       "maxFatigue": 100,
       "resolve": 40,
-      "armourFatigue": 0
+      "armourFatigue": 0,
+      "token": "assets/tokens/orc-blade.png"
     }
   ]
 }
