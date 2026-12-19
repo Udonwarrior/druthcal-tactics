@@ -46,14 +46,24 @@ function drawBoard() {
     if (t.t === 'swamp') tiles += [-8, 0, 8].map(dy => `<path d="M${x - 12} ${y + dy} q4 -4 8 0 t8 0 t8 0" fill="none" stroke="#9fb3a0" stroke-opacity=".6" stroke-width="1.6" pointer-events="none"/>`).join('');
     if (t.t === 'rock') tiles += `<polygon points="${x - 13},${y + 9} ${x - 5},${y - 11} ${x + 6},${y - 6} ${x + 14},${y + 9}" fill="#5f5950" pointer-events="none"/>`;
   }
-  const toks = s.units.map(u => `<g class="tok" id="u${u.uid}" pointer-events="none">
-      <circle r="${S * 0.7}" fill="${TEAM[u.side]}" stroke="#111" stroke-width="2"/>
-      <text text-anchor="middle" dy="6" font-size="18" font-weight="700" fill="#fff">${esc(u.short)}</text>
-      <rect x="-15" y="${S * 0.7 + 1}" width="30" height="5" rx="2" fill="#111"/>
-      <rect class="hpbar" x="-15" y="${S * 0.7 + 1}" width="30" height="5" rx="2" fill="#8fd16a"/>
+  // Token art: data/characters.json may give a character a "token" image (a square bust, transparent background).
+  const tpl = id => [...D.characters.squad, ...D.characters.enemies].find(t => t.id === id) || {};
+  const R = S * 0.7;
+  const toks = s.units.map(u => {
+    const art = tpl(u.id).token;
+    return `<g class="tok" id="u${u.uid}" pointer-events="none">
+      <clipPath id="clip${u.uid}"><circle r="${R - 1}"/></clipPath>
+      <circle r="${R}" fill="${TEAM[u.side]}"/>
+      ${art ? `<image href="${esc(art)}" x="${-R}" y="${-R * 0.92}" width="${R * 2}" height="${R * 2}" clip-path="url(#clip${u.uid})" preserveAspectRatio="xMidYMid slice"/>`
+            : `<text text-anchor="middle" dy="6" font-size="18" font-weight="700" fill="#fff">${esc(u.short)}</text>`}
+      <circle class="mring" r="${R}" fill="none" stroke="#111" stroke-width="2"/>
+      ${art ? `<circle r="${R + 2.5}" fill="none" stroke="${TEAM[u.side]}" stroke-width="3"/>` : ''}
+      <rect x="-15" y="${R + 1}" width="30" height="5" rx="2" fill="#111"/>
+      <rect class="hpbar" x="-15" y="${R + 1}" width="30" height="5" rx="2" fill="#8fd16a"/>
       ${u.leader ? `<text x="-15" y="-11" text-anchor="middle" font-size="14" fill="#d9a521" stroke="#111" stroke-width="2.5" paint-order="stroke">★</text>` : ''}
       <g class="badge" display="none"><circle cx="15" cy="-15" r="8" fill="#d9a521" stroke="#111"/><text x="15" y="-11" text-anchor="middle" font-size="11" font-weight="700" fill="#111"></text></g>
-    </g>`).join('');
+    </g>`;
+  }).join('');
   svg.innerHTML = `<g id="tiles">${tiles}</g><g id="overlay" pointer-events="none"></g><g id="units">${toks}</g><g id="fx" pointer-events="none"></g>`;
   s.units.forEach(u => placeToken(u));
   svg.onclick = onBoardClick;
@@ -67,7 +77,7 @@ function placeToken(u, c = u.c, r = u.r) {
   g.style.transform = `translate(${x}px, ${y}px)`;
   g.style.display = u.alive ? '' : 'none';
   g.querySelector('.hpbar').setAttribute('width', Math.max(0, 30 * u.hp / u.maxHp));
-  const ring = g.querySelector('circle');
+  const ring = g.querySelector('.mring');
   ring.setAttribute('stroke', MORALE_STROKE[u.morale]);
   ring.setAttribute('stroke-width', u.morale === 3 ? 2 : 3.5);
   ring.setAttribute('stroke-dasharray', u.morale === 0 ? '5 4' : 'none');
