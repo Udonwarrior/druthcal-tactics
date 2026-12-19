@@ -33,4 +33,5 @@ python3 -m http.server 8000
 - `assets/tokens/*.png`: square portrait busts, shown when the header toggle is set to Busts.
 - `data/characters.json` points each character at its `sprite` and/or `token`. A character with neither shows its initials.
 - `cell` is the sprite's canvas size in px (default 48). Bigger canvases stand taller at the same pixel size: 32 halfling, 48 human, 56 dragonborn, 64 goliath.
-- `height` overrides that and sets how tall a figure stands, relative to a goliath (1.0). Dragonborn 0.92, orc 0.84, human and hobgoblin 0.77, halfling 0.45. PixelLab fills the whole cell for every character, so height has to come from here.
+- PixelLab fills the whole canvas for every character, so canvas size is what sets height. `height` (1.0 = goliath, 0.77 = human) can override it, but then that figure's pixels won't match the others.
+- `human-captain.png` and `human-crossbow.png` are the first two of a human enemy band (line fighter and veteran still to make).

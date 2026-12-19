@@ -39,7 +39,7 @@ function drawBoard() {
   const svg = $('board');
   const w = S * 1.5 * s.cols + S * 0.5, h = Math.sqrt(3) * S * (s.rows + 0.5);
   // Pad top and bottom so tall figures in the first row and name tags in the last row aren't clipped.
-  const pad = artMode === 'figures' ? 24 : 4;
+  const pad = artMode === 'figures' ? 28 : 4;
   svg.setAttribute('viewBox', `0 ${-pad} ${w} ${h + pad * 2}`);
   let tiles = '';
   for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
