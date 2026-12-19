@@ -32,7 +32,7 @@ for (let c = 0; c < N; c++) {
         if (!ok.length || K.squadFull(D, camp) || !K.hire(D, camp, ok[0].id)) break; }
     }
     if (rep.won) wins[b]++;
-    alive[b] += K.living(camp).length;
+    alive[b] += K.active(camp).length;
     lvls[b] += camp.roster.reduce((n, h) => n + h.level, 0) / 5;
     inj[b] += camp.roster.filter(h => h.injuries.length).length;
     stash[b] += camp.stash.length;

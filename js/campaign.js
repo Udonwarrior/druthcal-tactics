@@ -29,15 +29,38 @@ export function startCampaign(D, rand = Math.random) {
   return camp;
 }
 
-export const squadFull = (D, camp) => living(camp).length >= D.campaign.gold.squadMax;
+// Up to squadMax heroes fight; the rest of the roster (up to rosterMax in all) waits on the bench (h.bench).
+export const active = camp => living(camp).filter(h => !h.bench);
+export const benched = camp => living(camp).filter(h => h.bench);
+export const squadFull = (D, camp) => active(camp).length >= D.campaign.gold.squadMax;
+export const rosterFull = (D, camp) => living(camp).length >= (D.campaign.gold.rosterMax ?? D.campaign.gold.squadMax);
 
 export function hire(D, camp, id) {
   const i = (camp.market || []).findIndex(h => h.id === id), h = camp.market?.[i];
-  if (!h || camp.gold < h.base.cost || squadFull(D, camp)) return false;
+  if (!h || camp.gold < h.base.cost || rosterFull(D, camp)) return false;
   camp.gold -= h.base.cost;
   camp.market.splice(i, 1);
+  h.bench = squadFull(D, camp);
   camp.roster.push(h);
   return true;
+}
+
+// Move a hero between the squad and the bench. Joining the squad needs a free place.
+export function setBench(D, camp, id, toBench) {
+  const h = living(camp).find(x => x.id === id);
+  if (!h || !!h.bench === toBench || (!toBench && squadFull(D, camp))) return false;
+  h.bench = toBench;
+  return true;
+}
+
+// Fill empty squad places from the bench, highest level first (after losses, so the next fight isn't short).
+export function fillSquad(D, camp) {
+  const moved = [];
+  for (const h of benched(camp).sort((a, b) => b.xp - a.xp)) {
+    if (squadFull(D, camp)) break;
+    h.bench = false; moved.push(h.id);
+  }
+  return moved;
 }
 
 // What a spare item fetches: weapons, shields and armour by weight class (campaign.json gold.sell).
@@ -107,7 +130,7 @@ export function battleOptions(D, camp) {
   const R = D.campaign.enemyCount, size = between(rand, R[Math.min(n, R.length - 1)]);
   const enemies = rollLineup(D, band, size, rand);
   enemies.forEach(e => { e.melee += bonus; e.ranged += bonus; });
-  return { mode: 'campaign', band, bonus, squad: living(camp).map(h => heroTemplate(D, camp, h)), enemies };
+  return { mode: 'campaign', band, bonus, squad: active(camp).map(h => heroTemplate(D, camp, h)), enemies };
 }
 
 // What a slot can hold, from the stash plus what is worn now.
@@ -171,7 +194,8 @@ export function settle(D, camp, s, rand = Math.random) {
   camp.battle++; won ? camp.wins++ : camp.losses++;
   for (const h of living(camp)) {
     const u = s.units.find(x => x.side === 'player' && x.id === h.id);
-    if (!u) continue;
+    // Benched: rest heals injuries, nothing else changes.
+    if (!u) { h.injuries.forEach(i => { i.battles--; }); h.injuries = h.injuries.filter(i => i.battles > 0); continue; }
     const line = { id: h.id, name: u.name, xp: 0, kills: u.kills || 0, levelUps: 0, fell: false, lost: false, escaped: ran && u.fled, injury: null, healed: [] };
     // Old injuries heal with time.
     h.injuries.forEach(i => { i.battles--; });
@@ -224,6 +248,7 @@ export function settle(D, camp, s, rand = Math.random) {
     camp.gold = (camp.gold || 0) + rep.gold;
   }
   if (D.recruits) restock(D, camp, rand);
+  rep.promoted = fillSquad(D, camp).map(id => baseOf(D, camp.roster.find(h => h.id === id)).name);
   rep.over = camp.over = living(camp).length === 0;
   camp.last = rep;
   return rep;

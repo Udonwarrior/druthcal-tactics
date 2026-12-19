@@ -535,8 +535,9 @@ function reportHtml(rep) {
     (h.injury ? `<span class="inj">${esc(h.injury)}</span>` : h.fell && !h.lost ? '<span>Fell, no lasting injury</span>' : '') +
     (h.healed.length ? `<span class="heal">${esc(h.healed.join(', '))} healed</span>` : '') + '</li>').join('');
   const loot = rep.won ? `<p class="loot">${rep.gold ? `<b>Pay:</b> ${rep.gold} gold. ` : ''}${rep.loot.length ? '<b>Loot:</b> ' + rep.loot.map(k => esc(K.itemName(D, k))).join(', ') : 'No usable gear dropped this time.'}</p>` : '';
+  const promo = rep.promoted?.length ? `<p class="loot">From the bench into the squad: ${esc(rep.promoted.join(', '))}.</p>` : '';
   const over = rep.over ? `<p class="loot inj">Dunmarrow's Best are no more. The campaign is over.</p>` : '';
-  return `<ul class="report">${heroes}</ul>${loot}${over}`;
+  return `<ul class="report">${heroes}</ul>${loot}${promo}${over}`;
 }
 
 // ---------- campaign camp ----------
@@ -595,6 +596,9 @@ function heroCard(h, locked) {
     ${inj ? `<ul class="injs">${inj}</ul>` : ''}${boost}
     <div class="gear">${sel('weapon', 'Weapon')}${sel('offHand', 'Off hand')}${sel('armour', 'Armour')}</div>
     <p class="anote">${esc(ar.name)}: weight ${wt}. ${esc(D.armour.classes[ar.class].text)}</p>
+    ${h.bench
+      ? `<button type="button" class="benchBtn" data-bench="${h.id}" data-to="squad"${locked || K.squadFull(D, camp) ? ' disabled' : ''}>${K.squadFull(D, camp) ? 'Squad is full' : 'Bring into the squad'}</button>`
+      : `<button type="button" class="benchBtn" data-bench="${h.id}" data-to="bench"${locked ? ' disabled' : ''}>Move to the bench</button>`}
   </article>`;
 }
 
@@ -607,7 +611,7 @@ function drawCamp() {
     $('campBody').innerHTML = `<ul class="intro">
       <li><b>XP, perks and levels.</b> Kills and wins earn XP. Each level you pick a perk, like Evasive or Shield Expert, and a stat boost.</li>
       <li><b>Hold the field or lose them.</b> Win, and a hero who fell survives, half the time with an injury for the next two battles. Flee or lose, and whoever fell is left on the field for good.</li>
-      <li><b>Gold and recruits.</b> Wins pay gold, more for bigger fights, and spare loot sells. Hire recruits in camp to fill the squad back up to five.</li>
+      <li><b>Gold and recruits.</b> Wins pay gold, more for bigger fights, and spare loot sells. Hire recruits in camp: up to 11 in the roster, and you pick 5 for each battle. The rest wait on the bench, where injuries heal.</li>
       <li><b>Flee.</b> In battle, Flee sends everyone still standing running for the edge. The enemy keeps attacking, and nobody earns XP.</li>
       <li><b>Loot.</b> Wins drop the weapons, shields and armour of fallen enemies. Equip them here between battles.</li>
       <li><b>Harder fights.</b> You face hobgoblins or sellswords in a different mix each time. The camp scouts each fight first: 4 to 7 enemies early on, more later, and they gain skill every battle.</li></ul>`;
@@ -631,21 +635,25 @@ function drawCamp() {
   const stash = camp.stash.length
     ? camp.stash.map(k => `<li>${esc(itemLabel(k))}<button type="button" class="sell" data-sell="${k}"${live ? ' disabled' : ''}>Sell ${K.sellPrice(D, k)}g</button></li>`).join('')
     : '<li class="none">Nothing yet. Wins drop enemy gear.</li>';
-  $('campBody').innerHTML = `<p class="gold">Gold: <b>${camp.gold ?? 0}</b> · Squad ${K.living(camp).length} of ${D.campaign.gold.squadMax}</p>
-    <div class="roster">${K.living(camp).map(h => heroCard(h, live)).join('')}</div>
+  const G$ = D.campaign.gold, sq = K.active(camp), bn = K.benched(camp);
+  $('campBody').innerHTML = `<p class="gold">Gold: <b>${camp.gold ?? 0}</b> · Squad ${sq.length} of ${G$.squadMax} · Bench ${bn.length} of ${G$.rosterMax - G$.squadMax}</p>
+    <h3 class="rhead">Squad <span>fights the next battle</span></h3>
+    <div class="roster">${sq.map(h => heroCard(h, live)).join('') || '<p class="none">Nobody. Bring someone in from the bench.</p>'}</div>
+    ${bn.length ? `<h3 class="rhead">Bench <span>rests: injuries heal, no XP</span></h3><div class="roster bench">${bn.map(h => heroCard(h, live)).join('')}</div>` : ''}
     <section class="stash"><h3>Spare gear</h3><ul>${stash}</ul></section>
     ${marketHtml(live)}${memorial}`;
   const picks = K.living(camp).reduce((n, h) => n + h.pending.length, 0);
-  $('campFight').textContent = live ? 'Back to battle' : `Fight battle ${camp.battle + 1}` + (picks ? ` (${picks} pick${picks > 1 ? 's' : ''} waiting)` : '');
+  $('campFight').textContent = live ? 'Back to battle' : !sq.length ? 'Pick a squad first' : `Fight battle ${camp.battle + 1}` + (picks ? ` (${picks} pick${picks > 1 ? 's' : ''} waiting)` : '');
+  $('campFight').disabled = !live && !sq.length;
 }
 
 // Recruits for hire: rolled after every battle. Hiring needs the gold and a free place in the squad.
 function marketHtml(live) {
-  const full = K.squadFull(D, camp), list = camp.market || [];
+  const full = K.rosterFull(D, camp), list = camp.market || [];
   if (!list.length) return '';
   const cards = list.map(h => {
     const b = h.base, ar = D.armour.pieces[b.armour], w = D.weapons[b.weapon], off = b.offHand ? ' + ' + D.weapons[b.offHand].name : '';
-    const why = live ? 'After the battle' : full ? 'Squad is full' : camp.gold < b.cost ? `Need ${b.cost - camp.gold} more gold` : '';
+    const why = live ? 'After the battle' : full ? `Roster is full (${D.campaign.gold.rosterMax})` : camp.gold < b.cost ? `Need ${b.cost - camp.gold} more gold` : '';
     const tr = b.traits.map(id => `<span class="trait" title="${esc(D.traits[id].text)}">${esc(D.traits[id].name)}</span>`).join('');
     return `<article class="recruit">
       <svg class="pt" viewBox="0 0 48 48" aria-hidden="true"><image href="${esc(b.sprite)}" width="384" height="48" class="standin"/></svg>
@@ -679,6 +687,8 @@ $('campBody').addEventListener('click', e => {
   const sell = e.target.closest('button[data-sell]'), hire = e.target.closest('button[data-hire]');
   if (sell && !campBattleLive()) { K.sell(D, camp, sell.dataset.sell); saveCamp(); drawCamp(); return; }
   if (hire && !campBattleLive()) { K.hire(D, camp, hire.dataset.hire); saveCamp(); drawCamp(); return; }
+  const bench = e.target.closest('button[data-bench]');
+  if (bench && !campBattleLive()) { K.setBench(D, camp, bench.dataset.bench, bench.dataset.to === 'bench'); saveCamp(); drawCamp(); return; }
   const b = e.target.closest('button[data-pick]');
   if (!b) return;
   K.choose(D, camp, b.dataset.hero, b.dataset.kind, b.dataset.pick);
@@ -687,6 +697,7 @@ $('campBody').addEventListener('click', e => {
 $('campFight').onclick = () => {
   if (!camp || camp.over) { camp = K.startCampaign(D); saveCamp(); headerBtns(); drawCamp(); return; }
   if (campBattleLive()) { closeCamp(); return; }
+  if (!K.active(camp).length) return;
   $('camp').hidden = true;
   busy = false;
   s = G.newMatch(D, randomSeed(), K.battleOptions(D, camp));

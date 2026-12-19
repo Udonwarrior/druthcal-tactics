@@ -121,6 +121,8 @@ aside{display:flex;flex-direction:column;gap:12px}
 .recruit h4{margin:0;font-size:16px}.recruit h4 span{font-weight:400;color:var(--mute);font-size:14px}
 .recruit p{margin:0}.rgear{font-size:13px;color:var(--mute)}.rgear .trait{margin-left:4px}
 .recruit .hire{grid-column:1 / -1;min-height:36px}
+.rhead{margin:4px 0 6px}.rhead span{font:400 14px 'Alegreya Sans',sans-serif;color:var(--mute);margin-left:6px}
+.roster.bench .hero{border-style:dashed;opacity:.92}.benchBtn{min-height:36px;font-size:14px}
 button.link{background:none;border:0;min-height:32px;padding:0;color:var(--mute);font-weight:500;text-decoration:underline}
 
 /* Phone and narrow screens: board edge to edge, compact controls pinned to the bottom. */

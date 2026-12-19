@@ -23,7 +23,7 @@
   "lostOnDefeat": true,
   "injuryChance": 0.5,
   "injuryBattles": 2,
-  "gold": { "start": 100, "perWin": 30, "perEnemy": 12, "squadMax": 5, "market": 3,
+  "gold": { "start": 100, "perWin": 30, "perEnemy": 12, "squadMax": 5, "rosterMax": 11, "market": 3,
             "sell": { "weapon": 25, "offHand": 15, "light": 15, "medium": 30, "heavy": 45 } },
   "loot": { "rollsOnWin": [1, 3], "dropChance": 0.75 },
   "enemyCount": [[4, 7], [4, 7], [4, 7], [5, 8], [5, 8], [5, 8], [6, 9]],
