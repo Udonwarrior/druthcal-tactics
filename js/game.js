@@ -1,4 +1,4 @@
-import { key, neighbors, distance } from './hex.js';
+import { key, neighbors, distance, line } from './hex.js';
 import { generateMap, place } from './mapgen.js';
 
 // Pure game rules. State is plain JSON so it can be snapshotted and restored.
@@ -17,13 +17,13 @@ export function newMatch(D, seed) {
     melee: tpl.melee, ranged: tpl.ranged, meleeDef: tpl.meleeDef, rangedDef: tpl.rangedDef,
     initiative: tpl.initiative, maxFatigue: tpl.maxFatigue, fatigue: 0, resolve: tpl.resolve,
     armourFatigue: tpl.armourFatigue || 0, morale: D.rules.morale.start,
-    ap: 0, c, r, alive: true, startedRound: 0, waited: false
+    ap: 0, c, r, alive: true, startedRound: 0, waited: false, fx: {}
   });
   const units = [
     ...D.characters.squad.map((t, i) => mk(t, 'player', pSpots[i])),
     ...D.characters.enemies.map((t, i) => mk(t, 'enemy', eSpots[i]))
   ];
-  const s = { seed, cols: map.cols, rows: map.rows, tiles: map.tiles, units, round: 0, order: [], turn: 0, elapsed: 0, log: [] };
+  const s = { seed, cols: map.cols, rows: map.rows, tiles: map.tiles, units, round: 0, order: [], turn: 0, elapsed: 0, result: null };
   startRound(D, s);
   return s;
 }
@@ -48,9 +48,15 @@ function beginTurn(D, s) {
   u.startedRound = s.round;
   u.ap = D.rules.apPerTurn;
   u.fatigue = Math.max(0, u.fatigue - D.rules.fatigueRecoveryPerTurn);
+  // Stances last until the owner's next turn.
+  delete u.fx.riposte; delete u.fx.spearwall; delete u.fx.shieldwall;
+  s.units.forEach(o => { if (o.fx.wardBy === u.uid) delete o.fx.wardBy; });
+  if (u.fx.dazed) { u.ap = Math.floor(u.ap / 2); delete u.fx.dazed; }
 }
 
 export function endTurn(D, s) {
+  const u = active(s);
+  if (u.fx.blind) delete u.fx.blind; // blindness lasts until the end of the victim's next turn
   s.turn++;
   while (s.turn < s.order.length && !s.units[s.order[s.turn]].alive) s.turn++;
   if (s.turn >= s.order.length) startRound(D, s); else beginTurn(D, s);
@@ -131,4 +137,236 @@ export function aiMove(D, s, u) {
     if (sc < bestScore) { best = n; bestScore = sc; }
   }
   return best ? { dest: best, path: pathTo(reach, best.c, best.r) } : null;
+}
+
+// ---------------- Combat ----------------
+
+export const tileOf = (s, u) => s.tiles[key(u.c, u.r)];
+export const hasShield = u => u.offHand === 'shield' && !u.fx.shieldBroken;
+
+export function skillsOf(D, u) {
+  const w = D.weapons[u.weapon], off = u.offHand ? D.weapons[u.offHand] : null;
+  return [...w.skills.map(k => ({ ...k, src: u.weapon })), ...(off ? off.skills.map(k => ({ ...k, src: u.offHand })) : [])];
+}
+
+export function canAfford(u, k) {
+  return u.ap >= k.ap && u.fatigue + k.fatigue + u.armourFatigue <= u.maxFatigue;
+}
+
+const isAttack = k => k.range > 0 && k.targets !== 'ally';
+const dealsDamage = k => isAttack(k) && !['knockBack', 'hook', 'splitShield'].includes(k.effect);
+
+// Valid target units for a skill from the attacker's current hex.
+export function targetsFor(D, s, u, k) {
+  if (k.range === 0) return [u];
+  return s.units.filter(o => {
+    if (!o.alive || o === u) return false;
+    const ally = o.side === u.side;
+    if ((k.targets === 'ally') !== ally) return false;
+    const d = distance(u.c, u.r, o.c, o.r);
+    const max = u.fx.blind ? Math.min(k.range, D.weapons.blinded.maxTargetRange) : k.range;
+    if (d < (k.minRange || 1) || d > max) return false;
+    if (k.effect === 'hook' && d !== 2) return false;
+    if (k.effect === 'splitShield' && !hasShield(o)) return false;
+    if (s.units.some(x => x.alive && x !== u && x !== o && x.c === o.c && x.r === o.r)) return false;
+    return true;
+  });
+}
+
+const moraleMod = (D, u) => u.morale === 2 ? D.rules.morale.wavering : u.morale === 1 ? D.rules.morale.breaking : 0;
+
+// Returns {chance, parts:[[label, value]...]}
+export function hitChance(D, s, a, t, k) {
+  const R = D.rules, w = D.weapons[a.weapon], ranged = !!w.ranged;
+  const parts = [[ranged ? 'Ranged skill' : 'Melee skill', ranged ? a.ranged : a.melee]];
+  if (k.hitBonus) parts.push([k.name, k.hitBonus]);
+  parts.push(['Defence', -(ranged ? t.rangedDef : t.meleeDef)]);
+  if (hasShield(t)) {
+    const sh = D.weapons.shield, v = ranged ? sh.rangedDefence : sh.meleeDefence;
+    parts.push([t.fx.shieldwall ? 'Shieldwall' : 'Shield', -(t.fx.shieldwall ? v * 2 : v)]);
+  }
+  if (t.fx.wardBy !== undefined) parts.push(['Ward', -D.weapons.ward.defenceBonus]);
+  const ter = D.terrain[tileOf(s, t).t];
+  if (!ranged && ter.meleeDefence) parts.push([ter.name, -ter.meleeDefence]);
+  const ha = tileOf(s, a).h, ht = tileOf(s, t).h;
+  if (ha > ht) parts.push(['High ground', R.heightBonus]); else if (ha < ht) parts.push(['Low ground', -R.heightBonus]);
+  if (!ranged) {
+    const helpers = neighbors(t.c, t.r, s.cols, s.rows).map(([c, r]) => unitAt(s, c, r)).filter(o => o && o !== a && o.side === a.side).length;
+    if (helpers) parts.push(['Surrounded', helpers * R.surroundBonusPerAlly]);
+  } else {
+    const d = distance(a.c, a.r, t.c, t.r);
+    if (!k.noFalloff && d > 2) parts.push(['Distance', -(d - 2) * R.bowFalloffPerHexBeyond2]);
+    const blocked = line(a.c, a.r, t.c, t.r).some(([c, r]) => { const tl = s.tiles[key(c, r)]; return tl && (D.terrain[tl.t].blocksSight || unitAt(s, c, r)); });
+    if (blocked) parts.push(['Obstructed', -R.bowObstructionPenalty]);
+  }
+  if (a.fx.blind) parts.push(['Blinded', -D.weapons.blinded.hitPenalty]);
+  if (moraleMod(D, a)) parts.push([R.morale.states[a.morale], moraleMod(D, a)]);
+  if (moraleMod(D, t)) parts.push(['Target ' + R.morale.states[t.morale].toLowerCase(), -moraleMod(D, t)]);
+  const raw = parts.reduce((n, p) => n + p[1], 0);
+  return { chance: Math.max(R.hitChanceMin, Math.min(R.hitChanceMax, Math.round(raw))), parts };
+}
+
+// Damage from one roll against one hit location. Mutates nothing.
+export function damageFor(D, a, t, k, roll, head) {
+  const w = D.weapons[a.weapon];
+  let dmg = roll * (1 + (k.damageBonus || 0));
+  if (head) dmg *= k.headMultiplier || D.rules.headDamageMultiplier;
+  const armour = head ? t.head : t.body;
+  if (armour <= 0) return { hp: Math.round(dmg), armour: 0 };
+  const armourHit = dmg * w.armourDamage;
+  const armourLoss = Math.min(armour, armourHit);
+  const overflow = (armourHit - armourLoss) / w.armourDamage; // part of the blow left once armour breaks
+  const hp = dmg * w.pierce + overflow * (1 - w.pierce);
+  return { hp: Math.round(hp), armour: Math.round(armourLoss) };
+}
+
+export function preview(D, s, a, t, k) {
+  const hc = hitChance(D, s, a, t, k);
+  if (!dealsDamage(k)) return { ...hc };
+  const [lo, hi] = D.weapons[a.weapon].damage;
+  const min = damageFor(D, a, t, k, lo, false), max = damageFor(D, a, t, k, hi, false);
+  return { ...hc, hpMin: min.hp, hpMax: max.hp, armMin: min.armour, armMax: max.armour };
+}
+
+function emptyPassable(D, s, c, r) {
+  return c >= 0 && r >= 0 && c < s.cols && r < s.rows && D.terrain[s.tiles[key(c, r)].t].passable && !unitAt(s, c, r);
+}
+
+function checkEnd(s) {
+  if (s.result) return;
+  const alive = side => s.units.some(u => u.alive && u.side === side);
+  if (!alive('enemy')) s.result = 'win';
+  else if (!alive('player')) s.result = 'lose';
+}
+
+// Resolve one use of a skill. Returns a list of events for the UI.
+export function useSkill(D, s, a, k, t, rand = Math.random, free = false) {
+  const ev = [];
+  if (!free) { a.ap -= k.ap; a.fatigue += k.fatigue + a.armourFatigue; }
+  if (k.range === 0) { a.fx[k.effect] = true; ev.push({ type: 'stance', uid: a.uid, text: k.name }); return ev; }
+  if (k.effect === 'ward') { t.fx.wardBy = a.uid; ev.push({ type: 'buff', uid: t.uid, text: 'Ward' }); return ev; }
+
+  const { chance } = hitChance(D, s, a, t, k);
+  const hit = rand() * 100 < chance;
+  if (!hit) { ev.push({ type: 'miss', from: a.uid, uid: t.uid, chance }); }
+  else if (!dealsDamage(k)) {
+    ev.push({ type: 'hit', from: a.uid, uid: t.uid, chance, hp: 0, armour: 0, text: k.name });
+    if (k.effect === 'splitShield') t.fx.shieldBroken = true;
+    if (k.effect === 'knockBack') push(D, s, a, t, ev);
+    if (k.effect === 'hook') {
+      const spot = neighbors(a.c, a.r, s.cols, s.rows).filter(([c, r]) => emptyPassable(D, s, c, r))
+        .sort((p, q) => distance(p[0], p[1], t.c, t.r) - distance(q[0], q[1], t.c, t.r))[0];
+      if (spot && distance(spot[0], spot[1], t.c, t.r) === 1) { [t.c, t.r] = spot; ev.push({ type: 'moved', uid: t.uid }); }
+    }
+  } else {
+    const [lo, hi] = D.weapons[a.weapon].damage;
+    const roll = lo + Math.floor(rand() * (hi - lo + 1));
+    const head = rand() * 100 < D.rules.headHitChance;
+    const d = damageFor(D, a, t, k, roll, head);
+    if (head) t.head = Math.max(0, t.head - d.armour); else t.body = Math.max(0, t.body - d.armour);
+    t.hp = Math.max(0, t.hp - d.hp);
+    ev.push({ type: 'hit', from: a.uid, uid: t.uid, chance, hp: d.hp, armour: d.armour, head });
+    if (t.hp <= 0) { t.alive = false; ev.push({ type: 'death', uid: t.uid }); }
+    else {
+      if (k.effect === 'daze') { t.fx.dazed = true; ev.push({ type: 'status', uid: t.uid, text: 'Dazed' }); }
+      if (k.effect === 'blind' && rand() * 100 < k.effectChance) { t.fx.blind = true; ev.push({ type: 'status', uid: t.uid, text: 'Blinded' }); }
+      if (k.effect === 'stagger') { t.fatigue = Math.min(t.maxFatigue, t.fatigue + 15); push(D, s, a, t, ev); }
+    }
+  }
+  // Riposte: the defender strikes back at a melee attacker.
+  if (!free && t.alive && a.alive && t.fx.riposte && !D.weapons[a.weapon].ranged && distance(a.c, a.r, t.c, t.r) === 1) {
+    ev.push({ type: 'note', text: t.name + ' ripostes!' });
+    ev.push(...useSkill(D, s, t, basicAttack(D, t), a, rand, true));
+  }
+  checkEnd(s);
+  return ev;
+}
+
+function push(D, s, a, t, ev) {
+  const away = neighbors(t.c, t.r, s.cols, s.rows)
+    .filter(([c, r]) => emptyPassable(D, s, c, r) && distance(c, r, a.c, a.r) > distance(t.c, t.r, a.c, a.r));
+  if (away.length) { [t.c, t.r] = away[0]; ev.push({ type: 'moved', uid: t.uid }); }
+}
+
+// The plain strike a weapon uses for free attacks.
+export function basicAttack(D, u) {
+  return D.weapons[u.weapon].skills.find(k => dealsDamage(k));
+}
+
+const meleeThreat = (D, o) => !D.weapons[o.weapon].ranged && o.alive;
+
+// Walk a path one hex at a time: leaving an enemy's zone of control draws free attacks,
+// and stepping next to a spearwall draws one that stops the move on a hit.
+export function resolveMove(D, s, u, path, rand = Math.random) {
+  const ev = [];
+  for (const [nc, nr] of path) {
+    const cost = stepCost(D, s, [u.c, u.r], [nc, nr]);
+    // Free attacks from enemies we are walking away from.
+    for (const o of enemiesOf(s, u)) {
+      if (!u.alive) break;
+      if (meleeThreat(D, o) && distance(o.c, o.r, u.c, u.r) === 1 && distance(o.c, o.r, nc, nr) > 1) {
+        ev.push({ type: 'note', text: o.name + ' gets a free attack!' });
+        ev.push(...useSkill(D, s, o, basicAttack(D, o), u, rand, true));
+      }
+    }
+    if (!u.alive) break;
+    // Spearwalls next to the hex we are entering.
+    let stopped = false;
+    for (const o of enemiesOf(s, u)) {
+      if (o.fx.spearwall && distance(o.c, o.r, nc, nr) === 1 && distance(o.c, o.r, u.c, u.r) > 1) {
+        ev.push({ type: 'note', text: o.name + "'s spearwall!" });
+        const r = useSkill(D, s, o, basicAttack(D, o), u, rand, true);
+        ev.push(...r);
+        if (r.some(e => e.type === 'hit' || e.type === 'death')) { stopped = true; break; }
+      }
+    }
+    if (stopped || !u.alive) break;
+    u.ap -= cost.ap; u.fatigue += cost.fat + u.armourFatigue;
+    u.c = nc; u.r = nr;
+    ev.push({ type: 'step', uid: u.uid, c: nc, r: nr });
+  }
+  checkEnd(s);
+  return ev;
+}
+
+// ---------------- Enemy AI ----------------
+// Attack the best target in reach; otherwise move to the hex that gives the best attack next, or close in.
+
+function bestAttack(D, s, u) {
+  let best = null;
+  for (const k of skillsOf(D, u)) {
+    if (!dealsDamage(k) || k.effect === 'hook' || !canAfford(u, k)) continue;
+    for (const t of targetsFor(D, s, u, k)) {
+      const p = preview(D, s, u, t, k);
+      const score = p.chance * ((p.hpMin + p.hpMax) / 2 + 2) * (t.hp < 25 ? 1.5 : 1);
+      if (!best || score > best.score) best = { k, t, score };
+    }
+  }
+  return best;
+}
+
+export function aiStep(D, s, u) {
+  if (s.result) return null;
+  const atk = bestAttack(D, s, u);
+  if (atk) return { kind: 'attack', ...atk };
+  if (u.moved) return null;
+  const reach = reachable(D, s, u);
+  const foes = enemiesOf(s, u);
+  if (!foes.length) return null;
+  const ranged = D.weapons[u.weapon].ranged;
+  const at = (c, r) => { const o = { ...u, c, r, ap: u.ap - (reach.get(key(c, r))?.ap || 0) }; return o; };
+  let bestNode = null, bestScore = -Infinity;
+  for (const n of reach.values()) {
+    const ghost = at(n.c, n.r);
+    const orig = [u.c, u.r];
+    u.c = n.c; u.r = n.r; const ap0 = u.ap; u.ap = ghost.ap;
+    const a = bestAttack(D, s, u);
+    u.c = orig[0]; u.r = orig[1]; u.ap = ap0;
+    const near = Math.min(...foes.map(f => distance(n.c, n.r, f.c, f.r)));
+    const score = (a ? 1000 + a.score : 0) - near * 10 - (s.tiles[key(n.c, n.r)].t === 'swamp' ? 15 : 0) - (ranged && near < 2 ? 200 : 0);
+    if (score > bestScore) { bestScore = score; bestNode = n; }
+  }
+  const here = Math.min(...foes.map(f => distance(u.c, u.r, f.c, f.r)));
+  if (!bestNode || (bestScore < 1000 && -here * 10 >= bestScore)) return null;
+  return { kind: 'move', path: pathTo(reach, bestNode.c, bestNode.r) };
 }

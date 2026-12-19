@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Druthcal Tactics</title>
-<meta name="claude:search" content="A turn-based squad tactics skirmish on a hex battlefield: five named heroes against a band of hobgoblins. Tap a character's highlighted hexes to move with action points and fatigue; each match uses a random map. Earthy fantasy board with coloured tokens, a turn-order strip and a character panel, in the style of a mercenary tactics game.">
+<meta name="claude:search" content="A turn-based squad tactics skirmish on a hex battlefield: five named heroes against a band of hobgoblins. Move with action points, pick weapon skills, and read hit chances before every strike; each match uses a random map. Earthy fantasy board with coloured tokens, a turn-order strip and a character panel, in the style of a mercenary tactics game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -21,7 +21,8 @@
   <aside id="panel"></aside>
 </main>
 <p id="log" aria-live="polite">Loading the battlefield…</p>
-<p class="note">v0.1 stage 1: movement only. Attacks, AI combat and morale arrive in the next stages.</p>
+<div id="result" hidden><div class="card"><h2 id="resultTitle"></h2><p id="resultText"></p><button id="again" class="primary" type="button">New match</button></div></div>
+<p class="note">v0.1 stage 2: movement and combat. Morale arrives in stage 4. Badges on tokens: B blinded, D dazed, R riposte, W spearwall, S shieldwall, + warded.</p>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

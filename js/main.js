@@ -1,14 +1,15 @@
-import { key, toPixel, corners, neighbors } from './hex.js';
+import { key, toPixel, corners } from './hex.js';
 import * as G from './game.js';
 
 const S = 30;                         // hex radius in SVG units
-const NS = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
 const esc = v => String(v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const TERRAIN_FILL = { grass: '#6b8a3e', forest: '#3d6332', swamp: '#56614a', rock: '#8a8378' };
 const TEAM = { player: '#c0392b', enemy: '#2f6aa3' };
+const wait = ms => new Promise(r => setTimeout(r, ms));
 
-let D, s, reach = new Map(), preview = null, inspect = null, busy = false, armed = false;
+// UI state (not saved): planned move, chosen skill, previewed target, inspected unit.
+let D, s, reach = new Map(), plan = null, skill = null, aim = null, inspect = null, busy = false, armed = false;
 
 async function load() {
   const get = n => fetch('data/' + n + '.json').then(r => r.json());
@@ -16,14 +17,16 @@ async function load() {
   D = { rules, terrain, weapons, characters };
   const hot = window.claude?.hot;
   hot?.snapshot(() => ({ s }));
-  const start = d => { s = d?.s || G.newMatch(D, randomSeed()); boot(); };
+  const start = d => { s = d?.s?.units?.[0]?.fx ? d.s : G.newMatch(D, randomSeed()); boot(); };
   hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 }
 const randomSeed = () => 1 + Math.floor(Math.random() * 99999);
 
 function boot() {
+  $('result').hidden = true;
   drawBoard();
   $('mapno').textContent = 'Map #' + s.seed;
+  if (s.result) { showResult(); return; }
   if (G.active(s).side === 'enemy') log('The hobgoblins move first.');
   nextTurn();
 }
@@ -44,52 +47,74 @@ function drawBoard() {
   }
   const toks = s.units.map(u => `<g class="tok" id="u${u.uid}" pointer-events="none">
       <circle r="${S * 0.62}" fill="${TEAM[u.side]}" stroke="#111" stroke-width="2"/>
-      <text text-anchor="middle" dy="5" font-size="15" font-weight="700" fill="#fff" font-family="Alegreya Sans, sans-serif">${esc(u.short)}</text>
+      <text text-anchor="middle" dy="5" font-size="15" font-weight="700" fill="#fff">${esc(u.short)}</text>
       <rect x="-15" y="${S * 0.62 + 2}" width="30" height="5" rx="2" fill="#111"/>
       <rect class="hpbar" x="-15" y="${S * 0.62 + 2}" width="30" height="5" rx="2" fill="#8fd16a"/>
+      <g class="badge" display="none"><circle cx="15" cy="-15" r="8" fill="#d9a521" stroke="#111"/><text x="15" y="-11" text-anchor="middle" font-size="11" font-weight="700" fill="#111"></text></g>
     </g>`).join('');
-  svg.innerHTML = `<g id="tiles">${tiles}</g><g id="overlay"></g><g id="units">${toks}</g><g id="fx"></g>`;
-  s.units.forEach(placeToken);
+  svg.innerHTML = `<g id="tiles">${tiles}</g><g id="overlay" pointer-events="none"></g><g id="units">${toks}</g><g id="fx" pointer-events="none"></g>`;
+  s.units.forEach(u => placeToken(u));
   svg.onclick = onBoardClick;
 }
 
-function placeToken(u) {
+const BADGES = [['blind', 'B'], ['dazed', 'D'], ['riposte', 'R'], ['spearwall', 'W'], ['shieldwall', 'S'], ['wardBy', '+']];
+function placeToken(u, c = u.c, r = u.r) {
   const g = $('u' + u.uid);
   if (!g) return;
-  const [x, y] = toPixel(u.c, u.r, S);
+  const [x, y] = toPixel(c, r, S);
   g.style.transform = `translate(${x}px, ${y}px)`;
   g.style.display = u.alive ? '' : 'none';
-  g.querySelector('.hpbar').setAttribute('width', 30 * u.hp / u.maxHp);
+  g.querySelector('.hpbar').setAttribute('width', Math.max(0, 30 * u.hp / u.maxHp));
+  const b = BADGES.find(([f]) => u.fx[f] !== undefined);
+  g.querySelector('.badge').setAttribute('display', b ? '' : 'none');
+  if (b) g.querySelector('.badge text').textContent = b[1];
+}
+const placeAll = () => s.units.forEach(u => placeToken(u));
+
+function floatText(u, text, color) {
+  const [x, y] = toPixel(u.c, u.r, S);
+  const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  Object.entries({ x, y: y - S * 0.7, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 700, fill: color, stroke: '#111', 'stroke-width': 3, 'paint-order': 'stroke', class: 'float' }).forEach(([k, v]) => t.setAttribute(k, v));
+  t.textContent = text;
+  $('fx').appendChild(t);
+  setTimeout(() => t.remove(), 1100);
 }
 
 function drawOverlay() {
   const u = G.active(s);
   let o = '';
   const [ax, ay] = toPixel(u.c, u.r, S);
-  o += `<circle class="ring" cx="${ax}" cy="${ay}" r="${S * 0.8}"/>`;
-  if (u.side === 'player' && !busy) {
-    for (const n of reach.values()) {
-      const [x, y] = toPixel(n.c, n.r, S);
-      o += `<polygon class="reach${G.inZoc(s, u, n.c, n.r) ? ' zoc' : ''}" points="${corners(x, y, S - 2)}"/>`;
-    }
-    if (preview) {
-      const n = reach.get(preview);
-      const pts = [[u.c, u.r], ...G.pathTo(reach, n.c, n.r)].map(([c, r]) => toPixel(c, r, S).join(',')).join(' ');
-      const [x, y] = toPixel(n.c, n.r, S);
-      o += `<polygon class="dest" points="${corners(x, y, S - 2)}" pointer-events="none"/>
-        <polyline points="${pts}" fill="none" stroke="#f6d77a" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round"/>
-        <rect x="${x - 22}" y="${y - S - 16}" width="44" height="22" rx="6" fill="#111" fill-opacity=".85"/>
-        <text x="${x}" y="${y - S}" text-anchor="middle" font-size="14" font-weight="700" fill="#f6d77a" font-family="Alegreya Sans, sans-serif">${n.ap} AP</text>`;
+  if (!s.result) o += `<circle class="ring" cx="${ax}" cy="${ay}" r="${S * 0.8}"/>`;
+  if (u.side === 'player' && !busy && !s.result) {
+    if (skill) {
+      for (const t of G.targetsFor(D, s, u, skill)) {
+        const [x, y] = toPixel(t.c, t.r, S);
+        o += `<polygon class="target${aim === t.uid ? ' on' : ''}" points="${corners(x, y, S - 3)}"/>`;
+      }
+    } else {
+      for (const n of reach.values()) {
+        const [x, y] = toPixel(n.c, n.r, S);
+        o += `<polygon class="reach${G.inZoc(s, u, n.c, n.r) ? ' zoc' : ''}" points="${corners(x, y, S - 2)}"/>`;
+      }
+      if (plan) {
+        const n = reach.get(plan);
+        const pts = [[u.c, u.r], ...G.pathTo(reach, n.c, n.r)].map(([c, r]) => toPixel(c, r, S).join(',')).join(' ');
+        const [x, y] = toPixel(n.c, n.r, S);
+        o += `<polygon class="dest" points="${corners(x, y, S - 2)}"/>
+          <polyline points="${pts}" fill="none" stroke="#f6d77a" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round"/>
+          <rect x="${x - 22}" y="${y - S - 16}" width="44" height="22" rx="6" fill="#111" fill-opacity=".85"/>
+          <text x="${x}" y="${y - S}" text-anchor="middle" font-size="14" font-weight="700" fill="#f6d77a">${n.ap} AP</text>`;
+      }
     }
   }
   $('overlay').innerHTML = o;
-  $('overlay').setAttribute('pointer-events', 'none');
 }
 
 function drawOrder() {
   $('order').innerHTML = s.order.map((uid, i) => {
     const u = s.units[uid];
-    const cls = [u.side, i === s.turn ? 'now' : '', i < s.turn || !u.alive ? 'done' : ''].join(' ');
+    if (!u.alive) return '';
+    const cls = [u.side, i === s.turn ? 'now' : '', i < s.turn ? 'done' : ''].join(' ');
     return `<li class="${cls}" title="${esc(u.name)}">${esc(u.short)}</li>`;
   }).join('');
   $('round').textContent = 'Round ' + s.round;
@@ -99,12 +124,22 @@ function bar(label, v, max, color) {
   return `<div class="bar"><span>${label}</span><i><b style="width:${Math.max(0, Math.min(100, 100 * v / max))}%;background:${color}"></b></i><span>${v} / ${max}</span></div>`;
 }
 
+const FX_TEXT = { blind: 'Blinded', dazed: 'Dazed next turn', riposte: 'Riposte ready', spearwall: 'Spearwall up', shieldwall: 'Shieldwall up', shieldBroken: 'Shield broken', wardBy: 'Warded' };
+
 function drawPanel() {
   const a = G.active(s), u = inspect ?? a, W = D.weapons;
   const weapon = W[u.weapon], off = u.offHand ? W[u.offHand] : null;
-  const skills = [...weapon.skills, ...(off ? off.skills : [])];
-  const myTurn = a.side === 'player' && !busy;
+  const myTurn = a.side === 'player' && !busy && !s.result && u === a;
   const tile = s.tiles[key(u.c, u.r)], ter = D.terrain[tile.t];
+  const status = Object.keys(u.fx).map(f => FX_TEXT[f]).filter(Boolean);
+  let previewHtml = '';
+  if (skill && aim !== null) {
+    const t = s.units[aim], p = G.preview(D, s, a, t, skill);
+    previewHtml = `<div class="preview"><strong>${esc(skill.name)} on ${esc(t.name)}: ${p.chance}% to hit</strong>
+      <span>${p.parts.map(([l, v]) => `${esc(l)} ${v > 0 ? '+' : ''}${v}`).join(' · ')}</span>
+      ${p.hpMin !== undefined ? `<span>On a body hit: ${p.hpMin}–${p.hpMax} HP, ${p.armMin}–${p.armMax} armour. Head hits do more.</span>` : ''}
+      <span>Tap the target again to strike.</span></div>`;
+  }
   $('panel').innerHTML = `
     <h2>${esc(u.name)}</h2>
     <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${u.side === 'player' ? "Dunmarrow's Best" : 'Hobgoblin band'} · ${D.rules.morale.states[u.morale]}</p>
@@ -114,14 +149,18 @@ function drawPanel() {
     ${bar('Head', u.head, u.maxHead, '#9a9a9a')}
     ${bar('Body', u.body, u.maxBody, '#7a7a7a')}
     <p class="hint">Melee ${u.melee} · Ranged ${u.ranged} · Def ${u.meleeDef}/${u.rangedDef} · Init ${u.initiative} · Resolve ${u.resolve}</p>
-    <p class="hint">Standing on ${ter.name.toLowerCase()}${tile.h ? ' (hill)' : ''}.</p>
-    <ul class="skills">${skills.map(k => `<li><strong>${esc(k.name)}</strong> ${k.ap} AP · ${esc(k.text)}</li>`).join('')}</ul>
-    ${inspect && inspect !== a ? '<p class="hint">Tap the board to return to the active character.</p>' : ''}
+    <p class="hint">On ${ter.name.toLowerCase()}${tile.h ? ', high ground' : ''}${status.length ? ' · ' + status.join(' · ') : ''}</p>
+    <div class="skills">${G.skillsOf(D, u).map((k, i) => {
+      const ok = myTurn && G.canAfford(a, k);
+      return `<button type="button" class="skill${skill && skill.id === k.id && u === a ? ' on' : ''}" data-i="${i}" ${ok ? '' : 'disabled'}><strong>${esc(k.name)}</strong> <em>${k.ap} AP · ${k.fatigue} fat</em><span>${esc(k.text)}</span></button>`;
+    }).join('')}</div>
+    ${previewHtml}
+    ${inspect && inspect !== a ? '<p class="hint">Tap an empty hex to return to the active character.</p>' : ''}
     <div class="actions">
       <button id="btnWait" type="button" ${myTurn && !a.waited && s.turn < s.order.length - 1 ? '' : 'disabled'}>Wait</button>
       <button id="btnEnd" class="primary" type="button" ${myTurn ? '' : 'disabled'}>End turn</button>
-    </div>
-    <p class="hint">Skills unlock in stage 2. Orange hexes are next to an enemy: moving in there stops you.</p>`;
+    </div>`;
+  $('panel').querySelectorAll('.skill').forEach(b => b.onclick = () => chooseSkill(G.skillsOf(D, a)[+b.dataset.i]));
   $('btnWait').onclick = () => { if (G.waitTurn(D, s)) { log(a.name + ' waits.'); nextTurn(); } };
   $('btnEnd').onclick = () => { G.endTurn(D, s); nextTurn(); };
 }
@@ -129,69 +168,129 @@ function drawPanel() {
 function render() { drawOrder(); drawOverlay(); drawPanel(); }
 function log(t) { $('log').textContent = t; }
 
+// ---------- events from the rules engine ----------
+async function play(events) {
+  for (const e of events) {
+    const u = e.uid !== undefined ? s.units[e.uid] : null;
+    if (e.type === 'step') { placeToken(u, e.c, e.r); await wait(140); }
+    else if (e.type === 'miss') { floatText(u, 'Miss', '#e8e2d0'); log(`${s.units[e.from].name} misses ${u.name} (${e.chance}%).`); await wait(550); }
+    else if (e.type === 'hit') {
+      floatText(u, e.hp ? '-' + e.hp : (e.text || 'Hit'), '#ff6b5b');
+      log(e.hp !== undefined && e.hp + e.armour > 0
+        ? `${s.units[e.from].name} hits ${u.name}${e.head ? ' in the head' : ''}: ${e.hp} HP, ${e.armour} armour.`
+        : `${s.units[e.from].name}: ${e.text} lands on ${u.name}.`);
+      placeToken(u); await wait(550);
+    }
+    else if (e.type === 'death') { floatText(u, 'Slain', '#ff6b5b'); log(`${u.name} falls.`); await wait(400); placeToken(u); }
+    else if (e.type === 'moved') { placeToken(u); await wait(200); }
+    else if (e.type === 'status' || e.type === 'buff' || e.type === 'stance') { floatText(u, e.text, '#f6d77a'); placeToken(u); await wait(450); }
+    else if (e.type === 'note') { log(e.text); await wait(350); }
+  }
+  placeAll();
+}
+
 // ---------- flow ----------
 function nextTurn() {
-  preview = null; inspect = null;
+  plan = null; skill = null; aim = null; inspect = null;
+  if (s.result) { render(); showResult(); return; }
   const u = G.active(s);
   reach = u.side === 'player' ? G.reachable(D, s, u) : new Map();
-  if (u.side === 'player') log(`${u.name}'s turn. Tap a highlighted hex to plan a path, tap it again to march.`);
+  if (u.side === 'player') log(`${u.name}'s turn. Move by tapping a hex twice, or pick a skill.`);
   render();
   if (u.side === 'enemy') runAi(u);
 }
 
-function animate(u, path, done) {
+async function runAi(u) {
   busy = true; render();
-  let i = 0;
-  const step = () => {
-    if (i >= path.length) { busy = false; done(); return; }
-    [u.c, u.r] = path[i++]; placeToken(u);
-    setTimeout(step, 140);
-  };
-  step();
+  await wait(300);
+  u.moved = false;
+  for (let i = 0; i < 6 && u.alive && !s.result; i++) {
+    const st = G.aiStep(D, s, u);
+    if (!st) break;
+    if (st.kind === 'attack') { log(`${u.name} uses ${st.k.name} on ${st.t.name}.`); await wait(250); await play(G.useSkill(D, s, u, st.k, st.t)); }
+    else { await play(G.resolveMove(D, s, u, st.path)); u.moved = true; }
+    render();
+  }
+  delete u.moved;
+  busy = false;
+  if (!s.result) G.endTurn(D, s);
+  nextTurn();
 }
 
-function runAi(u) {
+async function act(events) {
   busy = true; render();
-  setTimeout(() => {
-    const plan = G.aiMove(D, s, u);
-    const finish = () => { G.endTurn(D, s); busy = false; nextTurn(); };
-    if (!plan) { log(u.name + ' holds position.'); finish(); return; }
-    const dest = plan.dest;
-    const from = [u.c, u.r];
-    animate(u, plan.path, () => { [u.c, u.r] = from; G.commitMove(s, u, dest); placeToken(u); log(`${u.name} advances ${plan.path.length} hex${plan.path.length > 1 ? 'es' : ''}.`); setTimeout(finish, 200); });
-  }, 350);
+  await play(events);
+  busy = false;
+  plan = null; skill = null; aim = null;
+  if (s.result) { render(); showResult(); return; }
+  const a = G.active(s);
+  if (!a.alive) { G.endTurn(D, s); nextTurn(); return; }
+  reach = G.reachable(D, s, a);
+  render();
+}
+
+function chooseSkill(k) {
+  const a = G.active(s);
+  inspect = null; plan = null; aim = null;
+  if (k.range === 0) { log(`${a.name} uses ${k.name}.`); act(G.useSkill(D, s, a, k, a)); return; }
+  if (skill && skill.id === k.id) { skill = null; render(); return; }
+  skill = k;
+  const ts = G.targetsFor(D, s, a, k);
+  log(ts.length ? `${k.name}: tap a highlighted ${k.targets === 'ally' ? 'ally' : 'enemy'} to see the odds.` : `${k.name}: nobody in range from here.`);
+  render();
 }
 
 function onBoardClick(e) {
   const hex = e.target.closest('.hex');
-  if (!hex || busy) return;
+  if (!hex || busy || s.result) return;
   const [c, r] = hex.dataset.k.split(',').map(Number);
   const k = key(c, r), a = G.active(s), who = G.unitAt(s, c, r);
-  if (who && who !== a) { inspect = who; preview = null; render(); return; }
+  if (a.side !== 'player') { inspect = who && who !== a ? who : null; render(); return; }
+  if (skill) {
+    if (who && G.targetsFor(D, s, a, skill).includes(who)) {
+      if (aim === who.uid) { const sk = skill; log(`${a.name} uses ${sk.name}.`); act(G.useSkill(D, s, a, sk, who)); return; }
+      aim = who.uid; inspect = null; render(); return;
+    }
+    skill = null; aim = null;
+  }
+  if (who && who !== a) { inspect = who; plan = null; render(); return; }
   inspect = null;
-  if (a.side !== 'player' || !reach.has(k)) { preview = null; render(); return; }
-  if (preview !== k) { preview = k; render(); log(`Move costs ${reach.get(k).ap} AP and ${reach.get(k).fat} fatigue. Tap again to confirm.`); return; }
-  const dest = reach.get(k), path = G.pathTo(reach, c, r), from = [a.c, a.r];
-  preview = null;
-  animate(a, path, () => {
-    [a.c, a.r] = from; G.commitMove(s, a, dest); placeToken(a);
-    reach = G.reachable(D, s, a);
-    log(`${a.name} moves. ${a.ap} AP left.`);
-    render();
-  });
+  if (!reach.has(k)) { plan = null; render(); return; }
+  if (plan !== k) {
+    plan = k; render();
+    const leaving = G.enemiesOf(s, a).filter(o => !D.weapons[o.weapon].ranged && Math.abs(o.c - a.c) + Math.abs(o.r - a.r) > 0 && G.inZoc(s, a, a.c, a.r)).length;
+    log(`Move costs ${reach.get(k).ap} AP and ${reach.get(k).fat} fatigue.${leaving ? ' Leaving an enemy draws a free attack.' : ''} Tap again to march.`);
+    return;
+  }
+  const path = G.pathTo(reach, c, r);
+  plan = null;
+  act(G.resolveMove(D, s, a, path));
 }
 
-$('newMatch').onclick = () => {
-  if (!armed && s && s.round > 1) { armed = true; $('newMatch').textContent = 'Tap again: new map'; setTimeout(() => { armed = false; $('newMatch').textContent = 'New match'; }, 3000); return; }
+function showResult() {
+  const m = Math.floor(s.elapsed / 60), sec = String(s.elapsed % 60).padStart(2, '0');
+  const lost = s.units.filter(u => u.side === 'player' && !u.alive).map(u => u.name);
+  $('resultTitle').textContent = s.result === 'win' ? 'Victory' : 'Defeat';
+  $('resultText').textContent = `${s.result === 'win' ? 'The hobgoblin band is broken' : "Dunmarrow's Best have fallen"} in ${s.round} rounds, ${m}:${sec}.` +
+    (s.result === 'win' ? (lost.length ? ` Fallen: ${lost.join(', ')}.` : ' Nobody lost.') : '');
+  $('result').hidden = false;
+}
+
+function newMatch() {
   armed = false; $('newMatch').textContent = 'New match';
   busy = false;
   s = G.newMatch(D, randomSeed());
   boot();
+}
+$('newMatch').onclick = () => {
+  if (!armed && s && s.round > 1 && !s.result) { armed = true; $('newMatch').textContent = 'Tap again: new map'; setTimeout(() => { armed = false; $('newMatch').textContent = 'New match'; }, 3000); return; }
+  newMatch();
 };
+$('again').onclick = newMatch;
 
 // Match clock: the target is 5 minutes, 7 at most.
 setInterval(() => {
-  if (!s || document.hidden) return;
+  if (!s || document.hidden || s.result) return;
   s.elapsed++;
   const m = Math.floor(s.elapsed / 60), sec = String(s.elapsed % 60).padStart(2, '0');
   const el = $('clock');

@@ -23,7 +23,7 @@ python3 -m http.server 8000
 ## v0.1 stages
 
 1. Hex map and AP movement (done)
-2. Attacks, hit chance, armour and damage
+2. Attacks, hit chance, armour, damage, skills, fighting AI, win/lose (done)
 3. Enemy AI that fights
 4. Morale
 5. Win/lose screen and rematch polish
