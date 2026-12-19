@@ -40,7 +40,7 @@ async function load() {
   camp = camp?.v === 1 ? K.migrate(camp) : null;
   const hot = window.claude?.hot;
   hot?.snapshot(() => ({ s }));
-  const start = d => { s = usable(d?.s) || usable(store.get(MATCH_KEY)) || G.newMatch(D, randomSeed()); boot(); };
+  const start = d => { s = usable(d?.s) || usable(store.get(MATCH_KEY)) || quickMatch(); boot(); };
   hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 }
 const randomSeed = () => 1 + Math.floor(Math.random() * 99999);
@@ -122,10 +122,10 @@ function drawBoard() {
       </g>`);
       return `<g class="tok" id="u${u.uid}" pointer-events="none">
         <ellipse class="mring" cx="0" cy="${S * 0.42}" rx="${S * 0.6}" ry="${S * 0.24}" fill="${TEAM[u.side]}" fill-opacity=".85" stroke="#111" stroke-width="2"/>
-        <svg class="spr${t.standIn ? ' standin' : ''}" x="${-H / 2}" y="${S * 0.5 - H}" width="${H}" height="${H}" viewBox="${u.face * cell} 0 ${cell} ${cell}" data-cell="${cell}"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"/></svg>
+        <g class="fig"><svg class="spr${t.standIn ? ' standin' : ''}" x="${-H / 2}" y="${S * 0.5 - H}" width="${H}" height="${H}" viewBox="${u.face * cell} 0 ${cell} ${cell}" data-cell="${cell}"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"/></svg></g>
       </g>`;
     }
-    return `<g class="tok" id="u${u.uid}" pointer-events="none">
+    return `<g class="tok" id="u${u.uid}" pointer-events="none"><g class="fig">
       <clipPath id="clip${u.uid}"><circle r="${R - 1}"/></clipPath>
       <circle r="${R}" fill="${bust ? '#2b2620' : TEAM[u.side]}"/>
       ${bust ? `<image href="${esc(bust)}" x="${-R}" y="${-R * 0.92}" width="${R * 2}" height="${R * 2}" clip-path="url(#clip${u.uid})" preserveAspectRatio="xMidYMid slice"/>`
@@ -136,7 +136,7 @@ function drawBoard() {
       <rect x="-15" y="${R + 1}" width="30" height="5" rx="2" fill="#111"/>
       <rect class="hpbar" x="-15" y="${R + 1}" width="30" height="5" rx="2" fill="#8fd16a"/>
       ${common}
-    </g>`;
+    </g></g>`;
   }).join('');
   svg.innerHTML = `<g id="tiles">${tiles}</g><g id="overlay" pointer-events="none"></g><g id="units">${toks}</g><g id="labels">${labels.join('')}</g><g id="fx" pointer-events="none"></g>`;
   s.units.forEach(u => placeToken(u));
@@ -180,6 +180,58 @@ function depthSort() {
 const placeAll = () => { s.units.forEach(u => placeToken(u)); depthSort(); };
 // Token outline shows morale: white dashed fleeing, red breaking, orange wavering, black steady, gold confident.
 const MORALE_STROKE = ['#ffffff', '#ff4d3d', '#f0a020', '#111111', '#d9a521'];
+
+// ---------- animation ----------
+// Small Web Animations on each token's .fig group: lunges, projectiles, hit flashes, dodges and falls.
+// Nothing here changes game state, and all of it is skipped for people who ask for reduced motion.
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const figOf = u => $('u' + u.uid)?.querySelector('.fig');
+const anim = (el, frames, ms, easing = 'ease-out') =>
+  !el || calm || !el.animate ? Promise.resolve() : el.animate(frames, { duration: ms, easing }).finished.catch(() => {});
+function dir(a, b) {
+  const [x1, y1] = toPixel(a.c, a.r, S), [x2, y2] = toPixel(b.c, b.r, S), d = Math.hypot(x2 - x1, y2 - y1) || 1;
+  return { ux: (x2 - x1) / d, uy: (y2 - y1) / d, d, x1, y1, x2, y2 };
+}
+const at = (x, y, extra = '') => ({ transform: `translate(${x}px, ${y}px)${extra}` });
+// The attacker's half of a strike. Resolves at the moment of impact; the recovery plays on.
+async function strike(a, t) {
+  if (!a || !t || a === t || calm) return;
+  const w = D.weapons[a.weapon], v = dir(a, t);
+  if (!w.ranged) {
+    const k = S * 0.38;
+    anim(figOf(a), [at(0, 0), { ...at(v.ux * k, v.uy * k), offset: 0.4 }, at(0, 0)], 300);
+    await wait(120);
+    return;
+  }
+  anim(figOf(a), [at(0, 0), { ...at(-v.ux * 4, -v.uy * 4), offset: 0.3 }, at(0, 0)], 220);
+  const fx = $('fx'), g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  const lift = S * 0.45, deg = Math.atan2(v.uy, v.ux) * 180 / Math.PI;
+  g.innerHTML = w.magic
+    ? '<circle r="6" fill="#fff6c8" opacity=".9"/><circle r="10" fill="#f6d77a" opacity=".35"/>'
+    : `<path d="M-8 0H6M2.5 -2.6L7 0L2.5 2.6" fill="none" stroke="#f4ead2" stroke-width="${a.weapon === 'crossbow' ? 2.2 : 1.6}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  fx.appendChild(g);
+  const ms = Math.max(140, Math.min(320, v.d / S * 50));
+  await anim(g, [at(v.x1, v.y1 - lift, ` rotate(${deg}deg)`), at(v.x2, v.y2 - lift, ` rotate(${deg}deg)`)], ms, 'linear');
+  g.remove();
+}
+function flash(u) {
+  const el = figOf(u);
+  anim(el, [{ filter: 'brightness(1)' }, { filter: 'brightness(2.4) saturate(.4)', offset: 0.25 }, { filter: 'brightness(1)' }], 260);
+  anim(el, [at(0, 0), at(-3, 0), at(3, 0), at(-2, 0), at(0, 0)], 240, 'linear');
+}
+function dodge(u, a) {
+  if (!a || a === u) return;
+  const v = dir(a, u), k = S * 0.2;
+  anim(figOf(u), [at(0, 0), { ...at(-v.uy * k, v.ux * k), offset: 0.4 }, at(0, 0)], 300);
+}
+// Falls (dying) or slips away (fleeing) before the token is hidden.
+function fade(u, fall) {
+  if (calm) return wait(400);
+  const lab = $('l' + u.uid);
+  if (lab) anim(lab, [{ opacity: 1 }, { opacity: 0 }], 420);
+  return anim(figOf(u), [{ opacity: 1, transform: 'translate(0px, 0px) rotate(0deg)' },
+    { opacity: 0, transform: fall ? 'translate(0px, 8px) rotate(-10deg)' : 'translate(0px, -6px) rotate(0deg)' }], 450, 'ease-in');
+}
 
 function floatText(u, text, color) {
   const [x, y] = toPixel(u.c, u.r, S);
@@ -330,22 +382,24 @@ async function play(events) {
     if (g !== gen) return;
     const u = e.uid !== undefined ? s.units[e.uid] : null;
     if (e.from !== undefined && u) { const a = s.units[e.from]; face(a, a.c, a.r, u.c, u.r); }
-    if (e.type === 'step') { const g = $('u' + u.uid), [px, py] = g.dataset.at ? g.dataset.at.split(',').map(Number) : [u.c, u.r]; face(u, px, py, e.c, e.r); placeToken(u, e.c, e.r); await wait(140); }
-    else if (e.type === 'miss') { floatText(u, 'Miss', '#e8e2d0'); rec(`${s.units[e.from].name} misses ${u.name} (${e.chance}%).`); await wait(550); }
+    if (e.type === 'step') { const g = $('u' + u.uid), [px, py] = g.dataset.at ? g.dataset.at.split(',').map(Number) : [u.c, u.r]; face(u, px, py, e.c, e.r); placeToken(u, e.c, e.r); anim(figOf(u), [at(0, 0), at(0, -3), at(0, 0)], 140); await wait(140); }
+    else if (e.type === 'miss') { await strike(s.units[e.from], u); dodge(u, s.units[e.from]); floatText(u, 'Miss', '#e8e2d0'); rec(`${s.units[e.from].name} misses ${u.name} (${e.chance}%).`); await wait(470); }
     else if (e.type === 'hit') {
+      await strike(s.units[e.from], u);
+      if (e.hp || e.armour) flash(u);
       floatText(u, e.hp ? '-' + e.hp : (e.text || 'Hit'), '#ff6b5b');
       rec(e.hp !== undefined && e.hp + e.armour > 0
         ? `${s.units[e.from].name} hits ${u.name}${e.head ? ' in the head' : ''}: ${e.hp} HP, ${e.armour} armour.`
         : `${s.units[e.from].name}: ${e.text} lands on ${u.name}.`);
-      placeToken(u); await wait(550);
+      placeToken(u); await wait(470);
     }
-    else if (e.type === 'death') { floatText(u, 'Slain', '#ff6b5b'); rec(`${u.name} falls.`); await wait(400); placeToken(u); }
+    else if (e.type === 'death') { floatText(u, 'Slain', '#ff6b5b'); rec(`${u.name} falls.`); await fade(u, true); placeToken(u); }
     else if (e.type === 'moved') { placeToken(u); await wait(200); }
     else if (e.type === 'status' || e.type === 'buff' || e.type === 'stance') { floatText(u, e.text, '#f6d77a'); placeToken(u); await wait(450); }
     else if (e.type === 'note') { rec(e.text); await wait(350); }
     else if (e.type === 'aoo') { floatText(u, 'Opportunity!', '#ff9a8a'); rec(e.text); await wait(500); }
     else if (e.type === 'morale') { floatText(u, D.rules.morale.states[e.state], e.up ? '#f6d77a' : '#f0a020'); rec(e.text); placeToken(u); await wait(500); }
-    else if (e.type === 'fled') { floatText(u, 'Fled', '#ffffff'); rec(e.text); await wait(450); placeToken(u); }
+    else if (e.type === 'fled') { floatText(u, 'Fled', '#ffffff'); rec(e.text); await fade(u, false); placeToken(u); }
   }
   if (g === gen) placeAll();
 }
@@ -612,10 +666,13 @@ $('campAbandon').onclick = () => {
 
 function newMatch() {
   busy = false;
-  // A quick battle faces a random band with a random mix of fighters.
-  const band = B.pickBand(D, Math.random);
-  s = G.newMatch(D, randomSeed(), { band, enemies: B.rollLineup(D, band, 6, Math.random) });
+  s = quickMatch();
   boot();
+}
+// A quick battle faces a random band with a random mix of fighters.
+function quickMatch() {
+  const band = B.pickBand(D, Math.random);
+  return G.newMatch(D, randomSeed(), { band, enemies: B.rollLineup(D, band, 6, Math.random) });
 }
 // In a campaign battle the header button retreats: the battle counts as lost, but nobody else gets hurt.
 function retreat() {

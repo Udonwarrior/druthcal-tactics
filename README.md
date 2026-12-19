@@ -38,6 +38,8 @@ python3 -m http.server 8000
 - PixelLab fills the whole canvas for every character, so canvas size is what sets height. `height` (1.0 = goliath, 0.77 = human) can override it, but then that figure's pixels won't match the others.
 - `human-captain.png` and `human-crossbow.png` are the first two of a human enemy band (line fighter and veteran still to make).
 
+Animations (`strike`, `flash`, `dodge`, `fade` in `js/main.js`) use the Web Animations API on each token's `.fig` group: melee lunges, arrows, bolts and light orbs in flight, a flash and shake on a hit, a sidestep on a miss, and a fall or fade on death and flight. They change no game state and are skipped under reduced motion.
+
 ## Armour
 
 `data/armour.json` holds armour pieces (name, weight class, head and body points) and the three weight classes. Each character names a piece in `characters.json` (`armour`). Classes change movement: light climbs at no extra AP, medium pays +1 AP per hex in forest and swamp, heavy pays +1 AP on every hex. Each piece's `weight` comes off Max Fatigue and Initiative.
