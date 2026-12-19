@@ -23,7 +23,7 @@ export function newMatch(D, seed) {
     ...D.characters.squad.map((t, i) => mk(t, 'player', pSpots[i])),
     ...D.characters.enemies.map((t, i) => mk(t, 'enemy', eSpots[i]))
   ];
-  const s = { seed, cols: map.cols, rows: map.rows, tiles: map.tiles, units, round: 0, order: [], turn: 0, elapsed: 0, result: null };
+  const s = { seed, cols: map.cols, rows: map.rows, tiles: map.tiles, units, round: 0, order: [], turn: 0, elapsed: 0, result: null, pending: [] };
   startRound(D, s);
   return s;
 }
@@ -52,6 +52,14 @@ function beginTurn(D, s) {
   delete u.fx.riposte; delete u.fx.spearwall; delete u.fx.shieldwall;
   s.units.forEach(o => { if (o.fx.wardBy === u.uid) delete o.fx.wardBy; });
   if (u.fx.dazed) { u.ap = Math.floor(u.ap / 2); delete u.fx.dazed; }
+  // A fleeing character tries to rally at the start of each of its turns.
+  if (u.morale === 0) {
+    if (!s.pending) s.pending = [];
+    if (Math.random() * 100 < u.resolve + (D.rules.morale.checkBonus || 0)) {
+      u.morale = 1;
+      s.pending.push({ type: 'morale', uid: u.uid, state: 1, text: u.name + ' rallies.' });
+    }
+  }
 }
 
 export function endTurn(D, s) {
@@ -266,8 +274,9 @@ export function useSkill(D, s, a, k, t, rand = Math.random, free = false) {
     if (head) t.head = Math.max(0, t.head - d.armour); else t.body = Math.max(0, t.body - d.armour);
     t.hp = Math.max(0, t.hp - d.hp);
     ev.push({ type: 'hit', from: a.uid, uid: t.uid, chance, hp: d.hp, armour: d.armour, head });
-    if (t.hp <= 0) { t.alive = false; ev.push({ type: 'death', uid: t.uid }); }
+    if (t.hp <= 0) { t.alive = false; ev.push({ type: 'death', uid: t.uid }); ev.push(...onDeath(D, s, t, a, rand)); }
     else {
+      if (d.hp >= D.rules.morale.heavyHitThreshold) ev.push(...moraleCheck(D, s, t, 'the blow', rand));
       if (k.effect === 'daze') { t.fx.dazed = true; ev.push({ type: 'status', uid: t.uid, text: 'Dazed' }); }
       if (k.effect === 'blind' && rand() * 100 < k.effectChance) { t.fx.blind = true; ev.push({ type: 'status', uid: t.uid, text: 'Blinded' }); }
       if (k.effect === 'stagger') { t.fatigue = Math.min(t.maxFatigue, t.fatigue + 15); push(D, s, a, t, ev); }
@@ -278,6 +287,50 @@ export function useSkill(D, s, a, k, t, rand = Math.random, free = false) {
     ev.push({ type: 'note', text: t.name + ' ripostes!' });
     ev.push(...useSkill(D, s, t, basicAttack(D, t), a, rand, true));
   }
+  checkEnd(s);
+  return ev;
+}
+
+// ---------------- Morale ----------------
+// States: 0 Fleeing, 1 Breaking, 2 Wavering, 3 Steady, 4 Confident.
+
+export function moraleCheck(D, s, u, reason, rand = Math.random) {
+  const M = D.rules.morale;
+  if (!u.alive || u.morale === 0) return [];
+  const adjacent = enemiesOf(s, u).filter(o => distance(o.c, o.r, u.c, u.r) === 1).length;
+  const target = u.resolve + (M.checkBonus || 0) - adjacent * M.adjacentEnemyPenalty;
+  if (rand() * 100 < target) return [];
+  u.morale--;
+  if (u.morale === 0) { delete u.fx.riposte; delete u.fx.spearwall; delete u.fx.shieldwall; }
+  return [{ type: 'morale', uid: u.uid, state: u.morale, text: `${u.name} is shaken by ${reason}: ${M.states[u.morale].toLowerCase()}.` }];
+}
+
+function raise(D, u, ev) {
+  if (!u.alive || u.morale === 0 || u.morale >= 4) return;
+  u.morale++;
+  ev.push({ type: 'morale', uid: u.uid, state: u.morale, up: true, text: `${u.name} is ${D.rules.morale.states[u.morale].toLowerCase()}.` });
+}
+
+function onDeath(D, s, dead, killer, rand) {
+  const ev = [], M = D.rules.morale;
+  // The killer and their neighbours take heart.
+  if (killer && killer.alive) {
+    raise(D, killer, ev);
+    s.units.filter(o => o.alive && o !== killer && o.side === killer.side && distance(o.c, o.r, killer.c, killer.r) === 1).forEach(o => raise(D, o, ev));
+  }
+  // The dead one's side checks: everyone if the leader fell, otherwise those within the radius.
+  const allies = s.units.filter(o => o.alive && o.side === dead.side && (dead.leader || distance(o.c, o.r, dead.c, dead.r) <= M.allyDeathRadius));
+  if (dead.leader) ev.push({ type: 'note', text: `${dead.name} has fallen! Their side wavers.` });
+  allies.forEach(o => ev.push(...moraleCheck(D, s, o, dead.leader ? 'the loss of their leader' : `${dead.name}'s death`, rand)));
+  return ev;
+}
+
+const onEdge = (s, u) => u.c === 0 || u.r === 0 || u.c === s.cols - 1 || u.r === s.rows - 1;
+const edgeDist = (s, c, r) => Math.min(c, r, s.cols - 1 - c, s.rows - 1 - r);
+
+export function fleeMap(D, s, u) {
+  u.alive = false; u.fled = true;
+  const ev = [{ type: 'fled', uid: u.uid, text: `${u.name} flees the field.` }];
   checkEnd(s);
   return ev;
 }
@@ -347,6 +400,18 @@ function bestAttack(D, s, u) {
 
 export function aiStep(D, s, u) {
   if (s.result) return null;
+  if (u.morale === 0) {
+    // Fleeing: leave the map from an edge, otherwise run for the nearest edge, away from enemies.
+    if (onEdge(s, u)) return { kind: 'flee' };
+    if (u.moved) return null;
+    const foes = enemiesOf(s, u);
+    let best = null, bestScore = edgeDist(s, u.c, u.r) * 10 - Math.min(99, ...foes.map(f => distance(u.c, u.r, f.c, f.r)));
+    for (const n of reachable(D, s, u).values()) {
+      const sc = edgeDist(s, n.c, n.r) * 10 - Math.min(99, ...foes.map(f => distance(n.c, n.r, f.c, f.r)));
+      if (sc < bestScore) { bestScore = sc; best = n; }
+    }
+    return best ? { kind: 'move', path: pathTo(reachable(D, s, u), best.c, best.r) } : null;
+  }
   const atk = bestAttack(D, s, u);
   if (atk) return { kind: 'attack', ...atk };
   if (u.moved) return null;

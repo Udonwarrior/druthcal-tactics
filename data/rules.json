@@ -13,22 +13,50 @@
     "cols": 12,
     "rows": 10,
     "deployCols": 2,
-    "hillBlobs": [1, 3],
-    "hillBlobSize": [3, 6],
-    "forestBlobs": [2, 4],
-    "forestBlobSize": [3, 6],
-    "swampBlobs": [0, 2],
-    "swampBlobSize": [2, 4],
-    "rocks": [2, 5]
+    "hillBlobs": [
+      1,
+      3
+    ],
+    "hillBlobSize": [
+      3,
+      6
+    ],
+    "forestBlobs": [
+      2,
+      4
+    ],
+    "forestBlobSize": [
+      3,
+      6
+    ],
+    "swampBlobs": [
+      0,
+      2
+    ],
+    "swampBlobSize": [
+      2,
+      4
+    ],
+    "rocks": [
+      2,
+      5
+    ]
   },
   "morale": {
-    "states": ["Fleeing", "Breaking", "Wavering", "Steady", "Confident"],
+    "states": [
+      "Fleeing",
+      "Breaking",
+      "Wavering",
+      "Steady",
+      "Confident"
+    ],
     "start": 3,
     "allyDeathRadius": 3,
     "adjacentEnemyPenalty": 10,
     "heavyHitThreshold": 15,
     "wavering": -10,
-    "breaking": -20
+    "breaking": -20,
+    "checkBonus": 0
   },
   "matchTargetMinutes": 5,
   "matchMaxMinutes": 7

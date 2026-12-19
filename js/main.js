@@ -50,6 +50,7 @@ function drawBoard() {
       <text text-anchor="middle" dy="5" font-size="15" font-weight="700" fill="#fff">${esc(u.short)}</text>
       <rect x="-15" y="${S * 0.62 + 2}" width="30" height="5" rx="2" fill="#111"/>
       <rect class="hpbar" x="-15" y="${S * 0.62 + 2}" width="30" height="5" rx="2" fill="#8fd16a"/>
+      ${u.leader ? `<text x="-15" y="-11" text-anchor="middle" font-size="14" fill="#d9a521" stroke="#111" stroke-width="2.5" paint-order="stroke">★</text>` : ''}
       <g class="badge" display="none"><circle cx="15" cy="-15" r="8" fill="#d9a521" stroke="#111"/><text x="15" y="-11" text-anchor="middle" font-size="11" font-weight="700" fill="#111"></text></g>
     </g>`).join('');
   svg.innerHTML = `<g id="tiles">${tiles}</g><g id="overlay" pointer-events="none"></g><g id="units">${toks}</g><g id="fx" pointer-events="none"></g>`;
@@ -65,11 +66,17 @@ function placeToken(u, c = u.c, r = u.r) {
   g.style.transform = `translate(${x}px, ${y}px)`;
   g.style.display = u.alive ? '' : 'none';
   g.querySelector('.hpbar').setAttribute('width', Math.max(0, 30 * u.hp / u.maxHp));
+  const ring = g.querySelector('circle');
+  ring.setAttribute('stroke', MORALE_STROKE[u.morale]);
+  ring.setAttribute('stroke-width', u.morale === 3 ? 2 : 3.5);
+  ring.setAttribute('stroke-dasharray', u.morale === 0 ? '5 4' : 'none');
   const b = BADGES.find(([f]) => u.fx[f] !== undefined);
   g.querySelector('.badge').setAttribute('display', b ? '' : 'none');
   if (b) g.querySelector('.badge text').textContent = b[1];
 }
 const placeAll = () => s.units.forEach(u => placeToken(u));
+// Token outline shows morale: white dashed fleeing, red breaking, orange wavering, black steady, gold confident.
+const MORALE_STROKE = ['#ffffff', '#ff4d3d', '#f0a020', '#111111', '#d9a521'];
 
 function floatText(u, text, color) {
   const [x, y] = toPixel(u.c, u.r, S);
@@ -129,7 +136,7 @@ const FX_TEXT = { blind: 'Blinded', dazed: 'Dazed next turn', riposte: 'Riposte 
 function drawPanel() {
   const a = G.active(s), u = inspect ?? a, W = D.weapons;
   const weapon = W[u.weapon], off = u.offHand ? W[u.offHand] : null;
-  const myTurn = a.side === 'player' && !busy && !s.result && u === a;
+  const myTurn = a.side === 'player' && a.morale > 0 && !busy && !s.result && u === a;
   const tile = s.tiles[key(u.c, u.r)], ter = D.terrain[tile.t];
   const status = Object.keys(u.fx).map(f => FX_TEXT[f]).filter(Boolean);
   let previewHtml = '';
@@ -141,8 +148,9 @@ function drawPanel() {
       <span>Tap the target again to strike.</span></div>`;
   }
   $('panel').innerHTML = `
-    <h2>${esc(u.name)}</h2>
-    <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${u.side === 'player' ? "Dunmarrow's Best" : 'Hobgoblin band'} · ${D.rules.morale.states[u.morale]}</p>
+    <h2>${u.leader ? '★ ' : ''}${esc(u.name)}</h2>
+    <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${u.side === 'player' ? "Dunmarrow's Best" : 'Hobgoblin band'}${u.leader ? ' · leader' : ''}</p>
+    <p class="morale m${u.morale}">${D.rules.morale.states[u.morale]}${u.morale === 2 ? ': −10 to hit and defence' : u.morale === 1 ? ': −20 to hit and defence' : u.morale === 0 ? ': runs for the map edge on its own' : ''}</p>
     ${bar('AP', u === a ? u.ap : 0, D.rules.apPerTurn, '#d9a521')}
     ${bar('Fatigue', u.fatigue, u.maxFatigue, '#5b8bd0')}
     ${bar('HP', u.hp, u.maxHp, '#c0392b')}
@@ -185,19 +193,27 @@ async function play(events) {
     else if (e.type === 'moved') { placeToken(u); await wait(200); }
     else if (e.type === 'status' || e.type === 'buff' || e.type === 'stance') { floatText(u, e.text, '#f6d77a'); placeToken(u); await wait(450); }
     else if (e.type === 'note') { log(e.text); await wait(350); }
+    else if (e.type === 'morale') { floatText(u, D.rules.morale.states[e.state], e.up ? '#f6d77a' : '#f0a020'); log(e.text); placeToken(u); await wait(500); }
+    else if (e.type === 'fled') { floatText(u, 'Fled', '#ffffff'); log(e.text); await wait(450); placeToken(u); }
   }
   placeAll();
 }
 
 // ---------- flow ----------
-function nextTurn() {
+async function nextTurn() {
   plan = null; skill = null; aim = null; inspect = null;
+  if (s.pending?.length) {
+    const ev = s.pending; s.pending = [];
+    busy = true; render(); await play(ev); busy = false;
+  }
   if (s.result) { render(); showResult(); return; }
   const u = G.active(s);
-  reach = u.side === 'player' ? G.reachable(D, s, u) : new Map();
-  if (u.side === 'player') log(`${u.name}'s turn. Move by tapping a hex twice, or pick a skill.`);
+  const auto = u.side === 'enemy' || u.morale === 0;
+  reach = auto ? new Map() : G.reachable(D, s, u);
+  if (!auto) log(`${u.name}'s turn. Move by tapping a hex twice, or pick a skill.`);
+  else if (u.side === 'player') log(`${u.name} is fleeing and won't take orders.`);
   render();
-  if (u.side === 'enemy') runAi(u);
+  if (auto) runAi(u);
 }
 
 async function runAi(u) {
@@ -208,6 +224,7 @@ async function runAi(u) {
     const st = G.aiStep(D, s, u);
     if (!st) break;
     if (st.kind === 'attack') { log(`${u.name} uses ${st.k.name} on ${st.t.name}.`); await wait(250); await play(G.useSkill(D, s, u, st.k, st.t)); }
+    else if (st.kind === 'flee') { await play(G.fleeMap(D, s, u)); }
     else { await play(G.resolveMove(D, s, u, st.path)); u.moved = true; }
     render();
   }
@@ -245,7 +262,7 @@ function onBoardClick(e) {
   if (!hex || busy || s.result) return;
   const [c, r] = hex.dataset.k.split(',').map(Number);
   const k = key(c, r), a = G.active(s), who = G.unitAt(s, c, r);
-  if (a.side !== 'player') { inspect = who && who !== a ? who : null; render(); return; }
+  if (a.side !== 'player' || a.morale === 0) { inspect = who && who !== a ? who : null; render(); return; }
   if (skill) {
     if (who && G.targetsFor(D, s, a, skill).includes(who)) {
       if (aim === who.uid) { const sk = skill; log(`${a.name} uses ${sk.name}.`); act(G.useSkill(D, s, a, sk, who)); return; }
@@ -269,10 +286,14 @@ function onBoardClick(e) {
 
 function showResult() {
   const m = Math.floor(s.elapsed / 60), sec = String(s.elapsed % 60).padStart(2, '0');
-  const lost = s.units.filter(u => u.side === 'player' && !u.alive).map(u => u.name);
+  const lost = s.units.filter(u => u.side === 'player' && !u.alive && !u.fled).map(u => u.name);
+  const ran = s.units.filter(u => u.side === 'player' && u.fled).map(u => u.name);
+  const foesFled = s.units.filter(u => u.side === 'enemy' && u.fled).length;
   $('resultTitle').textContent = s.result === 'win' ? 'Victory' : 'Defeat';
-  $('resultText').textContent = `${s.result === 'win' ? 'The hobgoblin band is broken' : "Dunmarrow's Best have fallen"} in ${s.round} rounds, ${m}:${sec}.` +
-    (s.result === 'win' ? (lost.length ? ` Fallen: ${lost.join(', ')}.` : ' Nobody lost.') : '');
+  $('resultText').textContent = `${s.result === 'win' ? 'The hobgoblin band is broken' : "Dunmarrow's Best are driven off"} in ${s.round} rounds, ${m}:${sec}.` +
+    (foesFled ? ` ${foesFled} hobgoblin${foesFled > 1 ? 's' : ''} fled.` : '') +
+    (lost.length ? ` Fallen: ${lost.join(', ')}.` : s.result === 'win' ? ' None of yours fell.' : '') +
+    (ran.length ? ` Fled: ${ran.join(', ')}.` : '');
   $('result').hidden = false;
 }
 

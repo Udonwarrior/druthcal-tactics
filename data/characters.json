@@ -64,7 +64,8 @@
       "initiative": 100,
       "maxFatigue": 105,
       "resolve": 55,
-      "armourFatigue": 2
+      "armourFatigue": 2,
+      "leader": true
     },
     {
       "id": "ting",
