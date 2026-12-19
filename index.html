@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Druthcal Tactics</title>
+<meta name="claude:search" content="A turn-based squad tactics skirmish on a hex battlefield: five named heroes against a band of hobgoblins. Tap a character's highlighted hexes to move with action points and fatigue; each match uses a random map. Earthy fantasy board with coloured tokens, a turn-order strip and a character panel, in the style of a mercenary tactics game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Druthcal Tactics</h1>
+  <div class="meta"><span id="round">Round 1</span><span id="clock">0:00</span><span id="mapno"></span></div>
+  <button id="newMatch" type="button">New match</button>
+</header>
+<ol id="order" aria-label="Turn order"></ol>
+<main>
+  <div id="boardWrap"><svg id="board" role="img" aria-label="Hex battlefield"></svg></div>
+  <aside id="panel"></aside>
+</main>
+<p id="log" aria-live="polite">Loading the battlefield…</p>
+<p class="note">v0.1 stage 1: movement only. Attacks, AI combat and morale arrive in the next stages.</p>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

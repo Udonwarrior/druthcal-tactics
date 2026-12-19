@@ -1,0 +1,29 @@
+# Druthcal Tactics
+
+A Battle Brothers-style squad tactics skirmish set in the Druthcal D&D world: five named members of Dunmarrow's Best against a band of hobgoblins on a random hex battlefield.
+
+Rules: [v0.1 rules summary](https://claude.ai/artifact/45MSwVYSaTapeJuDqazFkc)
+
+## Run it
+
+Plain HTML and ES modules, no build step. Serve the folder and open it:
+
+```
+python3 -m http.server 8000
+```
+
+## Layout
+
+- `data/` all tunable numbers: `characters.json`, `weapons.json` (with skills), `terrain.json`, `rules.json` (AP, fatigue, hit chance, morale, map generation)
+- `js/hex.js` hex grid maths (flat-top, odd-q columns)
+- `js/mapgen.js` seeded random maps and grouped team placement
+- `js/game.js` pure rules: turn order, AP movement, zone of control, AI
+- `js/main.js` board drawing, input and match flow
+
+## v0.1 stages
+
+1. Hex map and AP movement (done)
+2. Attacks, hit chance, armour and damage
+3. Enemy AI that fights
+4. Morale
+5. Win/lose screen and rematch polish
