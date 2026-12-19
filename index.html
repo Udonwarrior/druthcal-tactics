@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Druthcal Tactics</title>
-<meta name="claude:search" content="A turn-based squad tactics skirmish on a hex battlefield: five named heroes against a band of hobgoblins. Move with action points, pick weapon skills, and read hit chances before every strike; each match uses a random map. Earthy fantasy board with coloured tokens, a turn-order strip and a character panel, in the style of a mercenary tactics game.">
+<meta name="claude:search" content="A turn-based squad tactics skirmish on a hex battlefield: five named heroes against a band of hobgoblins. Move with action points, pick weapon skills, read hit chances before every strike and watch morale break; each match uses a random map, with a how-to-play screen and a match log. Earthy fantasy board with coloured tokens, a turn-order strip and a character panel, in the style of a mercenary tactics game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -13,16 +13,38 @@
 <header>
   <h1>Druthcal Tactics</h1>
   <div class="meta"><span id="round">Round 1</span><span id="clock">0:00</span><span id="mapno"></span></div>
-  <button id="newMatch" type="button">New match</button>
+  <div class="hbtns"><button id="helpBtn" type="button" aria-label="How to play"><span class="lbl">How to play</span><span class="q" aria-hidden="true">?</span></button><button id="newMatch" type="button">New match</button></div>
 </header>
 <ol id="order" aria-label="Turn order"></ol>
+<p id="log" aria-live="polite">Loading the battlefield…</p>
 <main>
   <div id="boardWrap"><svg id="board" role="img" aria-label="Hex battlefield"></svg></div>
-  <aside id="panel"></aside>
+  <aside>
+    <div id="panel"></div>
+    <details id="history"><summary>Match log <span id="histCount"></span></summary><ol id="hist"></ol></details>
+  </aside>
 </main>
-<p id="log" aria-live="polite">Loading the battlefield…</p>
 <div id="result" hidden><div class="card"><h2 id="resultTitle"></h2><p id="resultText"></p><button id="again" class="primary" type="button">New match</button></div></div>
-<p class="note">v0.1 stage 3: movement, combat and morale. Token outline shows morale: gold confident, black steady, orange wavering, red breaking, dashed white fleeing. ★ marks each side's leader. Badges: B blinded, D dazed, R riposte, W spearwall, S shieldwall, + warded.</p>
+<div id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle"><div class="card">
+  <h2 id="helpTitle">How to play</h2>
+  <p class="lead">Lead five of Dunmarrow's Best against six hobgoblins. Win by killing or routing every enemy. A match should take about 5 minutes.</p>
+  <div class="cols">
+    <section><h3>Your turn</h3>
+      <p>Everyone acts once a round, fastest first. The strip at the top shows the order. Each character gets <b>9 AP</b> a turn.</p>
+      <p><b>Move:</b> tap a highlighted hex to see the path and its cost, then tap it again to march. Grass costs 2 AP a hex, forest 3, swamp 4, and climbing a hill 1 more.</p>
+      <p><b>Fight:</b> tap a skill, tap a red-marked target to see the odds, then tap it again to strike.</p>
+      <p><b>Wait</b> moves you to the end of the round. <b>End turn</b> passes.</p></section>
+    <section><h3>What wins fights</h3>
+      <p><b>Hit chance</b> is skill minus defence. You get +5 for each ally next to the target, +10 from high ground, and bows lose accuracy at long range or through trees.</p>
+      <p><b>Armour</b> soaks damage before HP. Hammers and axes crack it fastest.</p>
+      <p><b>Don't walk away</b> from an adjacent enemy: they get a free swing. Orange hexes stop your move.</p>
+      <p><b>Fatigue</b> builds with every action. Heavy armour adds more, and when it's full you can't act.</p></section>
+    <section><h3>Morale</h3>
+      <p>Big hits and nearby deaths shake a character. Kills steady them. Token outlines show the state: <span class="m4">gold confident</span>, black steady, <span class="m2">orange wavering</span>, <span class="m1">red breaking</span>, dashed white fleeing. Fleeing characters run for the map edge on their own. ★ marks each side's leader, and if a leader falls their whole side checks.</p>
+      <p class="hint">Token badges: B blinded, D dazed, R riposte, W spearwall, S shieldwall, + warded.</p></section>
+  </div>
+  <button id="helpClose" class="primary" type="button">To battle</button>
+</div></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

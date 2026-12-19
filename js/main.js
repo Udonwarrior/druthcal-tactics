@@ -26,6 +26,7 @@ function boot() {
   $('result').hidden = true;
   drawBoard();
   $('mapno').textContent = 'Map #' + s.seed;
+  drawHistory();
   if (s.result) { showResult(); return; }
   if (G.active(s).side === 'enemy') log('The hobgoblins move first.');
   nextTurn();
@@ -46,10 +47,10 @@ function drawBoard() {
     if (t.t === 'rock') tiles += `<polygon points="${x - 13},${y + 9} ${x - 5},${y - 11} ${x + 6},${y - 6} ${x + 14},${y + 9}" fill="#5f5950" pointer-events="none"/>`;
   }
   const toks = s.units.map(u => `<g class="tok" id="u${u.uid}" pointer-events="none">
-      <circle r="${S * 0.62}" fill="${TEAM[u.side]}" stroke="#111" stroke-width="2"/>
-      <text text-anchor="middle" dy="5" font-size="15" font-weight="700" fill="#fff">${esc(u.short)}</text>
-      <rect x="-15" y="${S * 0.62 + 2}" width="30" height="5" rx="2" fill="#111"/>
-      <rect class="hpbar" x="-15" y="${S * 0.62 + 2}" width="30" height="5" rx="2" fill="#8fd16a"/>
+      <circle r="${S * 0.7}" fill="${TEAM[u.side]}" stroke="#111" stroke-width="2"/>
+      <text text-anchor="middle" dy="6" font-size="18" font-weight="700" fill="#fff">${esc(u.short)}</text>
+      <rect x="-15" y="${S * 0.7 + 1}" width="30" height="5" rx="2" fill="#111"/>
+      <rect class="hpbar" x="-15" y="${S * 0.7 + 1}" width="30" height="5" rx="2" fill="#8fd16a"/>
       ${u.leader ? `<text x="-15" y="-11" text-anchor="middle" font-size="14" fill="#d9a521" stroke="#111" stroke-width="2.5" paint-order="stroke">★</text>` : ''}
       <g class="badge" display="none"><circle cx="15" cy="-15" r="8" fill="#d9a521" stroke="#111"/><text x="15" y="-11" text-anchor="middle" font-size="11" font-weight="700" fill="#111"></text></g>
     </g>`).join('');
@@ -147,17 +148,14 @@ function drawPanel() {
       ${p.hpMin !== undefined ? `<span>On a body hit: ${p.hpMin}–${p.hpMax} HP, ${p.armMin}–${p.armMax} armour. Head hits do more.</span>` : ''}
       <span>Tap the target again to strike.</span></div>`;
   }
+  const st = D.rules.morale.states[u.morale];
   $('panel').innerHTML = `
-    <h2>${u.leader ? '★ ' : ''}${esc(u.name)}</h2>
-    <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${u.side === 'player' ? "Dunmarrow's Best" : 'Hobgoblin band'}${u.leader ? ' · leader' : ''}</p>
-    <p class="morale m${u.morale}">${D.rules.morale.states[u.morale]}${u.morale === 2 ? ': −10 to hit and defence' : u.morale === 1 ? ': −20 to hit and defence' : u.morale === 0 ? ': runs for the map edge on its own' : ''}</p>
-    ${bar('AP', u === a ? u.ap : 0, D.rules.apPerTurn, '#d9a521')}
-    ${bar('Fatigue', u.fatigue, u.maxFatigue, '#5b8bd0')}
-    ${bar('HP', u.hp, u.maxHp, '#c0392b')}
-    ${bar('Head', u.head, u.maxHead, '#9a9a9a')}
-    ${bar('Body', u.body, u.maxBody, '#7a7a7a')}
-    <p class="hint">Melee ${u.melee} · Ranged ${u.ranged} · Def ${u.meleeDef}/${u.rangedDef} · Init ${u.initiative} · Resolve ${u.resolve}</p>
-    <p class="hint">On ${ter.name.toLowerCase()}${tile.h ? ', high ground' : ''}${status.length ? ' · ' + status.join(' · ') : ''}</p>
+    <div class="who">
+      <h2>${u.leader ? '★ ' : ''}${esc(u.name)}</h2>
+      <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${u.side === 'player' ? "Dunmarrow's Best" : 'Hobgoblin band'}${u.leader ? ' · leader' : ''}</p>
+      <p class="morale m${u.morale}">${st}${u.morale === 2 ? ': −10 to hit and defence' : u.morale === 1 ? ': −20 to hit and defence' : u.morale === 0 ? ': runs for the map edge on its own' : ''}</p>
+      <p class="mini"><b>AP ${u === a ? u.ap : 0}/${D.rules.apPerTurn}</b> · HP ${u.hp}/${u.maxHp} · Armour ${u.head}/${u.body} · Fatigue ${u.fatigue}/${u.maxFatigue}</p>
+    </div>
     <div class="skills">${G.skillsOf(D, u).map((k, i) => {
       const ok = myTurn && G.canAfford(a, k);
       return `<button type="button" class="skill${skill && skill.id === k.id && u === a ? ' on' : ''}" data-i="${i}" ${ok ? '' : 'disabled'}><strong>${esc(k.name)}</strong> <em>${k.ap} AP · ${k.fatigue} fat</em><span>${esc(k.text)}</span></button>`;
@@ -167,34 +165,61 @@ function drawPanel() {
     <div class="actions">
       <button id="btnWait" type="button" ${myTurn && !a.waited && s.turn < s.order.length - 1 ? '' : 'disabled'}>Wait</button>
       <button id="btnEnd" class="primary" type="button" ${myTurn ? '' : 'disabled'}>End turn</button>
+    </div>
+    <div class="stats">
+      ${bar('AP', u === a ? u.ap : 0, D.rules.apPerTurn, '#d9a521')}
+      ${bar('Fatigue', u.fatigue, u.maxFatigue, '#5b8bd0')}
+      ${bar('HP', u.hp, u.maxHp, '#c0392b')}
+      ${bar('Head', u.head, u.maxHead, '#9a9a9a')}
+      ${bar('Body', u.body, u.maxBody, '#7a7a7a')}
+      <p class="hint">Melee ${u.melee} · Ranged ${u.ranged} · Def ${u.meleeDef}/${u.rangedDef} · Init ${u.initiative} · Resolve ${u.resolve}</p>
+      <p class="hint">On ${ter.name.toLowerCase()}${tile.h ? ', high ground' : ''}${status.length ? ' · ' + status.join(' · ') : ''}</p>
     </div>`;
   $('panel').querySelectorAll('.skill').forEach(b => b.onclick = () => chooseSkill(G.skillsOf(D, a)[+b.dataset.i]));
-  $('btnWait').onclick = () => { if (G.waitTurn(D, s)) { log(a.name + ' waits.'); nextTurn(); } };
+  $('btnWait').onclick = () => { if (G.waitTurn(D, s)) { rec(a.name + ' waits.'); nextTurn(); } };
   $('btnEnd').onclick = () => { G.endTurn(D, s); nextTurn(); };
 }
 
 function render() { drawOrder(); drawOverlay(); drawPanel(); }
 function log(t) { $('log').textContent = t; }
+// rec(): show the line and keep it in the match log.
+function rec(t) {
+  log(t);
+  if (!s.history) s.history = [];
+  s.history.push({ r: s.round, t });
+  if (s.history.length > 300) s.history.shift();
+  drawHistory();
+}
+function drawHistory() {
+  const h = s.history || [];
+  $('histCount').textContent = h.length ? `(${h.length})` : '';
+  let html = '', last = null;
+  for (let i = h.length - 1; i >= 0; i--) {
+    if (h[i].r !== last) { html += `<li class="rnd">Round ${h[i].r}</li>`; last = h[i].r; }
+    html += `<li>${esc(h[i].t)}</li>`;
+  }
+  $('hist').innerHTML = html || '<li class="rnd">Nothing has happened yet.</li>';
+}
 
 // ---------- events from the rules engine ----------
 async function play(events) {
   for (const e of events) {
     const u = e.uid !== undefined ? s.units[e.uid] : null;
     if (e.type === 'step') { placeToken(u, e.c, e.r); await wait(140); }
-    else if (e.type === 'miss') { floatText(u, 'Miss', '#e8e2d0'); log(`${s.units[e.from].name} misses ${u.name} (${e.chance}%).`); await wait(550); }
+    else if (e.type === 'miss') { floatText(u, 'Miss', '#e8e2d0'); rec(`${s.units[e.from].name} misses ${u.name} (${e.chance}%).`); await wait(550); }
     else if (e.type === 'hit') {
       floatText(u, e.hp ? '-' + e.hp : (e.text || 'Hit'), '#ff6b5b');
-      log(e.hp !== undefined && e.hp + e.armour > 0
+      rec(e.hp !== undefined && e.hp + e.armour > 0
         ? `${s.units[e.from].name} hits ${u.name}${e.head ? ' in the head' : ''}: ${e.hp} HP, ${e.armour} armour.`
         : `${s.units[e.from].name}: ${e.text} lands on ${u.name}.`);
       placeToken(u); await wait(550);
     }
-    else if (e.type === 'death') { floatText(u, 'Slain', '#ff6b5b'); log(`${u.name} falls.`); await wait(400); placeToken(u); }
+    else if (e.type === 'death') { floatText(u, 'Slain', '#ff6b5b'); rec(`${u.name} falls.`); await wait(400); placeToken(u); }
     else if (e.type === 'moved') { placeToken(u); await wait(200); }
     else if (e.type === 'status' || e.type === 'buff' || e.type === 'stance') { floatText(u, e.text, '#f6d77a'); placeToken(u); await wait(450); }
-    else if (e.type === 'note') { log(e.text); await wait(350); }
-    else if (e.type === 'morale') { floatText(u, D.rules.morale.states[e.state], e.up ? '#f6d77a' : '#f0a020'); log(e.text); placeToken(u); await wait(500); }
-    else if (e.type === 'fled') { floatText(u, 'Fled', '#ffffff'); log(e.text); await wait(450); placeToken(u); }
+    else if (e.type === 'note') { rec(e.text); await wait(350); }
+    else if (e.type === 'morale') { floatText(u, D.rules.morale.states[e.state], e.up ? '#f6d77a' : '#f0a020'); rec(e.text); placeToken(u); await wait(500); }
+    else if (e.type === 'fled') { floatText(u, 'Fled', '#ffffff'); rec(e.text); await wait(450); placeToken(u); }
   }
   placeAll();
 }
@@ -223,7 +248,7 @@ async function runAi(u) {
   for (let i = 0; i < 6 && u.alive && !s.result; i++) {
     const st = G.aiStep(D, s, u);
     if (!st) break;
-    if (st.kind === 'attack') { log(`${u.name} uses ${st.k.name} on ${st.t.name}.`); await wait(250); await play(G.useSkill(D, s, u, st.k, st.t)); }
+    if (st.kind === 'attack') { rec(`${u.name} uses ${st.k.name} on ${st.t.name}.`); await wait(250); await play(G.useSkill(D, s, u, st.k, st.t)); }
     else if (st.kind === 'flee') { await play(G.fleeMap(D, s, u)); }
     else { await play(G.resolveMove(D, s, u, st.path)); u.moved = true; }
     render();
@@ -249,11 +274,11 @@ async function act(events) {
 function chooseSkill(k) {
   const a = G.active(s);
   inspect = null; plan = null; aim = null;
-  if (k.range === 0) { log(`${a.name} uses ${k.name}.`); act(G.useSkill(D, s, a, k, a)); return; }
+  if (k.range === 0) { rec(`${a.name} uses ${k.name}.`); act(G.useSkill(D, s, a, k, a)); return; }
   if (skill && skill.id === k.id) { skill = null; render(); return; }
   skill = k;
   const ts = G.targetsFor(D, s, a, k);
-  log(ts.length ? `${k.name}: tap a highlighted ${k.targets === 'ally' ? 'ally' : 'enemy'} to see the odds.` : `${k.name}: nobody in range from here.`);
+  log(ts.length ? `${k.name}: ${k.text}. Tap a highlighted ${k.targets === 'ally' ? 'ally' : 'enemy'} to see the odds.` : `${k.name}: nobody in range from here.`);
   render();
 }
 
@@ -265,7 +290,7 @@ function onBoardClick(e) {
   if (a.side !== 'player' || a.morale === 0) { inspect = who && who !== a ? who : null; render(); return; }
   if (skill) {
     if (who && G.targetsFor(D, s, a, skill).includes(who)) {
-      if (aim === who.uid) { const sk = skill; log(`${a.name} uses ${sk.name}.`); act(G.useSkill(D, s, a, sk, who)); return; }
+      if (aim === who.uid) { const sk = skill; rec(`${a.name} uses ${sk.name}.`); act(G.useSkill(D, s, a, sk, who)); return; }
       aim = who.uid; inspect = null; render(); return;
     }
     skill = null; aim = null;
@@ -308,6 +333,13 @@ $('newMatch').onclick = () => {
   newMatch();
 };
 $('again').onclick = newMatch;
+if (matchMedia('(min-width: 861px)').matches) $('history').open = true;
+const showHelp = on => { $('help').hidden = !on; if (on) { $('help').scrollTop = 0; $('helpClose').focus({ preventScroll: true }); } };
+$('helpBtn').onclick = () => showHelp(true);
+$('helpClose').onclick = () => { showHelp(false); try { localStorage.setItem('dt-help-seen', '1'); } catch {} };
+$('help').onclick = e => { if (e.target.id === 'help') $('helpClose').click(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('help').hidden) $('helpClose').click(); });
+try { if (!localStorage.getItem('dt-help-seen')) showHelp(true); } catch { showHelp(true); }
 
 // Match clock: the target is 5 minutes, 7 at most.
 setInterval(() => {

@@ -25,5 +25,4 @@ python3 -m http.server 8000
 1. Hex map and AP movement (done)
 2. Attacks, hit chance, armour, damage, skills, fighting AI, win/lose (done)
 3. Morale: checks, kill boosts, fleeing, rallying (done)
-4. Polish
-5. Win/lose screen and rematch polish
+4. Polish: how-to-play screen, match log, phone layout (done)
