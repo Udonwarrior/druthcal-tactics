@@ -13,7 +13,7 @@
 <header>
   <h1>Druthcal Tactics</h1>
   <div class="meta"><span id="round">Round 1</span><span id="clock">0:00</span><span id="mapno"></span><button id="artMode" type="button" class="chip" title="Switch between full-body figures and portrait busts">Figures</button></div>
-  <div class="hbtns"><button id="helpBtn" type="button" aria-label="How to play"><span class="lbl">How to play</span><span class="q" aria-hidden="true">?</span></button><button id="newMatch" type="button">New match</button></div>
+  <div class="hbtns"><button id="helpBtn" type="button" aria-label="How to play"><span class="lbl">How to play</span><span class="q" aria-hidden="true">?</span></button><button id="campBtn" type="button" title="Campaign: your roster, gear and next battle">Camp</button><button id="newMatch" type="button">New match</button></div>
 </header>
 <ol id="order" aria-label="Turn order"></ol>
 <p id="log" aria-live="polite">Loading the battlefield…</p>
@@ -24,7 +24,14 @@
     <details id="history"><summary>Match log <span id="histCount"></span></summary><ol id="hist"></ol></details>
   </aside>
 </main>
-<div id="result" hidden><div class="card"><h2 id="resultTitle"></h2><p id="resultText"></p><button id="again" class="primary" type="button">New match</button></div></div>
+<div id="result" hidden><div class="card"><h2 id="resultTitle"></h2><p id="resultText"></p><div id="resultReport"></div><button id="again" class="primary" type="button">New match</button></div></div>
+<div id="camp" hidden role="dialog" aria-modal="true" aria-labelledby="campTitle"><div class="card">
+  <h2 id="campTitle">Camp</h2>
+  <p class="lead" id="campLead"></p>
+  <div id="campBody"></div>
+  <div class="campBtns"><button id="campFight" class="primary" type="button">Fight</button><button id="campClose" type="button">Close</button></div>
+  <p class="campFoot"><button id="campAbandon" class="link" type="button">Abandon campaign</button></p>
+</div></div>
 <div id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle"><div class="card">
   <h2 id="helpTitle">How to play</h2>
   <p class="lead">Lead five of Dunmarrow's Best against six hobgoblins. Win by killing or routing every enemy. A match should take about 5 minutes.</p>
@@ -39,6 +46,7 @@
       <p><b>Traits</b> make each character different: Quick, Pathfinder, Footwork, Commander and more. Tap a unit to read theirs.</p>
       <p><b>Brush</b> gives +10 defence against arrows. Some hills have a higher hilltop: climbing costs AP per level, and the higher fighter gets the height bonus.</p>
       <p>The icon on each name tag shows the weapon in hand, and a small shield means they carry one. It disappears if the shield is split.</p>
+      <p><b>Camp</b> runs a campaign: the same five heroes fight battle after battle. They earn XP and level up, a hero who falls may carry an injury for two battles, and wins drop hobgoblin gear you can equip. <b>New match</b> is a one-off battle that changes nothing.</p>
       <p>The <b>Figures</b> button next to the clock swaps the heroes between full-body figures and portraits.</p></section>
     <section><h3>What wins fights</h3>
       <p><b>Hit chance</b> is skill minus defence. You get +5 for each ally next to the target, +10 from high ground, and bows lose accuracy at long range or through trees.</p>

@@ -1,0 +1,31 @@
+{
+  "xp": { "kill": 30, "win": 20, "loss": 10, "fled": 0 },
+  "levels": [0, 50, 150, 300, 500, 750, 1050, 1400],
+  "boostChoices": 3,
+  "boosts": {
+    "hp":         { "name": "+6 HP",            "stat": "hp",         "value": 6 },
+    "melee":      { "name": "+4 Melee skill",   "stat": "melee",      "value": 4 },
+    "ranged":     { "name": "+4 Ranged skill",  "stat": "ranged",     "value": 4 },
+    "meleeDef":   { "name": "+3 Melee defence", "stat": "meleeDef",   "value": 3 },
+    "rangedDef":  { "name": "+3 Ranged defence","stat": "rangedDef",  "value": 3 },
+    "resolve":    { "name": "+5 Resolve",       "stat": "resolve",    "value": 5 },
+    "maxFatigue": { "name": "+6 Max Fatigue",   "stat": "maxFatigue", "value": 6 },
+    "initiative": { "name": "+6 Initiative",    "stat": "initiative", "value": 6 }
+  },
+  "injuries": {
+    "brokenArm":   { "name": "Broken arm",   "text": "−10 melee and ranged skill", "mods": { "melee": -10, "ranged": -10 } },
+    "crackedRibs": { "name": "Cracked ribs", "text": "−15 Max Fatigue",            "mods": { "maxFatigue": -15 } },
+    "concussion":  { "name": "Concussion",   "text": "−20 Initiative",             "mods": { "initiative": -20 } },
+    "deepCut":     { "name": "Deep cut",     "text": "−15 HP",                     "mods": { "hp": -15 } },
+    "twistedKnee": { "name": "Twisted knee", "text": "−10 melee defence",          "mods": { "meleeDef": -10 } }
+  },
+  "injuryChance": 0.5,
+  "injuryBattles": 2,
+  "loot": { "rollsOnWin": [1, 3], "dropChance": 0.75 },
+  "scaling": {
+    "skillPerBattle": 1,
+    "skillCap": 8,
+    "extraEnemyAt": [4, 7],
+    "extraEnemyPool": ["spear1", "axe", "archer", "mace"]
+  }
+}

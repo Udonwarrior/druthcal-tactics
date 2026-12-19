@@ -107,7 +107,8 @@
       "maxFatigue": 110,
       "resolve": 60,
       "token": "assets/tokens/ting.png",
-      "sprite": "assets/sprites/ting.png"
+      "sprite": "assets/sprites/ting.png",
+      "caster": true
     }
   ],
   "enemies": [

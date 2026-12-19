@@ -12,10 +12,12 @@ export function trait(D, u, eff) {
 // Battle Brothers style: armour weight and fatigue already spent both slow a character down in the turn order.
 export const initiativeOf = (D, u) => Math.max(0, u.initiative - u.weight - Math.round(u.fatigue * (D.rules.initiativeFatigueLoss ?? 1)));
 
-export function newMatch(D, seed) {
+// opts.squad / opts.enemies: character templates to field instead of the defaults (the campaign passes its roster).
+export function newMatch(D, seed, opts = {}) {
+  const squad = opts.squad || D.characters.squad, foes = opts.enemies || D.characters.enemies;
   const map = generateMap(seed, D.rules, D.terrain);
-  const pSpots = place(map.rand, map.deploy.player, D.characters.squad.length, distance);
-  const eSpots = place(map.rand, map.deploy.enemy, D.characters.enemies.length, distance);
+  const pSpots = place(map.rand, map.deploy.player, squad.length, distance);
+  const eSpots = place(map.rand, map.deploy.enemy, foes.length, distance);
   let uid = 0;
   const mk = (tpl, side, [c, r], ar = D.armour.pieces[tpl.armour], tr = { traits: tpl.traits || [] }) => ({
     uid: uid++, side, id: tpl.id, name: tpl.name,
@@ -31,10 +33,10 @@ export function newMatch(D, seed) {
     ap: 0, c, r, alive: true, startedRound: 0, waited: false, fx: {}
   });
   const units = [
-    ...D.characters.squad.map((t, i) => mk(t, 'player', pSpots[i])),
-    ...D.characters.enemies.map((t, i) => mk(t, 'enemy', eSpots[i]))
+    ...squad.map((t, i) => mk(t, 'player', pSpots[i])),
+    ...foes.map((t, i) => mk(t, 'enemy', eSpots[i]))
   ];
-  const s = { seed, cols: map.cols, rows: map.rows, tiles: map.tiles, units, round: 0, order: [], turn: 0, elapsed: 0, result: null, pending: [] };
+  const s = { seed, mode: opts.mode || 'quick', cols: map.cols, rows: map.rows, tiles: map.tiles, units, round: 0, order: [], turn: 0, elapsed: 0, result: null, pending: [] };
   startRound(D, s);
   return s;
 }
@@ -333,6 +335,7 @@ function raise(D, u, ev) {
 
 function onDeath(D, s, dead, killer, rand) {
   const ev = [], M = D.rules.morale;
+  if (killer) killer.kills = (killer.kills || 0) + 1;
   // The killer and their neighbours take heart.
   if (killer && killer.alive) {
     raise(D, killer, ev);

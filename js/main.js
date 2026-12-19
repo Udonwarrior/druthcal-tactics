@@ -1,5 +1,6 @@
 import { key, toPixel, corners } from './hex.js';
 import * as G from './game.js';
+import * as K from './campaign.js';
 
 const S = 30;                         // hex radius in SVG units
 const $ = id => document.getElementById(id);
@@ -12,24 +13,45 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 let artMode = (() => { try { return localStorage.getItem('dt-art') || 'figures'; } catch { return 'figures'; } })();
 const tpl = id => [...D.characters.squad, ...D.characters.enemies].find(t => t.id === id) || {};
 let D, s, reach = new Map(), plan = null, skill = null, aim = null, inspect = null, busy = false, armed = false;
+// gen counts matches started: an AI turn or animation from a match that was replaced stops instead of acting on the new one.
+let gen = 0, camp = null;
+const CAMP_KEY = 'dt-campaign-v1', MATCH_KEY = 'dt-match-v1';
+const store = {
+  get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const saveCamp = () => store.set(CAMP_KEY, camp);
+const saveMatch = () => store.set(MATCH_KEY, s);
+// A saved match is usable if it has the current unit format and, for a campaign battle, belongs to the saved campaign:
+// the battle being fought now, or the one just settled whose result card is still up.
+function usable(m) {
+  if (!m?.units?.[0]?.traits) return null;
+  if (m.mode !== 'campaign') return m;
+  if (!camp) return null;
+  return m.campBattle === camp.battle || (m.result && m.campBattle === camp.battle - 1) ? m : null;
+}
 
 async function load() {
   const get = n => fetch('data/' + n + '.json').then(r => r.json());
-  const [rules, terrain, weapons, characters, armour, traits] = await Promise.all(['rules', 'terrain', 'weapons', 'characters', 'armour', 'traits'].map(get));
-  D = { rules, terrain, weapons, characters, armour, traits };
+  const [rules, terrain, weapons, characters, armour, traits, campaign] = await Promise.all(['rules', 'terrain', 'weapons', 'characters', 'armour', 'traits', 'campaign'].map(get));
+  D = { rules, terrain, weapons, characters, armour, traits, campaign };
+  camp = store.get(CAMP_KEY);
+  if (camp?.v !== 1) camp = null;
   const hot = window.claude?.hot;
   hot?.snapshot(() => ({ s }));
-  const start = d => { s = d?.s?.units?.[0]?.traits ? d.s : G.newMatch(D, randomSeed()); boot(); };
+  const start = d => { s = usable(d?.s) || usable(store.get(MATCH_KEY)) || G.newMatch(D, randomSeed()); boot(); };
   hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 }
 const randomSeed = () => 1 + Math.floor(Math.random() * 99999);
 
 function boot() {
+  gen++;
   $('result').hidden = true;
+  headerBtns();
   drawBoard();
   $('mapno').textContent = 'Map #' + s.seed;
   drawHistory();
-  if (s.result) { showResult(); return; }
+  if (s.result) { log('The battle is over.'); render(); showResult(); return; }
   if (G.active(s).side === 'enemy') log('The hobgoblins move first.');
   nextTurn();
 }
@@ -298,7 +320,9 @@ function drawHistory() {
 
 // ---------- events from the rules engine ----------
 async function play(events) {
+  const g = gen;
   for (const e of events) {
+    if (g !== gen) return;
     const u = e.uid !== undefined ? s.units[e.uid] : null;
     if (e.from !== undefined && u) { const a = s.units[e.from]; face(a, a.c, a.r, u.c, u.r); }
     if (e.type === 'step') { const g = $('u' + u.uid), [px, py] = g.dataset.at ? g.dataset.at.split(',').map(Number) : [u.c, u.r]; face(u, px, py, e.c, e.r); placeToken(u, e.c, e.r); await wait(140); }
@@ -318,16 +342,19 @@ async function play(events) {
     else if (e.type === 'morale') { floatText(u, D.rules.morale.states[e.state], e.up ? '#f6d77a' : '#f0a020'); rec(e.text); placeToken(u); await wait(500); }
     else if (e.type === 'fled') { floatText(u, 'Fled', '#ffffff'); rec(e.text); await wait(450); placeToken(u); }
   }
-  placeAll();
+  if (g === gen) placeAll();
 }
 
 // ---------- flow ----------
 async function nextTurn() {
+  const g = gen;
   plan = null; skill = null; aim = null; inspect = null;
   if (s.pending?.length) {
     const ev = s.pending; s.pending = [];
     busy = true; render(); await play(ev); busy = false;
+    if (g !== gen) return;
   }
+  saveMatch();
   if (s.result) { render(); showResult(); return; }
   const u = G.active(s);
   const auto = u.side === 'enemy' || u.morale === 0;
@@ -340,16 +367,19 @@ async function nextTurn() {
 }
 
 async function runAi(u) {
+  const g = gen;
   busy = true; render();
   await wait(300);
+  if (g !== gen) return;
   u.moved = false;
   for (let i = 0; i < 6 && u.alive && !s.result; i++) {
     const st = G.aiStep(D, s, u);
     if (!st) break;
-    if (st.kind === 'attack') { rec(`${u.name} uses ${st.k.name} on ${st.t.name}.`); await wait(250); await play(G.useSkill(D, s, u, st.k, st.t)); }
+    if (st.kind === 'attack') { rec(`${u.name} uses ${st.k.name} on ${st.t.name}.`); await wait(250); if (g !== gen) return; await play(G.useSkill(D, s, u, st.k, st.t)); }
     else if (st.kind === 'stance') { rec(`${u.name} takes up ${st.k.name}.`); await play(G.useSkill(D, s, u, st.k, u)); }
     else if (st.kind === 'flee') { await play(G.fleeMap(D, s, u)); }
     else { await play(G.resolveMove(D, s, u, st.path)); u.moved = true; }
+    if (g !== gen) return;
     render();
   }
   delete u.moved;
@@ -359,9 +389,12 @@ async function runAi(u) {
 }
 
 async function act(events) {
+  const g = gen;
   busy = true; render();
   await play(events);
+  if (g !== gen) return;
   busy = false;
+  saveMatch();
   plan = null; skill = null; aim = null;
   if (s.result) { render(); showResult(); return; }
   const a = G.active(s);
@@ -414,25 +447,175 @@ function showResult() {
   const lost = s.units.filter(u => u.side === 'player' && !u.alive && !u.fled).map(u => u.name);
   const ran = s.units.filter(u => u.side === 'player' && u.fled).map(u => u.name);
   const foesFled = s.units.filter(u => u.side === 'enemy' && u.fled).length;
-  $('resultTitle').textContent = s.result === 'win' ? 'Victory' : 'Defeat';
-  $('resultText').textContent = `${s.result === 'win' ? 'The hobgoblin band is broken' : "Dunmarrow's Best are driven off"} in ${s.round} rounds, ${m}:${sec}.` +
+  // A campaign battle settles once: XP, level-ups, injuries and loot go into the saved campaign.
+  let rep = null;
+  if (s.mode === 'campaign' && camp) {
+    if (s.campBattle === camp.battle) { K.settle(D, camp, s); saveCamp(); }
+    rep = camp.last;
+  }
+  $('resultTitle').textContent = s.retreated ? 'Retreat' : s.result === 'win' ? 'Victory' : 'Defeat';
+  $('resultText').textContent = (s.retreated ? `You pull back after ${s.round} round${s.round === 1 ? '' : 's'}.` :
+    `${s.result === 'win' ? 'The hobgoblin band is broken' : "Dunmarrow's Best are driven off"} in ${s.round} round${s.round === 1 ? '' : 's'}, ${m}:${sec}.`) +
     (foesFled ? ` ${foesFled} hobgoblin${foesFled > 1 ? 's' : ''} fled.` : '') +
     (lost.length ? ` Fallen: ${lost.join(', ')}.` : s.result === 'win' ? ' None of yours fell.' : '') +
     (ran.length ? ` Fled: ${ran.join(', ')}.` : '');
+  $('resultReport').innerHTML = rep ? reportHtml(rep) : '';
+  $('result').classList.toggle('wide', !!rep);
+  $('again').textContent = rep ? 'To camp' : 'New match';
+  headerBtns();
+  saveMatch();
   $('result').hidden = false;
+  $('again').focus({ preventScroll: true });
 }
 
+function reportHtml(rep) {
+  const heroes = rep.heroes.map(h => `<li><b>${esc(h.name)}</b><span>+${h.xp} XP</span>` +
+    (h.kills ? `<span>${h.kills} kill${h.kills > 1 ? 's' : ''}</span>` : '') +
+    (h.levelUps ? `<span class="up">Level up!</span>` : '') +
+    (h.injury ? `<span class="inj">${esc(h.injury)}</span>` : h.fell ? '<span>Fell, no lasting injury</span>' : '') +
+    (h.healed.length ? `<span class="heal">${esc(h.healed.join(', '))} healed</span>` : '') + '</li>').join('');
+  const loot = rep.won ? `<p class="loot">${rep.loot.length ? '<b>Loot:</b> ' + rep.loot.map(k => esc(K.itemName(D, k))).join(', ') : 'No usable gear dropped this time.'}</p>` : '';
+  return `<ul class="report">${heroes}</ul>${loot}`;
+}
+
+// ---------- campaign camp ----------
+const campBattleLive = () => s?.mode === 'campaign' && !s.result && camp && s.campBattle === camp.battle;
+function headerBtns() {
+  if (!$('newMatch')) return;
+  armed = false;
+  $('newMatch').innerHTML = campBattleLive() ? 'Retreat' : '<span class="lbl">New match</span><span class="sh">New</span>';
+}
+
+function itemLabel(k) {
+  const w = D.weapons[k], a = D.armour.pieces[k];
+  if (w) return w.damage ? `${w.name} (${w.damage[0]}–${w.damage[1]})` : w.name;
+  if (a) return `${a.name} (${a.class} ${a.head}/${a.body})`;
+  return k;
+}
+
+function heroCard(h, locked) {
+  const t = K.heroTemplate(D, camp, h), ar = D.armour.pieces[t.armour], tr = { traits: t.traits || [] };
+  const cell = t.cell || 48, wt = ar.weight || 0;
+  const prev = D.campaign.levels[h.level - 1] ?? 0, next = K.nextLevelXp(D, h.level);
+  const pct = next ? Math.round((h.xp - prev) / (next - prev) * 100) : 100;
+  const hurt = new Set(h.injuries.flatMap(i => Object.keys(D.campaign.injuries[i.id].mods)));
+  const st = (label, v, keys) => `<span${keys.some(k => hurt.has(k)) ? ' class="low"' : ''}>${label} <b>${v}</b></span>`;
+  const stats = [
+    st('HP', t.hp, ['hp']), st('Melee', t.melee, ['melee']), st('Ranged', t.ranged, ['ranged']),
+    st('Melee def', t.meleeDef + G.trait(D, tr, 'meleeDef'), ['meleeDef']), st('Ranged def', t.rangedDef, ['rangedDef']),
+    st('Initiative', t.initiative + G.trait(D, tr, 'initiative') - wt, ['initiative']), st('Max fatigue', t.maxFatigue - wt, ['maxFatigue']),
+    st('Resolve', t.resolve + G.trait(D, tr, 'resolve'), ['resolve']), st('Armour', `${ar.head}/${ar.body}`, [])
+  ].join('');
+  const inj = h.injuries.map(i => { const x = D.campaign.injuries[i.id]; return `<li class="inj">${esc(x.name)}: ${esc(x.text)}, ${i.battles} more battle${i.battles > 1 ? 's' : ''}</li>`; }).join('');
+  const boost = h.pending.length ? `<div class="lvl"><p><b>Level up!</b> Pick a boost${h.pending.length > 1 ? ` (${h.pending.length} to pick)` : ''}:</p>
+    <div>${h.pending[0].map(id => `<button type="button" data-hero="${h.id}" data-boost="${id}">${esc(D.campaign.boosts[id].name)}</button>`).join('')}</div></div>` : '';
+  const sel = (slot, label) => {
+    const twoH = slot === 'offHand' && D.weapons[h.gear.weapon]?.hands === 2;
+    const keys = (slot === 'offHand' ? [''] : []).concat(K.slotOptions(D, camp, h, slot));
+    const cur = h.gear[slot] || '';
+    const opts = twoH ? '<option>Both hands on the weapon</option>' : keys.map(k => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(k ? itemLabel(k) : 'Empty')}</option>`).join('');
+    return `<label><span>${label}</span><select data-hero="${h.id}" data-slot="${slot}"${locked || twoH || keys.length < 2 ? ' disabled' : ''}>${opts}</select></label>`;
+  };
+  return `<article class="hero${h.pending.length ? ' levelling' : ''}">
+    <div class="top">${t.sprite ? `<svg class="pt" viewBox="0 0 ${cell} ${cell}" aria-hidden="true"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"/></svg>` : ''}
+      <div><h3>${esc(t.name)}</h3><p class="lv">Level ${h.level} · ${h.kills} kill${h.kills === 1 ? '' : 's'} · ${h.battles} battle${h.battles === 1 ? '' : 's'}</p>
+      <div class="xp" title="${h.xp} XP"><i style="width:${pct}%"></i></div><p class="xpn">${next ? `${h.xp} / ${next} XP` : `${h.xp} XP, top level`}</p></div></div>
+    <p class="cstats">${stats}</p>
+    ${inj ? `<ul class="injs">${inj}</ul>` : ''}${boost}
+    <div class="gear">${sel('weapon', 'Weapon')}${sel('offHand', 'Off hand')}${sel('armour', 'Armour')}</div>
+    <p class="anote">${esc(ar.name)}: weight ${wt}. ${esc(D.armour.classes[ar.class].text)}</p>
+  </article>`;
+}
+
+function drawCamp() {
+  const live = campBattleLive();
+  $('campAbandon').hidden = !camp;
+  $('campAbandon').textContent = 'Abandon campaign';
+  if (!camp) {
+    $('campLead').textContent = "Take Dunmarrow's Best through a run of battles that get harder each time.";
+    $('campBody').innerHTML = `<ul class="intro">
+      <li><b>XP and levels.</b> Kills and wins earn XP. Each level lets you pick one of three boosts.</li>
+      <li><b>Injuries, not death.</b> A hero who falls survives, but half the time carries an injury that weakens them for the next two battles.</li>
+      <li><b>Loot.</b> Wins drop the weapons, shields and armour of fallen hobgoblins. Equip them here between battles.</li>
+      <li><b>Harder fights.</b> Enemies gain skill every battle, a seventh hobgoblin joins from battle 4 and an eighth from battle 7.</li></ul>`;
+    $('campFight').textContent = 'Start campaign';
+    return;
+  }
+  const o = K.battleOptions(D, camp);
+  $('campLead').textContent = `Battle ${camp.battle + 1} ${live ? 'is under way' : 'is next'}: ${o.enemies.length} hobgoblins` +
+    (o.bonus ? `, +${o.bonus} skill` : '') + `. Record ${camp.wins} won, ${camp.losses} lost.` + (live ? ' Gear changes wait until it ends.' : '');
+  const stash = camp.stash.length
+    ? camp.stash.map(k => `<li>${esc(itemLabel(k))}</li>`).join('')
+    : '<li class="none">Nothing yet. Wins drop enemy gear.</li>';
+  $('campBody').innerHTML = `<div class="roster">${camp.roster.map(h => heroCard(h, live)).join('')}</div>
+    <section class="stash"><h3>Spare gear</h3><ul>${stash}</ul></section>`;
+  const picks = camp.roster.reduce((n, h) => n + h.pending.length, 0);
+  $('campFight').textContent = live ? 'Back to battle' : `Fight battle ${camp.battle + 1}` + (picks ? ` (${picks} boost${picks > 1 ? 's' : ''} unpicked)` : '');
+}
+
+function openCamp() {
+  $('result').hidden = true;
+  drawCamp();
+  $('camp').hidden = false; $('camp').scrollTop = 0;
+  $('campFight').focus({ preventScroll: true });
+}
+// Closing the camp after a finished battle leaves the board and header free (Camp, New match) rather than the result card.
+function closeCamp() { $('camp').hidden = true; }
+$('campBtn').onclick = openCamp;
+$('campClose').onclick = closeCamp;
+$('camp').onclick = e => { if (e.target.id === 'camp') closeCamp(); };
+$('campBody').addEventListener('change', e => {
+  const el = e.target.closest('select[data-slot]');
+  if (!el || campBattleLive()) return;
+  K.equip(D, camp, el.dataset.hero, el.dataset.slot, el.value || null);
+  saveCamp(); drawCamp();
+});
+$('campBody').addEventListener('click', e => {
+  const b = e.target.closest('button[data-boost]');
+  if (!b) return;
+  K.chooseBoost(D, camp, b.dataset.hero, b.dataset.boost);
+  saveCamp(); drawCamp();
+});
+$('campFight').onclick = () => {
+  if (!camp) { camp = K.newCampaign(D); saveCamp(); headerBtns(); drawCamp(); return; }
+  if (campBattleLive()) { closeCamp(); return; }
+  $('camp').hidden = true;
+  busy = false;
+  s = G.newMatch(D, randomSeed(), K.battleOptions(D, camp));
+  s.campBattle = camp.battle;
+  boot();
+};
+let abandonArmed = false;
+$('campAbandon').onclick = () => {
+  if (!abandonArmed) { abandonArmed = true; $('campAbandon').textContent = 'Tap again to delete this campaign'; setTimeout(() => { abandonArmed = false; if (camp) $('campAbandon').textContent = 'Abandon campaign'; }, 3000); return; }
+  abandonArmed = false;
+  const wasLive = campBattleLive();
+  camp = null; saveCamp();
+  if (wasLive || s?.mode === 'campaign') { $('camp').hidden = true; newMatch(); return; }
+  headerBtns(); drawCamp();
+};
+
 function newMatch() {
-  armed = false; $('newMatch').textContent = 'New match';
   busy = false;
   s = G.newMatch(D, randomSeed());
   boot();
 }
+// In a campaign battle the header button retreats: the battle counts as lost, but nobody else gets hurt.
+function retreat() {
+  s.result = 'loss'; s.retreated = true;
+  gen++; busy = false;
+  render(); showResult();
+}
 $('newMatch').onclick = () => {
-  if (!armed && s && s.round > 1 && !s.result) { armed = true; $('newMatch').textContent = 'Tap again: new map'; setTimeout(() => { armed = false; $('newMatch').textContent = 'New match'; }, 3000); return; }
-  newMatch();
+  const live = campBattleLive();
+  if (!armed && s && (live || (s.round > 1 && !s.result))) {
+    armed = true; $('newMatch').textContent = live ? 'Tap again: retreat' : 'Tap again: new map';
+    setTimeout(() => { if (armed) headerBtns(); }, 3000); return;
+  }
+  armed = false;
+  live ? retreat() : newMatch();
 };
-$('again').onclick = newMatch;
+$('again').onclick = () => s.mode === 'campaign' && camp ? openCamp() : newMatch();
 const artBtn = () => { $('artMode').textContent = artMode === 'figures' ? 'Figures' : 'Busts'; };
 $('artMode').onclick = () => { artMode = artMode === 'figures' ? 'busts' : 'figures'; try { localStorage.setItem('dt-art', artMode); } catch {} artBtn(); drawBoard(); render(); };
 artBtn();
@@ -441,7 +624,11 @@ const showHelp = on => { $('help').hidden = !on; if (on) { $('help').scrollTop =
 $('helpBtn').onclick = () => showHelp(true);
 $('helpClose').onclick = () => { showHelp(false); try { localStorage.setItem('dt-help-seen', '1'); } catch {} };
 $('help').onclick = e => { if (e.target.id === 'help') $('helpClose').click(); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('help').hidden) $('helpClose').click(); });
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('help').hidden) $('helpClose').click();
+  else if (!$('camp').hidden) closeCamp();
+});
 try { if (!localStorage.getItem('dt-help-seen')) showHelp(true); } catch { showHelp(true); }
 
 // Match clock: the target is 5 minutes, 7 at most.
