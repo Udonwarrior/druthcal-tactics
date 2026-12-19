@@ -32,4 +32,5 @@ python3 -m http.server 8000
 - `assets/sprites/*.png`: 8-direction figure strips, 48 px cells in the order S, SE, E, NE, N, NW, W, SW (PixelLab "rotations" export). Characters face where they move and strike.
 - `assets/tokens/*.png`: square portrait busts, shown when the header toggle is set to Busts.
 - `data/characters.json` points each character at its `sprite` and/or `token`. A character with neither shows its initials.
-- `height` sets how tall a figure stands, relative to a goliath (1.0). Dragonborn 0.92, orc 0.84, human and hobgoblin 0.77, halfling 0.45. PixelLab fills the whole cell for every character, so height has to come from here.
+- `cell` is the sprite's canvas size in px (default 48). Bigger canvases stand taller at the same pixel size: 32 halfling, 48 human, 56 dragonborn, 64 goliath.
+- `height` overrides that and sets how tall a figure stands, relative to a goliath (1.0). Dragonborn 0.92, orc 0.84, human and hobgoblin 0.77, halfling 0.45. PixelLab fills the whole cell for every character, so height has to come from here.

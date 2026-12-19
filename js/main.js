@@ -62,8 +62,9 @@ function drawBoard() {
       ${u.leader ? `<text x="${useSprite ? -22 : -S * 0.55}" y="${useSprite ? S * 0.62 + 11 : -11}" text-anchor="middle" font-size="14" fill="#d9a521" stroke="#111" stroke-width="2.5" paint-order="stroke">★</text>` : ''}
       <g class="badge" display="none"><circle cx="${useSprite ? 22 : S * 0.5}" cy="${useSprite ? S * 0.62 + 6 : -15}" r="8" fill="#d9a521" stroke="#111"/><text x="${useSprite ? 22 : S * 0.5}" y="${useSprite ? S * 0.62 + 10 : -11}" text-anchor="middle" font-size="11" font-weight="700" fill="#111"></text></g>`;
     if (useSprite) {
-      // Figures fill their 48 px cell whatever the race, so size them by height (1 = goliath, ~0.77 human, ~0.45 halfling).
-      const H = S * 2.15 * (t.height ?? 0.77);
+      // PixelLab fills the canvas whatever the race. A sprite drawn on a bigger canvas (56, 64 px) stands taller at the
+      // same pixel size; "height" overrides that (1 = goliath, ~0.77 human, ~0.45 halfling) for sprites that are all 48 px.
+      const cell = t.cell || 48, H = S * 2.15 * (t.height ?? (cell / 48) * 0.77);
       labels.push(`<g class="tok" id="l${u.uid}" pointer-events="none">
         ${tag}
         <rect x="-15" y="${S * 0.62 + 13}" width="30" height="4" rx="2" fill="#111"/>
@@ -72,7 +73,7 @@ function drawBoard() {
       </g>`);
       return `<g class="tok" id="u${u.uid}" pointer-events="none">
         <ellipse class="mring" cx="0" cy="${S * 0.42}" rx="${S * 0.6}" ry="${S * 0.24}" fill="${TEAM[u.side]}" fill-opacity=".85" stroke="#111" stroke-width="2"/>
-        <svg class="spr" x="${-H / 2}" y="${S * 0.5 - H}" width="${H}" height="${H}" viewBox="${u.face * 48} 0 48 48"><image href="${esc(t.sprite)}" width="384" height="48"/></svg>
+        <svg class="spr" x="${-H / 2}" y="${S * 0.5 - H}" width="${H}" height="${H}" viewBox="${u.face * cell} 0 ${cell} ${cell}" data-cell="${cell}"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"/></svg>
       </g>`;
     }
     return `<g class="tok" id="u${u.uid}" pointer-events="none">
@@ -120,7 +121,7 @@ function face(u, c1, r1, c2, r2) {
   if (x1 === x2 && y1 === y2) return;
   u.face = ((2 - Math.round(Math.atan2(y2 - y1, x2 - x1) / (Math.PI / 4))) % 8 + 8) % 8;
   const spr = $('u' + u.uid)?.querySelector('.spr');
-  if (spr) spr.setAttribute('viewBox', `${u.face * 48} 0 48 48`);
+  if (spr) { const c = +spr.dataset.cell; spr.setAttribute('viewBox', `${u.face * c} 0 ${c} ${c}`); }
 }
 // Lower rows draw over upper ones so tall figures overlap naturally.
 function depthSort() {
