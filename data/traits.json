@@ -19,5 +19,10 @@
   "headhunter":   { "name": "Headhunter",    "text": "+15% chance that a hit lands on the head.", "headChance": 15, "perk": true },
   "shieldExpert": { "name": "Shield Expert", "text": "+5 shield defence, and the shield can't be split.", "shieldDef": 5, "noSplit": true, "perk": true, "requires": "shield" },
   "unshakeable":  { "name": "Unshakeable",   "text": "Enemies get no bonus for surrounding you.", "noSurround": true, "perk": true },
-  "dauntless":    { "name": "Dauntless",     "text": "+15 resolve.", "resolve": 15, "perk": true }
+  "dauntless":    { "name": "Dauntless",     "text": "+15 resolve.", "resolve": 15, "perk": true },
+  "swift":        { "name": "Swift",        "text": "+3 AP each turn: covers ground fast.", "apBonus": 3 },
+  "packHunter":   { "name": "Pack hunter",  "text": "+5 more to hit for each ally next to the target.", "packTactics": 5 },
+  "packLeader":   { "name": "Pack leader",  "text": "Allies within 3 hexes get +10 resolve on morale checks.", "auraResolve": 10 },
+  "ferocious":    { "name": "Ferocious",    "text": "+25 resolve: fights on when others would run.", "resolve": 25 },
+  "skittish":     { "name": "Skittish",     "text": "-15 resolve: bolts easily.", "resolve": -15 }
 }

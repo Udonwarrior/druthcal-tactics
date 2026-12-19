@@ -137,9 +137,9 @@ export function battleOptions(D, camp) {
 export function slotOptions(D, camp, h, slot) {
   const base = baseOf(D, h);
   const ok = key => {
-    if (slot === 'armour') return !!D.armour.pieces[key];
+    if (slot === 'armour') return !!D.armour.pieces[key] && !D.armour.pieces[key].natural;
     const w = D.weapons[key];
-    if (!w) return false;
+    if (!w || w.natural) return false;
     if (slot === 'offHand') return !!w.offHand && D.weapons[h.gear.weapon].hands !== 2;
     return !w.offHand && w.damage && (!w.magic || base.caster);
   };
@@ -234,7 +234,8 @@ export function settle(D, camp, s, rand = Math.random) {
   if (won) {
     // Loot comes off the fallen enemies: their weapons, shields and armour.
     const dead = s.units.filter(u => u.side === 'enemy' && !u.alive && !u.fled);
-    const drops = dead.flatMap(u => [u.weapon, u.offHand, u.armour].filter(Boolean));
+    // Natural weapons and hides (beasts) are part of the animal: nothing to take.
+    const drops = dead.flatMap(u => [u.weapon, u.offHand, u.armour].filter(k => k && !D.weapons[k]?.natural && !D.armour.pieces[k]?.natural));
     for (let n = between(rand, C.loot.rollsOnWin); n > 0 && drops.length; n--) {
       if (rand() > C.loot.dropChance) continue;
       const key = drops.splice(Math.floor(rand() * drops.length), 1)[0];

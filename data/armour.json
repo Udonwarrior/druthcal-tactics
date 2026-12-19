@@ -20,6 +20,13 @@
       "roughAp": 0,
       "freeClimb": false,
       "text": "+1 AP per hex everywhere."
+    },
+    "hide": {
+      "name": "Hide",
+      "moveAp": 0,
+      "roughAp": 0,
+      "freeClimb": true,
+      "text": "A beast's own fur and hide: no movement cost."
     }
   },
   "pieces": {
@@ -106,6 +113,54 @@
       "head": 85,
       "body": 130,
       "weight": 20
+    },
+    "wolfFur": {
+      "name": "Wolf fur",
+      "class": "hide",
+      "head": 20,
+      "body": 35,
+      "weight": 0,
+      "natural": true
+    },
+    "direFur": {
+      "name": "Dire wolf hide",
+      "class": "hide",
+      "head": 40,
+      "body": 60,
+      "weight": 0,
+      "natural": true
+    },
+    "bearHide": {
+      "name": "Bear hide",
+      "class": "hide",
+      "head": 50,
+      "body": 90,
+      "weight": 0,
+      "natural": true
+    },
+    "boarHide": {
+      "name": "Boar bristles",
+      "class": "hide",
+      "head": 50,
+      "body": 70,
+      "weight": 0,
+      "natural": true
+    },
+    "badgerHide": {
+      "name": "Badger hide",
+      "class": "hide",
+      "head": 30,
+      "body": 45,
+      "weight": 0,
+      "natural": true
+    },
+    "deerHide": {
+      "name": "Deer hide",
+      "class": "hide",
+      "head": 15,
+      "body": 30,
+      "weight": 0,
+      "natural": true
     }
   }
 }

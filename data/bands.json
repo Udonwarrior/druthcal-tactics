@@ -1,7 +1,9 @@
 {
   "chance": {
     "hobgoblins": 3,
-    "sellswords": 2
+    "sellswords": 2,
+    "wolves": 2,
+    "beasts": 2
   },
   "bands": {
     "hobgoblins": {
@@ -69,6 +71,59 @@
         {
           "id": "crossbow",
           "weight": 3,
+          "max": 2
+        }
+      ]
+    },
+    "wolves": {
+      "name": "Wolf pack",
+      "one": "wolf",
+      "many": "wolves",
+      "leader": "direwolf",
+      "sizeAdjust": 1,
+      "pool": [
+        {
+          "id": "greywolf",
+          "weight": 4,
+          "max": 6
+        },
+        {
+          "id": "brownwolf",
+          "weight": 3,
+          "max": 4
+        }
+      ]
+    },
+    "beasts": {
+      "name": "Feral beasts",
+      "noun": "pack of feral beasts",
+      "one": "beast",
+      "many": "beasts",
+      "sizeAdjust": 0,
+      "pool": [
+        {
+          "id": "brownbear",
+          "weight": 1,
+          "max": 1
+        },
+        {
+          "id": "blackbear",
+          "weight": 2,
+          "max": 2
+        },
+        {
+          "id": "boar",
+          "weight": 3,
+          "max": 3
+        },
+        {
+          "id": "badger",
+          "weight": 3,
+          "max": 3
+        },
+        {
+          "id": "stag",
+          "weight": 2,
           "max": 2
         }
       ]

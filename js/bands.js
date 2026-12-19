@@ -16,9 +16,14 @@ export function pickBand(D, rand) {
   return weighted(rand, ids, id => D.bands.chance[id]);
 }
 
-// The leader plus size - 1 others drawn by weight, each type capped at its max (caps are ignored if the pool runs out).
+// How a band reads in a sentence: "a hobgoblin band", "the pack of feral beasts" (bands.json "noun" overrides the name).
+export const bandNoun = (D, id) => bandOf(D, id).noun || bandOf(D, id).name.toLowerCase();
+
+// The leader (if the band has one) plus others drawn by weight, each type capped at its max (caps are ignored if the
+// pool runs out). "sizeAdjust" shifts the count for bands whose fighters are much weaker or stronger than a hobgoblin.
 export function rollLineup(D, bandId, size, rand) {
-  const b = bandOf(D, bandId), out = [{ ...tplOf(D, b.leader) }], count = {};
+  const b = bandOf(D, bandId), out = b.leader ? [{ ...tplOf(D, b.leader) }] : [], count = {};
+  size = Math.max(3, size + (b.sizeAdjust || 0));
   while (out.length < size) {
     const open = b.pool.filter(p => (count[p.id] || 0) < p.max);
     const p = weighted(rand, open.length ? open : b.pool, x => x.weight);
@@ -38,6 +43,6 @@ export function lineupSummary(D, bandId, lineup) {
     const name = e.name.toLowerCase().startsWith(one + ' ') ? e.name.slice(one.length + 1) : e.name.toLowerCase();
     n.set(name, (n.get(name) || 0) + 1);
   }
-  const plural = w => w.endsWith('man') ? w.slice(0, -3) + 'men' : w + 's';
+  const plural = w => w.endsWith('man') ? w.slice(0, -3) + 'men' : w.endsWith('wolf') ? w.slice(0, -1) + 'ves' : w + 's';
   return [...n].map(([w, k]) => k > 1 ? `${k} ${plural(w)}` : w).join(', ');
 }

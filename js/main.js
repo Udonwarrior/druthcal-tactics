@@ -55,7 +55,7 @@ function boot() {
   if (s.result) { log('The battle is over.'); render(); showResult(); return; }
   const band = B.bandOf(D, s.band);
   // A new match opens its log with who you're up against.
-  if (!s.history?.length) rec(`You face a ${band.name.toLowerCase()}: ${B.lineupSummary(D, s.band, s.units.filter(u => u.side === 'enemy'))}.`);
+  if (!s.history?.length) rec(`You face a ${B.bandNoun(D, s.band)}: ${B.lineupSummary(D, s.band, s.units.filter(u => u.side === 'enemy'))}.`);
   if (G.active(s).side === 'enemy') log(`The ${band.many} move first.`);
   nextTurn();
 }
@@ -63,6 +63,8 @@ function boot() {
 // ---------- drawing ----------
 // Weapon icons for name tags, drawn in a 13 x 13 box around 0,0. Wood is tan, metal white.
 const WOOD = '#c9a46a';
+const FANGS = `<path d="M-5.5 -5.5H5.5L4 -3.5L2.6 2.5L1.2 -3.5H-1.2L-2.6 2.5L-4 -3.5Z" fill="#f3ead2"/><path d="M-5 6H5L3.6 4.3L2.4 0.5L1.1 4.3H-1.1L-2.4 0.5L-3.6 4.3Z" fill="#f3ead2"/>`;
+const CLAWS = [-3.6, 0, 3.6].map(x => `<path d="M${x - 1.4} 6Q${x - 1.6} -2 ${x + 1.4} -6.5Q${x + 0.6} -1 ${x + 1.4} 6Z" fill="#f3ead2"/>`).join('');
 const ICON = {
   sword: `<g transform="rotate(40)"><path d="M0 -7.2V2" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/><path d="M-2.8 2.4H2.8" stroke="#d9a521" stroke-width="1.6" stroke-linecap="round"/><path d="M0 2.6V5.4" stroke="${WOOD}" stroke-width="1.6"/><circle cy="6.3" r="1.1" fill="#d9a521"/></g>`,
   axe: `<g transform="rotate(30)"><path d="M0 -6V6" stroke="${WOOD}" stroke-width="1.8" stroke-linecap="round"/><path d="M0 -5.8Q5.8 -5.8 5.8 -0.3L0 -1.5Z" fill="#fff"/></g>`,
@@ -73,6 +75,10 @@ const ICON = {
   bow: `<path d="M-2 -6Q6.5 0 -2 6" fill="none" stroke="${WOOD}" stroke-width="1.8" stroke-linecap="round"/><path d="M-2 -6V6" stroke="#fff" stroke-width=".8"/><path d="M-5.5 0H4.5M2.8 -1.7L4.5 0L2.8 1.7" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`,
   crossbow: `<path d="M0 -3.5V6.5" stroke="${WOOD}" stroke-width="2" stroke-linecap="round"/><path d="M-5.8 -0.6Q0 -6.2 5.8 -0.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M-5.8 -0.6L0 1.2L5.8 -0.6" fill="none" stroke="#fff" stroke-width=".7"/><path d="M0 -7.2V-1.5" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>`,
   lightMagic: `<path d="M0 -6.8L1.6 -1.6L6.8 0L1.6 1.6L0 6.8L-1.6 1.6L-6.8 0L-1.6 -1.6Z" fill="#f6d77a"/>`,
+  // Beasts' natural weapons.
+  fangs: FANGS, direFangs: FANGS, bearClaws: CLAWS, badgerClaws: CLAWS,
+  tusks: `<path d="M-5.5 -5Q-6 3 1 5.5Q-2.5 1 -3 -5Z" fill="#f3ead2"/><path d="M5.5 -5Q6 3 -1 5.5Q2.5 1 3 -5Z" fill="#f3ead2"/>`,
+  antlers: `<path d="M0 6V-1M0 -1L-4.5 -6.5M0 -1L4.5 -6.5M-2.4 -3.8L-5.8 -2.6M2.4 -3.8L5.8 -2.6M-3.6 -5.4L-2 -7.2M3.6 -5.4L2 -7.2" fill="none" stroke="${WOOD}" stroke-width="1.5" stroke-linecap="round"/>`,
 };
 const SHIELD_ICON = `<path d="M0 -5.6L4.6 -4V0Q4.6 4 0 6.2Q-4.6 4 -4.6 0V-4Z" fill="#7f97b3" stroke="#fff" stroke-width="1.1"/>`;
 // Name tag: weapon icon, a shield if carried, then the short name. Returns the markup and its width.
@@ -319,7 +325,7 @@ function drawPanel() {
       <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${esc(arm.name)} · ${u.side === 'player' ? "Dunmarrow's Best" : esc(B.bandOf(D, s.band).name)}${u.leader ? ' · leader' : ''}</p>
       <p class="morale m${u.morale}">${st}${u.morale === 2 ? ': −10 to hit and defence' : u.morale === 1 ? ': −20 to hit and defence' : u.morale === 0 ? ': runs for the map edge on its own' : ''}</p>
       ${traitsHtml(u)}
-      <p class="mini"><b>AP ${u === a ? u.ap : 0}/${D.rules.apPerTurn}</b> · HP ${u.hp}/${u.maxHp} · <span class="arm a-${u.armourClass}">${ac.name} armour</span> ${u.head}/${u.body} · Fatigue ${u.fatigue}/${u.maxFatigue}</p>
+      <p class="mini"><b>AP ${u === a ? u.ap : 0}/${G.maxAp(D, u)}</b> · HP ${u.hp}/${u.maxHp} · <span class="arm a-${u.armourClass}">${ac.name} armour</span> ${u.head}/${u.body} · Fatigue ${u.fatigue}/${u.maxFatigue}</p>
     </div>
     <div class="skills">${G.skillsOf(D, u).map((k, i) => {
       const ok = myTurn && G.canAfford(a, k);
@@ -333,7 +339,7 @@ function drawPanel() {
       <button id="btnRound" type="button" ${myTurn ? '' : 'disabled'} title="Every hero still to act this round stands by">End round</button>
     </div>
     <div class="stats">
-      ${bar('AP', u === a ? u.ap : 0, D.rules.apPerTurn, '#d9a521')}
+      ${bar('AP', u === a ? u.ap : 0, G.maxAp(D, u), '#d9a521')}
       ${bar('Fatigue', u.fatigue, u.maxFatigue, '#5b8bd0')}
       ${bar('HP', u.hp, u.maxHp, '#c0392b')}
       ${bar('Head', u.head, u.maxHead, '#9a9a9a')}
@@ -515,7 +521,7 @@ function showResult() {
   const fledField = s.result !== 'win' && s.retreat === 'player', rounds = `${s.round} round${s.round === 1 ? '' : 's'}`;
   $('resultTitle').textContent = fledField ? 'Fled' : s.result === 'win' ? 'Victory' : 'Defeat';
   $('resultText').textContent = (fledField ? `You break off after ${rounds}.` :
-    `${s.result === 'win' ? `The ${B.bandOf(D, s.band).name.toLowerCase()} is broken` : "Dunmarrow's Best are driven off"} in ${rounds}, ${m}:${sec}.`) +
+    `${s.result === 'win' ? `The ${B.bandNoun(D, s.band)} is broken` : "Dunmarrow's Best are driven off"} in ${rounds}, ${m}:${sec}.`) +
     (foesFled && !fledField ? ` ${foesFled} ${foesFled > 1 ? B.bandOf(D, s.band).many : B.bandOf(D, s.band).one} fled.` : '') +
     (ran.length ? ` ${fledField ? 'Escaped' : 'Fled'}: ${ran.join(', ')}.` : '') +
     (lost.length ? ` ${rep?.lost.length ? 'Left on the field' : 'Fallen'}: ${lost.join(', ')}.` : s.result === 'win' ? ' None of yours fell.' : '');
@@ -614,7 +620,7 @@ function drawCamp() {
       <li><b>Gold and recruits.</b> Wins pay gold, more for bigger fights, and spare loot sells. Hire recruits in camp: up to 11 in the roster, and you pick 5 for each battle. The rest wait on the bench, where injuries heal.</li>
       <li><b>Flee.</b> In battle, Flee sends everyone still standing running for the edge. The enemy keeps attacking, and nobody earns XP.</li>
       <li><b>Loot.</b> Wins drop the weapons, shields and armour of fallen enemies. Equip them here between battles.</li>
-      <li><b>Harder fights.</b> You face hobgoblins or sellswords in a different mix each time. The camp scouts each fight first: 4 to 7 enemies early on, more later, and they gain skill every battle.</li></ul>`;
+      <li><b>Harder fights.</b> You face hobgoblins, sellswords, a wolf pack or feral beasts, in a different mix each time. The camp scouts each fight first: 4 to 7 enemies early on, more later, and they gain skill every battle.</li></ul>`;
     $('campFight').textContent = 'Start campaign';
     return;
   }
@@ -630,7 +636,7 @@ function drawCamp() {
   const o = K.battleOptions(D, camp);
   // Scouting: the next band and its mix are fixed by the campaign seed, so they can be shown before the fight.
   const band = B.bandOf(D, o.band);
-  $('campLead').textContent = `Battle ${camp.battle + 1} ${live ? 'is under way' : 'is next'}: a ${band.name.toLowerCase()} of ${o.enemies.length} (${B.lineupSummary(D, o.band, o.enemies)})` +
+  $('campLead').textContent = `Battle ${camp.battle + 1} ${live ? 'is under way' : 'is next'}: a ${B.bandNoun(D, o.band)}, ${o.enemies.length} strong (${B.lineupSummary(D, o.band, o.enemies)})` +
     (o.bonus ? `, +${o.bonus} skill` : '') + `. Record ${camp.wins} won, ${camp.losses} lost.` + (live ? ' Gear changes wait until it ends.' : '');
   const stash = camp.stash.length
     ? camp.stash.map(k => `<li>${esc(itemLabel(k))}<button type="button" class="sell" data-sell="${k}"${live ? ' disabled' : ''}>Sell ${K.sellPrice(D, k)}g</button></li>`).join('')

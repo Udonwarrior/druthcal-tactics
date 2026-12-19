@@ -11,6 +11,8 @@ export function trait(D, u, eff) {
   return v;
 }
 // Battle Brothers style: armour weight and fatigue already spent both slow a character down in the turn order.
+// AP at the start of a turn: the same for everyone, plus trait bonuses (Swift beasts).
+export const maxAp = (D, u) => D.rules.apPerTurn + trait(D, u, 'apBonus');
 export const initiativeOf = (D, u) => Math.max(0, u.initiative - u.weight - Math.round(u.fatigue * (D.rules.initiativeFatigueLoss ?? 1)));
 
 // opts.squad / opts.enemies: character templates to field instead of the defaults (the campaign passes its roster).
@@ -63,7 +65,7 @@ function beginTurn(D, s) {
   const u = active(s);
   if (u.startedRound === s.round) return; // returning after Wait keeps AP
   u.startedRound = s.round;
-  u.ap = D.rules.apPerTurn;
+  u.ap = maxAp(D, u);
   u.fatigue = Math.max(0, u.fatigue - D.rules.fatigueRecoveryPerTurn - trait(D, u, 'fatigueRecovery'));
   // Stances last until the owner's next turn.
   delete u.fx.riposte; delete u.fx.spearwall; delete u.fx.shieldwall;
@@ -226,7 +228,11 @@ export function hitChance(D, s, a, t, k) {
   if (ha > ht) parts.push(['High ground', R.heightBonus]); else if (ha < ht) parts.push(['Low ground', -R.heightBonus]);
   if (!ranged) {
     const helpers = neighbors(t.c, t.r, s.cols, s.rows).map(([c, r]) => unitAt(s, c, r)).filter(o => o && o !== a && o.side === a.side).length;
-    if (helpers && !trait(D, t, 'noSurround')) parts.push(['Surrounded', helpers * R.surroundBonusPerAlly]);
+    if (helpers && !trait(D, t, 'noSurround')) {
+      parts.push(['Surrounded', helpers * R.surroundBonusPerAlly]);
+      // Pack hunters press harder still on a target their packmates already have hold of.
+      if (trait(D, a, 'packTactics')) parts.push(['Pack hunter', helpers * trait(D, a, 'packTactics')]);
+    }
   } else {
     const d = distance(a.c, a.r, t.c, t.r);
     if (!k.noFalloff && d > 2) parts.push(['Distance', -(d - 2) * R.bowFalloffPerHexBeyond2]);
