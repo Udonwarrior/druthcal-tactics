@@ -236,6 +236,12 @@
       "maxFatigue": 100,
       "resolve": 40,
       "sprite": "assets/sprites/hobgoblin-scout.png"
-    }
+    },
+    {"id": "pike", "name": "Hobgoblin pikeman", "race": "hobgoblin", "short": "Pk", "weapon": "polearm", "armour": "lamellar", "traits": ["drilled"], "hp": 60, "melee": 58, "ranged": 35, "meleeDef": 4, "rangedDef": 4, "initiative": 95, "maxFatigue": 100, "resolve": 45, "sprite": "assets/sprites/hobgoblin-soldier.png"},
+    {"id": "blade", "name": "Hobgoblin swordsman", "race": "hobgoblin", "short": "Sw", "weapon": "sword", "offHand": "shield", "armour": "lamellar", "traits": ["drilled"], "hp": 60, "melee": 60, "ranged": 35, "meleeDef": 9, "rangedDef": 6, "initiative": 100, "maxFatigue": 100, "resolve": 45, "sprite": "assets/sprites/hobgoblin-soldier.png"},
+    {"id": "hcaptain", "name": "Sellsword captain", "race": "human", "short": "Cp", "leader": true, "weapon": "sword", "offHand": "shield", "armour": "brigandine", "traits": ["commander", "dauntless"], "hp": 66, "melee": 64, "ranged": 35, "meleeDef": 10, "rangedDef": 8, "initiative": 104, "maxFatigue": 105, "resolve": 50, "sprite": "assets/sprites/human-captain.png"},
+    {"id": "sellsword", "name": "Sellsword", "race": "human", "short": "Ss", "weapon": "mace", "offHand": "shield", "armour": "mailShirt", "traits": ["shieldExpert"], "hp": 58, "melee": 58, "ranged": 35, "meleeDef": 5, "rangedDef": 5, "initiative": 100, "maxFatigue": 100, "resolve": 45, "sprite": "assets/sprites/human-captain.png", "standIn": true},
+    {"id": "hveteran", "name": "Sellsword veteran", "race": "human", "short": "Vt", "weapon": "polearm", "armour": "brigandine", "traits": ["hardened"], "hp": 64, "melee": 58, "ranged": 35, "meleeDef": 4, "rangedDef": 4, "initiative": 96, "maxFatigue": 105, "resolve": 45, "sprite": "assets/sprites/human-captain.png", "standIn": true},
+    {"id": "crossbow", "name": "Sellsword crossbow", "race": "human", "short": "Xb", "weapon": "crossbow", "armour": "gambeson", "traits": [], "hp": 55, "melee": 48, "ranged": 55, "meleeDef": 3, "rangedDef": 6, "initiative": 100, "maxFatigue": 100, "resolve": 42, "sprite": "assets/sprites/human-crossbow.png"}
   ]
 }

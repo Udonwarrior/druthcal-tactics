@@ -110,6 +110,8 @@ aside{display:flex;flex-direction:column;gap:12px}
 .stash li{border:1px solid var(--line);border-radius:14px;padding:2px 10px}.stash li.none{border:0;padding:0;color:var(--mute)}
 .campBtns{display:flex;flex-wrap:wrap;gap:8px}.campBtns .primary{flex:1 1 240px}
 .campFoot{margin:10px 0 0;text-align:right}
+/* Stand-in sprites (borrowed until a unit has its own art): greyed so they don't read as the original. */
+.spr.standin image{filter:saturate(.35) brightness(.8) contrast(1.1)}
 button.link{background:none;border:0;min-height:32px;padding:0;color:var(--mute);font-weight:500;text-decoration:underline}
 
 /* Phone and narrow screens: board edge to edge, compact controls pinned to the bottom. */

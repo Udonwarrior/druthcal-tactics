@@ -1,5 +1,6 @@
 import { key, neighbors, distance, line } from './hex.js';
 import { generateMap, place } from './mapgen.js';
+import { classicLineup } from './bands.js';
 
 // Pure game rules. State is plain JSON so it can be snapshotted and restored.
 
@@ -14,7 +15,7 @@ export const initiativeOf = (D, u) => Math.max(0, u.initiative - u.weight - Math
 
 // opts.squad / opts.enemies: character templates to field instead of the defaults (the campaign passes its roster).
 export function newMatch(D, seed, opts = {}) {
-  const squad = opts.squad || D.characters.squad, foes = opts.enemies || D.characters.enemies;
+  const squad = opts.squad || D.characters.squad, foes = opts.enemies || classicLineup(D);
   const map = generateMap(seed, D.rules, D.terrain);
   const pSpots = place(map.rand, map.deploy.player, squad.length, distance);
   const eSpots = place(map.rand, map.deploy.enemy, foes.length, distance);
@@ -37,7 +38,7 @@ export function newMatch(D, seed, opts = {}) {
     ...squad.map((t, i) => mk(t, 'player', pSpots[i])),
     ...foes.map((t, i) => mk(t, 'enemy', eSpots[i]))
   ];
-  const s = { seed, mode: opts.mode || 'quick', cols: map.cols, rows: map.rows, tiles: map.tiles, units, round: 0, order: [], turn: 0, elapsed: 0, result: null, pending: [] };
+  const s = { seed, mode: opts.mode || 'quick', band: opts.band || 'hobgoblins', cols: map.cols, rows: map.rows, tiles: map.tiles, units, round: 0, order: [], turn: 0, elapsed: 0, result: null, pending: [] };
   startRound(D, s);
   return s;
 }

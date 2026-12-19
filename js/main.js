@@ -1,6 +1,7 @@
 import { key, toPixel, corners } from './hex.js';
 import * as G from './game.js';
 import * as K from './campaign.js';
+import * as B from './bands.js';
 
 const S = 30;                         // hex radius in SVG units
 const $ = id => document.getElementById(id);
@@ -33,8 +34,8 @@ function usable(m) {
 
 async function load() {
   const get = n => fetch('data/' + n + '.json').then(r => r.json());
-  const [rules, terrain, weapons, characters, armour, traits, campaign] = await Promise.all(['rules', 'terrain', 'weapons', 'characters', 'armour', 'traits', 'campaign'].map(get));
-  D = { rules, terrain, weapons, characters, armour, traits, campaign };
+  const [rules, terrain, weapons, characters, armour, traits, campaign, bands] = await Promise.all(['rules', 'terrain', 'weapons', 'characters', 'armour', 'traits', 'campaign', 'bands'].map(get));
+  D = { rules, terrain, weapons, characters, armour, traits, campaign, bands };
   camp = store.get(CAMP_KEY);
   camp = camp?.v === 1 ? K.migrate(camp) : null;
   const hot = window.claude?.hot;
@@ -52,7 +53,10 @@ function boot() {
   $('mapno').textContent = 'Map #' + s.seed;
   drawHistory();
   if (s.result) { log('The battle is over.'); render(); showResult(); return; }
-  if (G.active(s).side === 'enemy') log('The hobgoblins move first.');
+  const band = B.bandOf(D, s.band);
+  // A new match opens its log with who you're up against.
+  if (!s.history?.length) rec(`You face a ${band.name.toLowerCase()}: ${B.lineupSummary(D, s.band, s.units.filter(u => u.side === 'enemy'))}.`);
+  if (G.active(s).side === 'enemy') log(`The ${band.many} move first.`);
   nextTurn();
 }
 
@@ -67,6 +71,7 @@ const ICON = {
   spear: `<g transform="rotate(35)"><path d="M0 -2V6.5" stroke="${WOOD}" stroke-width="1.7" stroke-linecap="round"/><path d="M0 -7.2L2.2 -1.6H-2.2Z" fill="#fff"/></g>`,
   polearm: `<g transform="rotate(30)"><path d="M0 -6.5V6.5" stroke="${WOOD}" stroke-width="1.7" stroke-linecap="round"/><path d="M0 -5Q4.8 -5 4.8 0.5L0 -0.5Z" fill="#fff"/></g>`,
   bow: `<path d="M-2 -6Q6.5 0 -2 6" fill="none" stroke="${WOOD}" stroke-width="1.8" stroke-linecap="round"/><path d="M-2 -6V6" stroke="#fff" stroke-width=".8"/><path d="M-5.5 0H4.5M2.8 -1.7L4.5 0L2.8 1.7" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+  crossbow: `<path d="M0 -3.5V6.5" stroke="${WOOD}" stroke-width="2" stroke-linecap="round"/><path d="M-5.8 -0.6Q0 -6.2 5.8 -0.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M-5.8 -0.6L0 1.2L5.8 -0.6" fill="none" stroke="#fff" stroke-width=".7"/><path d="M0 -7.2V-1.5" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>`,
   lightMagic: `<path d="M0 -6.8L1.6 -1.6L6.8 0L1.6 1.6L0 6.8L-1.6 1.6L-6.8 0L-1.6 -1.6Z" fill="#f6d77a"/>`,
 };
 const SHIELD_ICON = `<path d="M0 -5.6L4.6 -4V0Q4.6 4 0 6.2Q-4.6 4 -4.6 0V-4Z" fill="#7f97b3" stroke="#fff" stroke-width="1.1"/>`;
@@ -117,7 +122,7 @@ function drawBoard() {
       </g>`);
       return `<g class="tok" id="u${u.uid}" pointer-events="none">
         <ellipse class="mring" cx="0" cy="${S * 0.42}" rx="${S * 0.6}" ry="${S * 0.24}" fill="${TEAM[u.side]}" fill-opacity=".85" stroke="#111" stroke-width="2"/>
-        <svg class="spr" x="${-H / 2}" y="${S * 0.5 - H}" width="${H}" height="${H}" viewBox="${u.face * cell} 0 ${cell} ${cell}" data-cell="${cell}"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"/></svg>
+        <svg class="spr${t.standIn ? ' standin' : ''}" x="${-H / 2}" y="${S * 0.5 - H}" width="${H}" height="${H}" viewBox="${u.face * cell} 0 ${cell} ${cell}" data-cell="${cell}"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"/></svg>
       </g>`;
     }
     return `<g class="tok" id="u${u.uid}" pointer-events="none">
@@ -259,7 +264,7 @@ function drawPanel() {
   $('panel').innerHTML = `
     <div class="who">
       <h2>${u.leader ? '★ ' : ''}${esc(u.name)}</h2>
-      <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${esc(arm.name)} · ${u.side === 'player' ? "Dunmarrow's Best" : 'Hobgoblin band'}${u.leader ? ' · leader' : ''}</p>
+      <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${esc(arm.name)} · ${u.side === 'player' ? "Dunmarrow's Best" : esc(B.bandOf(D, s.band).name)}${u.leader ? ' · leader' : ''}</p>
       <p class="morale m${u.morale}">${st}${u.morale === 2 ? ': −10 to hit and defence' : u.morale === 1 ? ': −20 to hit and defence' : u.morale === 0 ? ': runs for the map edge on its own' : ''}</p>
       ${traitsHtml(u)}
       <p class="mini"><b>AP ${u === a ? u.ap : 0}/${D.rules.apPerTurn}</b> · HP ${u.hp}/${u.maxHp} · <span class="arm a-${u.armourClass}">${ac.name} armour</span> ${u.head}/${u.body} · Fatigue ${u.fatigue}/${u.maxFatigue}</p>
@@ -455,8 +460,8 @@ function showResult() {
   }
   $('resultTitle').textContent = s.retreated ? 'Retreat' : s.result === 'win' ? 'Victory' : 'Defeat';
   $('resultText').textContent = (s.retreated ? `You pull back after ${s.round} round${s.round === 1 ? '' : 's'}.` :
-    `${s.result === 'win' ? 'The hobgoblin band is broken' : "Dunmarrow's Best are driven off"} in ${s.round} round${s.round === 1 ? '' : 's'}, ${m}:${sec}.`) +
-    (foesFled ? ` ${foesFled} hobgoblin${foesFled > 1 ? 's' : ''} fled.` : '') +
+    `${s.result === 'win' ? `The ${B.bandOf(D, s.band).name.toLowerCase()} is broken` : "Dunmarrow's Best are driven off"} in ${s.round} round${s.round === 1 ? '' : 's'}, ${m}:${sec}.`) +
+    (foesFled ? ` ${foesFled} ${foesFled > 1 ? B.bandOf(D, s.band).many : B.bandOf(D, s.band).one} fled.` : '') +
     (lost.length ? ` Fallen: ${lost.join(', ')}.` : s.result === 'win' ? ' None of yours fell.' : '') +
     (ran.length ? ` Fled: ${ran.join(', ')}.` : '');
   $('resultReport').innerHTML = rep ? reportHtml(rep) : '';
@@ -544,13 +549,15 @@ function drawCamp() {
     $('campBody').innerHTML = `<ul class="intro">
       <li><b>XP, perks and levels.</b> Kills and wins earn XP. Each level you pick a perk, like Evasive or Shield Expert, and a stat boost.</li>
       <li><b>Injuries, not death.</b> A hero who falls survives, but half the time carries an injury that weakens them for the next two battles.</li>
-      <li><b>Loot.</b> Wins drop the weapons, shields and armour of fallen hobgoblins. Equip them here between battles.</li>
-      <li><b>Harder fights.</b> Enemies gain skill every battle, a seventh hobgoblin joins from battle 4 and an eighth from battle 7.</li></ul>`;
+      <li><b>Loot.</b> Wins drop the weapons, shields and armour of fallen enemies. Equip them here between battles.</li>
+      <li><b>Harder fights.</b> You face hobgoblins or sellswords in a different mix each time. Enemies gain skill every battle, a seventh joins from battle 4 and an eighth from battle 7.</li></ul>`;
     $('campFight').textContent = 'Start campaign';
     return;
   }
   const o = K.battleOptions(D, camp);
-  $('campLead').textContent = `Battle ${camp.battle + 1} ${live ? 'is under way' : 'is next'}: ${o.enemies.length} hobgoblins` +
+  // Scouting: the next band and its mix are fixed by the campaign seed, so they can be shown before the fight.
+  const band = B.bandOf(D, o.band);
+  $('campLead').textContent = `Battle ${camp.battle + 1} ${live ? 'is under way' : 'is next'}: a ${band.name.toLowerCase()} of ${o.enemies.length} (${B.lineupSummary(D, o.band, o.enemies)})` +
     (o.bonus ? `, +${o.bonus} skill` : '') + `. Record ${camp.wins} won, ${camp.losses} lost.` + (live ? ' Gear changes wait until it ends.' : '');
   const stash = camp.stash.length
     ? camp.stash.map(k => `<li>${esc(itemLabel(k))}</li>`).join('')
@@ -605,7 +612,9 @@ $('campAbandon').onclick = () => {
 
 function newMatch() {
   busy = false;
-  s = G.newMatch(D, randomSeed());
+  // A quick battle faces a random band with a random mix of fighters.
+  const band = B.pickBand(D, Math.random);
+  s = G.newMatch(D, randomSeed(), { band, enemies: B.rollLineup(D, band, 6, Math.random) });
   boot();
 }
 // In a campaign battle the header button retreats: the battle counts as lost, but nobody else gets hurt.

@@ -1,16 +1,19 @@
 // AI-vs-AI balance check: node tools/sim.mjs [matches]. Both sides use the enemy AI.
 import { readFileSync } from 'node:fs';
 import * as G from '../js/game.js';
+import * as B from '../js/bands.js';
 const get = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const D = { rules: get('rules'), terrain: get('terrain'), weapons: get('weapons'), characters: get('characters') };
-D.armour = get('armour'); D.traits = get('traits');
+D.armour = get('armour'); D.traits = get('traits'); D.bands = get('bands');
 const N = +process.argv[2] || 300;
+// BAND=hobgoblins|sellswords rolls a random lineup of that band each match; unset = the classic six hobgoblins.
 // AI per side: AI_PLAYER / AI_ENEMY = smart (default) or basic (the original AI).
 const pick = v => v === 'basic' ? G.aiStepBasic : G.aiStep;
 const AI = { player: pick(process.env.AI_PLAYER), enemy: pick(process.env.AI_ENEMY) };
 let wins = 0, rounds = [], fled = 0, stalls = 0;
 for (let m = 0; m < N; m++) {
-  const s = G.newMatch(D, 1000 + m);
+  const band = process.env.BAND;
+  const s = G.newMatch(D, 1000 + m, band ? { band, enemies: B.rollLineup(D, band, 6, B.rng(5000 + m)) } : {});
   let guard = 0;
   while (!s.result && guard++ < 3000) {
     s.pending = [];

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as G from '../js/game.js';
 import * as K from '../js/campaign.js';
 const get = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
-const D = { rules: get('rules'), terrain: get('terrain'), weapons: get('weapons'), characters: get('characters'), armour: get('armour'), traits: get('traits'), campaign: get('campaign') };
+const D = { rules: get('rules'), terrain: get('terrain'), weapons: get('weapons'), characters: get('characters'), armour: get('armour'), traits: get('traits'), campaign: get('campaign'), bands: get('bands') };
 const N = +process.argv[2] || 40, B = 8, wins = Array(B).fill(0), lvls = Array(B).fill(0), inj = Array(B).fill(0), stash = Array(B).fill(0);
 let seed = 1000;
 for (let c = 0; c < N; c++) {

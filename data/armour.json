@@ -85,6 +85,27 @@
       "head": 40,
       "body": 60,
       "weight": 5
+    },
+    "gambeson": {
+      "name": "Gambeson",
+      "class": "light",
+      "head": 45,
+      "body": 70,
+      "weight": 7
+    },
+    "mailShirt": {
+      "name": "Mail shirt",
+      "class": "medium",
+      "head": 70,
+      "body": 110,
+      "weight": 15
+    },
+    "brigandine": {
+      "name": "Brigandine",
+      "class": "heavy",
+      "head": 85,
+      "body": 130,
+      "weight": 20
     }
   }
 }

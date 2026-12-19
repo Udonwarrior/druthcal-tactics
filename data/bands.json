@@ -1,0 +1,77 @@
+{
+  "chance": {
+    "hobgoblins": 3,
+    "sellswords": 2
+  },
+  "bands": {
+    "hobgoblins": {
+      "name": "Hobgoblin band",
+      "one": "hobgoblin",
+      "many": "hobgoblins",
+      "leader": "sergeant",
+      "classic": [
+        "sergeant",
+        "spear1",
+        "spear2",
+        "axe",
+        "mace",
+        "archer"
+      ],
+      "pool": [
+        {
+          "id": "spear1",
+          "weight": 4,
+          "max": 3
+        },
+        {
+          "id": "blade",
+          "weight": 2,
+          "max": 2
+        },
+        {
+          "id": "pike",
+          "weight": 2,
+          "max": 2
+        },
+        {
+          "id": "axe",
+          "weight": 2,
+          "max": 2
+        },
+        {
+          "id": "mace",
+          "weight": 2,
+          "max": 2
+        },
+        {
+          "id": "archer",
+          "weight": 2,
+          "max": 2
+        }
+      ]
+    },
+    "sellswords": {
+      "name": "Sellsword company",
+      "one": "sellsword",
+      "many": "sellswords",
+      "leader": "hcaptain",
+      "pool": [
+        {
+          "id": "sellsword",
+          "weight": 4,
+          "max": 4
+        },
+        {
+          "id": "hveteran",
+          "weight": 2,
+          "max": 2
+        },
+        {
+          "id": "crossbow",
+          "weight": 3,
+          "max": 2
+        }
+      ]
+    }
+  }
+}

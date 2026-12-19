@@ -1,3 +1,5 @@
+import { rng, pickBand, rollLineup } from './bands.js';
+
 // Campaign: a persistent roster that carries XP, level boosts, injuries and gear between battles.
 // Pure functions on plain JSON, so the state can live in localStorage.
 
@@ -6,7 +8,7 @@ const between = (rand, [lo, hi]) => lo + Math.floor(rand() * (hi - lo + 1));
 
 export function newCampaign(D) {
   return {
-    v: 1, battle: 0, wins: 0, losses: 0, stash: [],
+    v: 1, battle: 0, wins: 0, losses: 0, stash: [], seed: 1 + Math.floor(Math.random() * 1e9),
     roster: D.characters.squad.map(t => ({
       id: t.id, xp: 0, level: 1, boosts: {}, perks: [], pending: [], injuries: [], kills: 0, battles: 0,
       gear: { weapon: t.weapon, offHand: t.offHand || null, armour: t.armour }
@@ -17,6 +19,7 @@ export function newCampaign(D) {
 
 // Older saves: pending picks were bare arrays of boost ids, and heroes had no perks.
 export function migrate(camp) {
+  camp.seed ||= 1 + Math.floor(Math.random() * 1e9);
   for (const h of camp.roster) {
     h.perks ||= [];
     h.pending = h.pending.map(p => Array.isArray(p) ? { kind: 'boost', ids: p } : p);
@@ -39,10 +42,12 @@ export function heroTemplate(D, camp, h) {
 export function battleOptions(D, camp) {
   const S = D.campaign.scaling, n = camp.battle;
   const bonus = Math.min(S.skillCap, n * S.skillPerBattle);
-  const enemies = D.characters.enemies.map(e => ({ ...e }));
-  S.extraEnemyAt.forEach((at, i) => { if (n + 1 >= at) { const src = D.characters.enemies.find(e => e.id === S.extraEnemyPool[i % S.extraEnemyPool.length]); enemies.push({ ...src }); } });
+  // The foe for battle n is fixed by the campaign seed, so the camp can scout it before the fight.
+  const rand = rng(camp.seed + 7919 * (n + 1)), band = pickBand(D, rand);
+  const size = 6 + S.extraEnemyAt.filter(at => n + 1 >= at).length;
+  const enemies = rollLineup(D, band, size, rand);
   enemies.forEach(e => { e.melee += bonus; e.ranged += bonus; });
-  return { mode: 'campaign', bonus, squad: camp.roster.map(h => heroTemplate(D, camp, h)), enemies };
+  return { mode: 'campaign', band, bonus, squad: camp.roster.map(h => heroTemplate(D, camp, h)), enemies };
 }
 
 // What a slot can hold, from the stash plus what is worn now.

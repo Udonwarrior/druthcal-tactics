@@ -18,6 +18,7 @@ python3 -m http.server 8000
 - `js/hex.js` hex grid maths (flat-top, odd-q columns)
 - `js/mapgen.js` seeded random maps and grouped team placement
 - `js/game.js` pure rules: turn order, AP movement, zone of control, AI
+- `js/bands.js` enemy bands: picks the band and rolls its lineup from `data/bands.json`
 - `js/campaign.js` campaign: roster, XP and levels, injuries, loot, equipping, harder battles (pure functions, saved in localStorage)
 - `js/main.js` board drawing, input, match flow and the camp screen
 
@@ -61,3 +62,9 @@ The **Camp** button runs a campaign: the same five heroes fight battle after bat
 - The campaign is saved in localStorage (`dt-campaign-v1`), and so is the match in progress (`dt-match-v1`), so a reload resumes the battle. In a campaign battle the header button becomes Retreat: it counts as a loss, without new injuries.
 
 `node tools/campaign-sim.mjs 100` plays AI campaigns of 8 battles and prints the win rate by battle. Current tuning (AI heroes take the first perk and boost offered and never equip loot): about 65% in battles 1 to 3, 50 to 65% in 4 to 6 (7 enemies), 40 to 55% in 7 and 8 (8 enemies).
+
+## Enemy bands
+
+`data/bands.json` lists the bands (hobgoblins, sellswords), how often each turns up (`chance`), and for each band its `leader` plus a weighted `pool` of fighter types with a `max` per type. Fighter types live in `characters.json` under `enemies`. Quick battles and campaign battles roll a band and a lineup; the campaign's roll is fixed by its seed, so the camp can scout the next fight. `classic` is the original six hobgoblins, used by `tools/sim.mjs` unless `BAND=hobgoblins` or `BAND=sellswords` is set.
+
+Sellswords use stand-in art: the line fighter and veteran borrow `human-captain.png` (`"standIn": true` draws it greyed) until they have their own sprites. Sim: random hobgoblin lineups 65% hero win, sellswords 58%.
