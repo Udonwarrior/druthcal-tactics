@@ -1,4 +1,5 @@
 import { rng, pickBand, rollLineup } from './bands.js';
+import { newWorld } from './world.js';
 
 // Campaign: a persistent roster that carries XP, level boosts, injuries and gear between battles.
 // Pure functions on plain JSON, so the state can live in localStorage.
@@ -26,6 +27,7 @@ export function startCampaign(D, rand = Math.random) {
   const camp = newCampaign(D);
   camp.gold = D.campaign.gold.start;
   restock(D, camp, rand);
+  if (D.world) camp.world = newWorld(D, rand);
   return camp;
 }
 
@@ -79,6 +81,8 @@ export function sell(D, camp, key) {
 export function migrate(camp, D) {
   camp.seed ||= 1 + Math.floor(Math.random() * 1e9);
   if (D && camp.gold === undefined) { camp.gold = D.campaign.gold.start; restock(D, camp); }
+  // Campaigns from before the world map start on it at Dunmarrow.
+  if (D?.world && !camp.world) camp.world = newWorld(D);
   for (const h of camp.roster) {
     h.perks ||= [];
     h.pending = h.pending.map(p => Array.isArray(p) ? { kind: 'boost', ids: p } : p);
@@ -131,6 +135,26 @@ export function battleOptions(D, camp) {
   const enemies = rollLineup(D, band, size, rand);
   enemies.forEach(e => { e.melee += bonus; e.ranged += bonus; });
   return { mode: 'campaign', band, bonus, squad: active(camp).map(h => heroTemplate(D, camp, h)), enemies };
+}
+
+// A world-map battle: that party's own fighters (skill still grows with battles fought), on the ground where you met.
+export function partyBattle(D, camp, party) {
+  const bonus = Math.min(D.campaign.scaling.skillCap, camp.battle * D.campaign.scaling.skillPerBattle);
+  const tpl = id => D.characters.enemies.find(e => e.id === id);
+  const enemies = party.lineup.map(id => ({ ...tpl(id) })).filter(e => e.id);
+  enemies.forEach(e => { e.melee += bonus; e.ranged += bonus; });
+  return { mode: 'campaign', band: party.band, bonus, squad: active(camp).map(h => heroTemplate(D, camp, h)), enemies };
+}
+
+// Resting a day in a town: each injury heals as if a battle had passed.
+export function restDay(camp) {
+  const healed = [];
+  for (const h of living(camp)) {
+    h.injuries.forEach(i => { i.battles--; });
+    if (h.injuries.some(i => i.battles <= 0)) healed.push(h.id);
+    h.injuries = h.injuries.filter(i => i.battles > 0);
+  }
+  return healed;
 }
 
 // What a slot can hold, from the stash plus what is worn now.

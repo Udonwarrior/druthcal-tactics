@@ -69,8 +69,8 @@ aside{display:flex;flex-direction:column;gap:12px}
 #hist{list-style:none;margin:8px 0 0;padding:0;max-height:320px;overflow-y:auto;font-size:14px}
 #hist li{padding:3px 0;border-bottom:1px solid var(--line)}
 #hist li.rnd{font-weight:700;color:var(--mute);border:0;padding-top:8px}
-#result,#help,#camp{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:16px;z-index:5;overflow-y:auto}
-#result[hidden],#help[hidden],#camp[hidden]{display:none}
+#result,#help,#camp,#world{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:16px;z-index:5;overflow-y:auto}
+#result[hidden],#help[hidden],#camp[hidden],#world[hidden]{display:none}
 .card{background:var(--panel);border-radius:14px;padding:24px;max-width:380px;text-align:center}
 #result h2{font:700 36px/1.05 Cinzel,serif;margin:0 0 8px}
 #help .card{max-width:960px;text-align:left}
@@ -166,3 +166,37 @@ button.link{background:none;border:0;min-height:32px;padding:0;color:var(--mute)
 .trait{font-size:12.5px;line-height:1.25;background:#efe7d2;border:1px solid #d8cba5;border-radius:6px;padding:2px 7px;color:#3d3423}
 .trait i{font-style:normal;color:#6d6250}
 @media(max-width:860px){.trait i{display:none}}
+
+/* World map */
+#world{place-items:start center;padding:10px}
+.wcard{background:var(--panel);border-radius:14px;padding:14px;width:100%;max-width:1400px;position:relative}
+.whead{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 16px;margin-bottom:8px}
+.whead h2{font:700 28px/1.05 Cinzel,serif;margin:0}
+#worldInfo{margin:2px 0 0;color:var(--mute);font-weight:600}
+.wbtns{display:flex;flex-wrap:wrap;gap:8px}
+#worldWrap{overflow-x:auto;border-radius:10px;background:#123}
+#worldMap{display:block;width:100%;min-width:1000px;height:auto;touch-action:manipulation}
+#worldMap .wh{fill:#fff;fill-opacity:0;stroke:#fff;stroke-opacity:.22;stroke-width:1.5;cursor:pointer}
+#worldMap .wh:hover{fill-opacity:.12}
+#worldMap .wfog polygon{fill:#0b1014;fill-opacity:.42;stroke:#0b1014;stroke-opacity:.42;stroke-width:1}
+#worldMap .wroute{fill:none;stroke:#f6d77a;stroke-width:6;stroke-dasharray:12 9;stroke-linecap:round}
+#worldMap .wdest{fill:#f6d77a;fill-opacity:.35;stroke:#f6d77a;stroke-width:3}
+#worldMap .wtag{fill:#111;fill-opacity:.85}
+#worldMap .wtagt{fill:#f6d77a;font:800 18px "Alegreya Sans",sans-serif;text-anchor:middle}
+#worldMap .wfig image{image-rendering:pixelated}
+#worldMap .lair circle{fill:#111;fill-opacity:.8;stroke:#d9a521;stroke-width:2}
+#worldMap .lair path{fill:#d9a521}
+#worldMap .lair text{fill:#fff;font:700 16px "Alegreya Sans",sans-serif;text-anchor:middle;stroke:#111;stroke-width:4;paint-order:stroke}
+#worldMap .party>circle{fill-opacity:.75;stroke:#fff;stroke-width:2.5}
+#worldMap .party.chase>circle{stroke:#ff4d3d;stroke-width:4;animation:pulse 1.2s infinite}
+#worldMap .party .cnt circle{fill:#c0392b;stroke:#fff;stroke-width:2}
+#worldMap .party .cnt text{fill:#fff;font:800 15px "Alegreya Sans",sans-serif;text-anchor:middle}
+#worldMap .me circle{fill:#c0392b;fill-opacity:.55;stroke:#f6d77a;stroke-width:4}
+#worldLog{margin:8px 2px 0;font-weight:500;min-height:3em}
+#worldPrompt{position:absolute;inset:0;background:#000a;display:grid;place-items:center;border-radius:14px}
+#worldPrompt[hidden]{display:none}
+#worldPrompt .card{max-width:420px}
+#worldPrompt h2{font:700 32px/1.05 Cinzel,serif;margin:0 0 8px}
+#worldPrompt button{width:100%}
+@media(prefers-reduced-motion:reduce){#worldMap .party.chase>circle{animation:none}}
+@media(max-width:860px){.wcard{padding:10px}.whead h2{font-size:22px}.wbtns button{padding:0 12px}}

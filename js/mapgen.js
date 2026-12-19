@@ -7,8 +7,9 @@ export function rng(seed) {
 const between = (rand, [lo, hi]) => lo + Math.floor(rand() * (hi - lo + 1));
 
 // Returns { cols, rows, tiles: {key: {t, h}}, deploy: {player: [[c,r]...], enemy: [...]}}
-export function generateMap(seed, rules, terrain) {
-  const m = rules.map, cols = m.cols, rows = m.rows;
+// biome: overrides for rules.map (blob counts and sizes), so a battle in the forest has more forest, and so on.
+export function generateMap(seed, rules, terrain, biome) {
+  const m = { ...rules.map, ...(biome || {}) }, cols = m.cols, rows = m.rows;
   for (let attempt = 0; attempt < 50; attempt++) {
     const rand = rng(seed * 7919 + attempt);
     const tiles = {};

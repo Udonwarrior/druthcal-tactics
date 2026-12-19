@@ -1,0 +1,108 @@
+# Builds data/world.json for the world map: the hand-drawn terrain grid over Tim's regional map
+# (assets/world/region.jpg, 1846 x 852), plus roads and the river traced as polylines in image pixels.
+# Run: python3 tools/world-build.py   (then python3 tools/world-build.py --preview /tmp/world.png to check by eye)
+import json, math, sys
+S, COLS, ROWS, R3 = 40, 30, 12, math.sqrt(3)
+center = lambda c, r: (S * 1.5 * c + S, R3 * S * (r + 0.5 * (c & 1)) + R3 * S / 2)
+# M mountains, ~ sea (both impassable), h hills, f forest, j jungle (Seluva), . plains and fields,
+# T town, H landmark. Rows are hex rows of the odd-q layout (odd columns sit half a hex lower).
+GRID = [
+ "MMMMMMh~~~~~~~~~.T~~~~~~~~~~~~",
+ "MMMMMMhf.f~f~~~~.~~~~~~~~~~~~~",
+ "MMMMMhfffTfffhfh.M~~~~~~~~~~~~",
+ "MMMMhffffffffMMMMMMh~~~~~~~~~~",
+ "MMMMhfffffffffMMMMMhff~~~~~~~~",
+ "MMMhfffffTff..ffhfh.f...~~~~~~",
+ "MMMhf.f.fT......fT.....~~~~~~~",
+ "MMMhT...........f.....~~~~~~~~",
+ "MMMMhffhMh.f.ffffHfff..~~~~~~~",
+ "MMMMhffhhfffffffffff.~~~~~~~~~",
+ "MMMMhfjjjjjjjjjjjjjjj~~~~~~~~~",
+ "MMMMMhjjjjjjjjjjjjjjj~~~~~~~~~",
+]
+ROADS = [
+  [[290, 515], [360, 520], [420, 515], [480, 505], [580, 488]],                                   # Willowford - Dunmarrow
+  [[600, 495], [700, 500], [780, 495], [860, 485], [940, 490], [1050, 490], [1120, 505], [1200, 515]],  # Dunmarrow - Eastmere - coast
+  [[580, 485], [578, 450], [575, 415], [570, 370], [585, 310], [595, 265], [580, 215]],           # Dunmarrow - Blackbriar - Briar Glen
+  [[600, 255], [680, 212], [760, 195], [860, 180], [940, 165], [990, 135], [1000, 95], [1060, 70]],  # Briar Glen - Alderbridge
+  [[585, 500], [595, 560], [612, 600], [650, 622], [720, 632], [800, 630], [880, 612], [960, 600], [1060, 615]],  # Dunmarrow - South Bridge - Harrowdeep
+]
+RIVER = [[330, 250], [360, 300], [310, 350], [260, 390], [230, 440], [220, 500], [240, 540], [300, 552], [360, 552],
+         [420, 560], [480, 556], [540, 546], [600, 556], [660, 540], [720, 526], [780, 520], [840, 530], [900, 545],
+         [960, 540], [1020, 540], [1080, 530], [1140, 540], [1200, 555], [1260, 562]]
+
+def hexes_on(poly):
+    out = []
+    for (x1, y1), (x2, y2) in zip(poly, poly[1:]):
+        n = max(1, int(math.hypot(x2 - x1, y2 - y1) / 6))
+        for i in range(n + 1):
+            x, y = x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n
+            best = min(((c, r) for c in range(COLS) for r in range(ROWS)), key=lambda h: math.hypot(center(*h)[0] - x, center(*h)[1] - y))
+            if best not in out: out.append(best)
+    return out
+
+roads = sorted({h for p in ROADS for h in hexes_on(p)})
+river = sorted(set(hexes_on(RIVER)) - {(c, r) for c in range(COLS) for r in range(ROWS) if GRID[r][c] in 'T~M'})
+world = {
+  "image": "assets/world/region.jpg", "width": 1846, "height": 852, "hex": S, "cols": COLS, "rows": ROWS,
+  "grid": GRID,
+  "terrain": {
+    ".": {"name": "Plains", "hours": 4, "biome": "plains"},
+    "f": {"name": "Forest", "hours": 6, "biome": "forest"},
+    "h": {"name": "Hills", "hours": 6, "biome": "hills"},
+    "j": {"name": "Jungle", "hours": 8, "biome": "jungle"},
+    "T": {"name": "Town", "hours": 3, "biome": "plains"},
+    "H": {"name": "Manor grounds", "hours": 4, "biome": "plains"},
+    "M": {"name": "Mountains", "hours": None},
+    "~": {"name": "Sea", "hours": None}
+  },
+  "roadHours": 3, "riverHours": 4,
+  "roads": [list(h) for h in roads], "river": [list(h) for h in river],
+  "towns": [
+    {"id": "dunmarrow", "name": "Dunmarrow", "c": 9, "r": 6, "text": "Quarry and craft town, home of Dunmarrow's Best."},
+    {"id": "blackbriar", "name": "Blackbriar", "c": 9, "r": 5, "text": "Small north-road settlement with an unsavoury name."},
+    {"id": "briarglen", "name": "Briar Glen", "c": 9, "r": 2, "text": "Merchant town and freight hub."},
+    {"id": "willowford", "name": "Willowford", "c": 4, "r": 7, "text": "Lumber and river-crossing town with a small arena."},
+    {"id": "eastmere", "name": "Eastmere", "c": 17, "r": 6, "text": "Hot-spring village."},
+    {"id": "alderbridge", "name": "Alderbridge", "c": 17, "r": 0, "text": "Coastal city of arts, commerce and fishing."}
+  ],
+  "landmarks": [
+    {"name": "High Spur", "c": 8, "r": 8, "text": "Varkhess's mountain. The accord holds: nobody hunts here."},
+    {"name": "Harrowdeep House", "c": 17, "r": 8, "text": "Manor on the south road."}
+  ],
+  "start": "dunmarrow", "startHour": 8, "sight": 4, "hillSight": 1,
+  "chaseRange": 3, "restAfterBattle": 12, "growEveryDays": 4, "growMax": 3,
+  "speed": {"hobgoblins": 0.8, "sellswords": 0.9, "wolves": 1.15, "beasts": 0.7},
+  "territorial": ["beasts"],
+  "lairs": [
+    {"id": "thornwall", "name": "Ruined tower", "band": "hobgoblins", "c": 15, "r": 5, "radius": 4, "max": 2, "respawnDays": 3, "size": [4, 6], "text": "Thornwall hobgoblins hold a ruined tower in the eastern hills."},
+    {"id": "deserters", "name": "Deserters' camp", "band": "sellswords", "c": 11, "r": 3, "radius": 4, "max": 2, "respawnDays": 3, "size": [4, 6], "text": "Sellswords with no contract, living off the north road."},
+    {"id": "wolfden", "name": "Wolf den", "band": "wolves", "c": 6, "r": 4, "radius": 4, "max": 2, "respawnDays": 2, "size": [3, 5], "text": "Wolves in the woods north of Willowford."},
+    {"id": "southwoods", "name": "South woods", "band": "beasts", "c": 13, "r": 9, "radius": 3, "max": 2, "respawnDays": 3, "size": [4, 6], "text": "Bears, boars and worse in the woods south of the river."},
+    {"id": "seluva", "name": "Seluva edge", "band": "beasts", "c": 9, "r": 10, "radius": 3, "max": 1, "respawnDays": 4, "size": [5, 7], "text": "Where the forest turns to jungle."}
+  ],
+  "biomes": {
+    "plains": {"forestBlobs": [1, 2], "hillBlobs": [1, 2], "swampBlobs": [0, 1], "brushBlobs": [2, 4]},
+    "forest": {"forestBlobs": [5, 7], "forestBlobSize": [4, 7], "brushBlobs": [2, 3], "hillBlobs": [0, 2]},
+    "hills": {"hillBlobs": [3, 5], "hillBlobSize": [4, 7], "peakChance": 1, "rocks": [3, 6], "forestBlobs": [1, 2]},
+    "jungle": {"forestBlobs": [5, 8], "forestBlobSize": [3, 6], "swampBlobs": [2, 4], "brushBlobs": [3, 5]},
+    "river": {"swampBlobs": [2, 4], "swampBlobSize": [3, 5], "forestBlobs": [1, 3]}
+  }
+}
+open('data/world.json', 'w').write(json.dumps(world, indent=1) + '\n')
+print('roads', len(roads), 'river', len(river))
+
+if '--preview' in sys.argv:
+    from PIL import Image, ImageDraw
+    im = Image.open('assets/world/region.jpg').convert('RGBA'); ov = Image.new('RGBA', im.size); d = ImageDraw.Draw(ov)
+    col = {'M': (120, 120, 120, 110), '~': (0, 60, 200, 90), 'h': (180, 140, 60, 110), 'f': (0, 120, 0, 90), 'j': (0, 200, 120, 90), '.': (255, 255, 120, 70), 'T': (255, 0, 0, 140), 'H': (255, 0, 255, 140)}
+    for c in range(COLS):
+        for r in range(ROWS):
+            x, y = center(c, r); pts = [(x + S * math.cos(math.pi / 3 * i), y + S * math.sin(math.pi / 3 * i)) for i in range(6)]
+            fill = col[GRID[r][c]]
+            if (c, r) in river: fill = (0, 200, 255, 150)
+            d.polygon(pts, fill=fill, outline=(255, 255, 255, 120))
+            if (c, r) in roads: d.ellipse([x - 8, y - 8, x + 8, y + 8], fill=(255, 220, 120, 230))
+    for l in world['lairs']:
+        x, y = center(l['c'], l['r']); d.rectangle([x - 10, y - 10, x + 10, y + 10], fill=(0, 0, 0, 230))
+    Image.alpha_composite(im, ov).convert('RGB').save(sys.argv[sys.argv.index('--preview') + 1])

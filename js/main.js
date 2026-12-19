@@ -2,6 +2,8 @@ import { key, toPixel, corners } from './hex.js';
 import * as G from './game.js';
 import * as K from './campaign.js';
 import * as B from './bands.js';
+import * as W from './world.js';
+import { distance } from './hex.js';
 
 const S = 30;                         // hex radius in SVG units
 const $ = id => document.getElementById(id);
@@ -34,8 +36,8 @@ function usable(m) {
 
 async function load() {
   const get = n => fetch('data/' + n + '.json').then(r => r.json());
-  const [rules, terrain, weapons, characters, armour, traits, campaign, bands, recruits] = await Promise.all(['rules', 'terrain', 'weapons', 'characters', 'armour', 'traits', 'campaign', 'bands', 'recruits'].map(get));
-  D = { rules, terrain, weapons, characters, armour, traits, campaign, bands, recruits };
+  const [rules, terrain, weapons, characters, armour, traits, campaign, bands, recruits, world] = await Promise.all(['rules', 'terrain', 'weapons', 'characters', 'armour', 'traits', 'campaign', 'bands', 'recruits', 'world'].map(get));
+  D = { rules, terrain, weapons, characters, armour, traits, campaign, bands, recruits, world };
   camp = store.get(CAMP_KEY);
   camp = camp?.v === 1 ? K.migrate(camp, D) : null;
   const hot = window.claude?.hot;
@@ -55,7 +57,7 @@ function boot() {
   if (s.result) { log('The battle is over.'); render(); showResult(); return; }
   const band = B.bandOf(D, s.band);
   // A new match opens its log with who you're up against.
-  if (!s.history?.length) rec(`You face a ${B.bandNoun(D, s.band)}: ${B.lineupSummary(D, s.band, s.units.filter(u => u.side === 'enemy'))}.`);
+  if (!s.history?.length) rec(`You face a ${B.bandNoun(D, s.band)}${s.where ? ' ' + s.where : ''}: ${B.lineupSummary(D, s.band, s.units.filter(u => u.side === 'enemy'))}.`);
   if (G.active(s).side === 'enemy') log(`The ${band.many} move first.`);
   nextTurn();
 }
@@ -564,7 +566,7 @@ function showResult() {
   // A campaign battle settles once: XP, level-ups, injuries and loot go into the saved campaign.
   let rep = null;
   if (s.mode === 'campaign' && camp) {
-    if (s.campBattle === camp.battle) { K.settle(D, camp, s); saveCamp(); }
+    if (s.campBattle === camp.battle) { K.settle(D, camp, s); if (s.party != null && camp.world) W.afterBattle(D, camp.world, s.party, s); saveCamp(); }
     rep = camp.last;
   }
   const fledField = s.result !== 'win' && s.retreat === 'player', rounds = `${s.round} round${s.round === 1 ? '' : 's'}`;
@@ -576,7 +578,7 @@ function showResult() {
     (lost.length ? ` ${rep?.lost.length ? 'Left on the field' : 'Fallen'}: ${lost.join(', ')}.` : s.result === 'win' ? ' None of yours fell.' : '');
   $('resultReport').innerHTML = rep ? reportHtml(rep) : '';
   $('result').classList.toggle('wide', !!rep);
-  $('again').textContent = rep ? 'To camp' : 'New match';
+  $('again').textContent = rep ? (onMap() ? 'To the map' : camp?.over ? 'To camp' : 'To camp') : 'New match';
   headerBtns();
   saveMatch();
   $('result').hidden = false;
@@ -600,6 +602,7 @@ const campBattleLive = () => s?.mode === 'campaign' && !s.result && camp && s.ca
 function headerBtns() {
   if (!$('newMatch')) return;
   armed = false;
+  $('campBtn').textContent = onMap() ? 'Map' : 'Camp';
   const live = campBattleLive();
   $('newMatch').innerHTML = live ? (s.retreat ? 'Fleeing' : 'Flee') : '<span class="lbl">New match</span><span class="sh">New</span>';
   $('newMatch').disabled = !!(live && s.retreat);
@@ -669,7 +672,7 @@ function drawCamp() {
       <li><b>Gold and recruits.</b> Wins pay gold, more for bigger fights, and spare loot sells. Hire recruits in camp: up to 11 in the roster, and you pick 5 for each battle. The rest wait on the bench, where injuries heal.</li>
       <li><b>Flee.</b> In battle, Flee sends everyone still standing running for the edge. The enemy keeps attacking, and nobody earns XP.</li>
       <li><b>Loot.</b> Wins drop the weapons, shields and armour of fallen enemies. Equip them here between battles.</li>
-      <li><b>Harder fights.</b> You face hobgoblins, sellswords, a wolf pack or feral beasts, in a different mix each time. The camp scouts each fight first: 4 to 7 enemies early on, more later, and they gain skill every battle.</li></ul>`;
+      <li><b>World map.</b> Travel the land around Dunmarrow. Hobgoblins, sellswords, wolves and beasts roam from their lairs, and you see a party's size before you meet it. Parties at least as big as your squad hunt you, smaller ones keep away, and they grow over the days. Walk into a party to attack it. Towns are safe: hire, sell and rest there.</li></ul>`;
     $('campFight').textContent = 'Start campaign';
     return;
   }
@@ -682,13 +685,17 @@ function drawCamp() {
     $('campAbandon').hidden = true;
     return;
   }
-  const o = K.battleOptions(D, camp);
-  // Scouting: the next band and its mix are fixed by the campaign seed, so they can be shown before the fight.
-  const band = B.bandOf(D, o.band);
-  $('campLead').textContent = `Battle ${camp.battle + 1} ${live ? 'is under way' : 'is next'}: a ${B.bandNoun(D, o.band)}, ${o.enemies.length} strong (${B.lineupSummary(D, o.band, o.enemies)})` +
-    (o.bonus ? `, +${o.bonus} skill` : '') + `. Record ${camp.wins} won, ${camp.losses} lost.` + (live ? ' Gear changes wait until it ends.' : '');
+  const town = onMap() ? W.townAt(D, ...camp.world.pos) : null, trade = canTrade();
+  if (onMap()) {
+    $('campLead').textContent = `${W.clock(camp.world)}, ${town ? 'in ' + town.name : 'on the road'}. Record ${camp.wins} won, ${camp.losses} lost.` +
+      (live ? ' Gear changes wait until the battle ends.' : town ? ' You can hire and sell here.' : ' Hiring and selling need a town.');
+  } else {
+    const o = K.battleOptions(D, camp);
+    $('campLead').textContent = `Battle ${camp.battle + 1} ${live ? 'is under way' : 'is next'}: a ${B.bandNoun(D, o.band)}, ${o.enemies.length} strong (${B.lineupSummary(D, o.band, o.enemies)})` +
+      (o.bonus ? `, +${o.bonus} skill` : '') + `. Record ${camp.wins} won, ${camp.losses} lost.` + (live ? ' Gear changes wait until it ends.' : '');
+  }
   const stash = camp.stash.length
-    ? camp.stash.map(k => `<li>${esc(itemLabel(k))}<button type="button" class="sell" data-sell="${k}"${live ? ' disabled' : ''}>Sell ${K.sellPrice(D, k)}g</button></li>`).join('')
+    ? camp.stash.map(k => `<li>${esc(itemLabel(k))}<button type="button" class="sell" data-sell="${k}"${live || !trade ? ' disabled' : ''}>${trade ? `Sell ${K.sellPrice(D, k)}g` : 'Sell in a town'}</button></li>`).join('')
     : '<li class="none">Nothing yet. Wins drop enemy gear.</li>';
   const G$ = D.campaign.gold, sq = K.active(camp), bn = K.benched(camp);
   $('campBody').innerHTML = `<p class="gold">Gold: <b>${camp.gold ?? 0}</b> · Squad ${sq.length} of ${G$.squadMax} · Bench ${bn.length} of ${G$.rosterMax - G$.squadMax}</p>
@@ -698,7 +705,7 @@ function drawCamp() {
     <section class="stash"><h3>Spare gear</h3><ul>${stash}</ul></section>
     ${marketHtml(live)}${memorial}`;
   const picks = K.living(camp).reduce((n, h) => n + h.pending.length, 0);
-  $('campFight').textContent = live ? 'Back to battle' : !sq.length ? 'Pick a squad first' : `Fight battle ${camp.battle + 1}` + (picks ? ` (${picks} pick${picks > 1 ? 's' : ''} waiting)` : '');
+  $('campFight').textContent = live ? 'Back to battle' : !sq.length ? 'Pick a squad first' : (onMap() ? 'Back to the map' : `Fight battle ${camp.battle + 1}`) + (picks ? ` (${picks} pick${picks > 1 ? 's' : ''} waiting)` : '');
   $('campFight').disabled = !live && !sq.length;
 }
 
@@ -708,7 +715,7 @@ function marketHtml(live) {
   if (!list.length) return '';
   const cards = list.map(h => {
     const b = h.base, ar = D.armour.pieces[b.armour], w = D.weapons[b.weapon], off = b.offHand ? ' + ' + D.weapons[b.offHand].name : '';
-    const why = live ? 'After the battle' : full ? `Roster is full (${D.campaign.gold.rosterMax})` : camp.gold < b.cost ? `Need ${b.cost - camp.gold} more gold` : '';
+    const why = live ? 'After the battle' : !canTrade() ? 'Hire in a town' : full ? `Roster is full (${D.campaign.gold.rosterMax})` : camp.gold < b.cost ? `Need ${b.cost - camp.gold} more gold` : '';
     const tr = b.traits.map(id => `<span class="trait" title="${esc(D.traits[id].text)}">${esc(D.traits[id].name)}</span>`).join('');
     return `<article class="recruit">
       <svg class="pt" viewBox="0 0 48 48" aria-hidden="true"><image href="${esc(b.sprite)}" width="384" height="48" class="standin"/></svg>
@@ -729,7 +736,7 @@ function openCamp() {
 }
 // Closing the camp after a finished battle leaves the board and header free (Camp, New match) rather than the result card.
 function closeCamp() { $('camp').hidden = true; }
-$('campBtn').onclick = openCamp;
+$('campBtn').onclick = () => onMap() ? openWorld() : openCamp();
 $('campClose').onclick = closeCamp;
 $('camp').onclick = e => { if (e.target.id === 'camp') closeCamp(); };
 $('campBody').addEventListener('change', e => {
@@ -740,8 +747,8 @@ $('campBody').addEventListener('change', e => {
 });
 $('campBody').addEventListener('click', e => {
   const sell = e.target.closest('button[data-sell]'), hire = e.target.closest('button[data-hire]');
-  if (sell && !campBattleLive()) { K.sell(D, camp, sell.dataset.sell); saveCamp(); drawCamp(); return; }
-  if (hire && !campBattleLive()) { K.hire(D, camp, hire.dataset.hire); saveCamp(); drawCamp(); return; }
+  if (sell && !campBattleLive() && canTrade()) { K.sell(D, camp, sell.dataset.sell); saveCamp(); drawCamp(); return; }
+  if (hire && !campBattleLive() && canTrade()) { K.hire(D, camp, hire.dataset.hire); saveCamp(); drawCamp(); return; }
   const bench = e.target.closest('button[data-bench]');
   if (bench && !campBattleLive()) { K.setBench(D, camp, bench.dataset.bench, bench.dataset.to === 'bench'); saveCamp(); drawCamp(); return; }
   const b = e.target.closest('button[data-pick]');
@@ -750,8 +757,9 @@ $('campBody').addEventListener('click', e => {
   saveCamp(); drawCamp();
 });
 $('campFight').onclick = () => {
-  if (!camp || camp.over) { camp = K.startCampaign(D); saveCamp(); headerBtns(); drawCamp(); return; }
+  if (!camp || camp.over) { camp = K.startCampaign(D); saveCamp(); headerBtns(); if (onMap()) { closeCamp(); openWorld(); } else drawCamp(); return; }
   if (campBattleLive()) { closeCamp(); return; }
+  if (onMap()) { closeCamp(); openWorld(); return; }
   if (!K.active(camp).length) return;
   $('camp').hidden = true;
   busy = false;
@@ -768,6 +776,176 @@ $('campAbandon').onclick = () => {
   if (wasLive || s?.mode === 'campaign') { $('camp').hidden = true; newMatch(); return; }
   headerBtns(); drawCamp();
 };
+
+// ---------- world map ----------
+// The campaign's home screen: Tim's regional map with a hex grid. Tap a hex for the route and travel time, tap again
+// to go. Parties appear within sight; walk into one to attack. A hunting party that catches you starts a battle.
+const onMap = () => !!(camp && !camp.over && camp.world && D.world);
+const canTrade = () => !onMap() || !!W.inTown(D, camp.world);
+const BAND_RING = { hobgoblins: '#3d5a80', sellswords: '#8a8378', wolves: '#2b2b2b', beasts: '#7a4f2a' };
+let wPlan = null, wBusy = false, wMsg = '', wPending = null;
+const WS = () => D.world.hex;
+const wPix = (c, r) => toPixel(c, r, WS());
+const wSay = t => { wMsg = t; $('worldLog').textContent = t; };
+const partyName = p => `${B.bandNoun(D, p.band)} (${p.lineup.length})`;
+const cap = t => t[0].toUpperCase() + t.slice(1);
+const partyMix = p => B.lineupSummary(D, p.band, p.lineup.map(id => tpl(id)));
+const hrs = h => h < 24 ? `${h} hour${h === 1 ? '' : 's'}` : `${Math.floor(h / 24)} day${h >= 48 ? 's' : ''}${h % 24 ? ` ${h % 24} h` : ''}`;
+// A figure for the map: the first frame (facing south) of a sprite strip.
+function wFigure(spr, cell, x, y, h) {
+  return `<svg x="${x - h / 2}" y="${y - h + 10}" width="${h}" height="${h}" viewBox="0 0 ${cell} ${cell}" class="wfig"><image href="${esc(spr)}" width="${cell * 8}" height="${cell}"/></svg>`;
+}
+
+function openWorld() {
+  if (!onMap()) { openCamp(); return; }
+  $('result').hidden = true; $('camp').hidden = true;
+  wPlan = null;
+  $('world').hidden = false;
+  drawWorld();
+  const live = campBattleLive();
+  wSay(live ? 'A battle is under way. Finish it, or flee, before moving on.' : wMsg || `${W.clock(camp.world)}. Tap a hex to see the route, then tap it again to travel.`);
+  // On a phone the map is wider than the screen: bring the company into view.
+  const wrap = $('worldWrap'), [x] = wPix(...camp.world.pos), svg = $('worldMap');
+  requestAnimationFrame(() => { wrap.scrollLeft = x / D.world.width * svg.clientWidth - wrap.clientWidth / 2; });
+}
+const closeWorld = () => { $('world').hidden = true; };
+
+function drawWorld() {
+  const w = camp.world, Wd = D.world, sz = WS(), live = campBattleLive();
+  const town = W.townAt(D, ...w.pos);
+  $('worldInfo').textContent = `${W.clock(w)} · ${town ? town.name : W.terrainName(D, ...w.pos)} · Gold ${camp.gold ?? 0} · Squad ${K.active(camp).length}`;
+  $('wRest').hidden = !town; $('wWait').disabled = $('wRest').disabled = wBusy || live;
+  const sight = W.sight(D, w), rt = !live && !wBusy ? W.routes(D, w) : new Map();
+  let hexes = '', fog = '', marks = '', plan = '';
+  for (let c = 0; c < Wd.cols; c++) for (let r = 0; r < Wd.rows; r++) {
+    const [x, y] = wPix(c, r), pts = corners(x, y, sz);
+    if (distance(c, r, w.pos[0], w.pos[1]) > sight) fog += `<polygon points="${pts}"/>`;
+    if (W.passable(D, c, r) || W.landmarkAt(D, c, r)) hexes += `<polygon class="wh" data-k="${c},${r}" points="${pts}"/>`;
+  }
+  for (const l of Wd.lairs) {
+    const [x, y] = wPix(l.c, l.r);
+    // Lair marks sit at the hex's lower edge, so a party standing on its lair doesn't hide the name.
+    marks += `<g class="lair"><circle cx="${x - 24}" cy="${y + 20}" r="11"/><path d="M${x - 29} ${y + 25}L${x - 24} ${y + 14}L${x - 19} ${y + 25}Z"/><text x="${x}" y="${y + sz + 16}">${esc(l.name)}</text></g>`;
+  }
+  for (const p of W.visibleParties(D, w)) {
+    const [x, y] = wPix(p.c, p.r), lead = tpl(p.lineup[0]), mood = W.attitude(D, w, p, K.active(camp).length);
+    marks += `<g class="party ${mood}"><circle cx="${x}" cy="${y}" r="${sz * 0.78}" fill="${BAND_RING[p.band] || '#333'}"/>` +
+      (lead.sprite ? wFigure(lead.sprite, lead.cell || 48, x, y, sz * 1.5) : '') +
+      `<g class="cnt"><circle cx="${x + sz * 0.62}" cy="${y - sz * 0.55}" r="12"/><text x="${x + sz * 0.62}" y="${y - sz * 0.55 + 5}">${p.lineup.length}</text></g></g>`;
+  }
+  const lead = K.active(camp)[0] || K.living(camp)[0], hero = lead ? K.baseOf(D, lead) : {}, [px, py] = wPix(...w.pos);
+  marks += `<g class="me"><circle cx="${px}" cy="${py}" r="${sz * 0.8}"/>${hero.sprite ? wFigure(hero.sprite, hero.cell || 48, px, py, sz * 1.6) : ''}</g>`;
+  if (wPlan && rt.has(wPlan)) {
+    const n = rt.get(wPlan), path = [w.pos, ...W.routeTo(rt, n.c, n.r)], [x, y] = wPix(n.c, n.r);
+    plan = `<polyline class="wroute" points="${path.map(([c, r]) => wPix(c, r).join(',')).join(' ')}"/><polygon class="wdest" points="${corners(x, y, sz - 3)}"/>
+      <rect x="${x - 46}" y="${y - sz - 30}" width="92" height="28" rx="8" class="wtag"/><text class="wtagt" x="${x}" y="${y - sz - 10}">${esc(hrs(n.hours))}</text>`;
+  }
+  $('worldMap').innerHTML = `<image href="${esc(Wd.image)}" width="${Wd.width}" height="${Wd.height}"/>
+    <g id="wHexes">${hexes}</g><g class="wfog" pointer-events="none">${fog}</g><g pointer-events="none">${plan}</g><g pointer-events="none">${marks}</g>`;
+}
+
+$('worldMap').addEventListener('click', e => {
+  const hx = e.target.closest('.wh');
+  if (!hx || wBusy || !onMap()) return;
+  if (campBattleLive()) { wSay('A battle is under way. Finish it, or flee, before moving on.'); return; }
+  const [c, r] = hx.dataset.k.split(',').map(Number), w = camp.world, k = key(c, r);
+  const p = W.partyAt(w, c, r), seen = p && W.sees(D, w, p), town = W.townAt(D, c, r), lair = W.lairAt(D, c, r), mark = W.landmarkAt(D, c, r);
+  if (mark) { wPlan = null; drawWorld(); wSay(`${mark.name}: ${mark.text}`); return; }
+  if (c === w.pos[0] && r === w.pos[1]) { wPlan = null; drawWorld(); wSay(town ? `${town.name}: ${town.text} Open Company to hire, sell and change gear.` : `You are ${W.placePhrase(D, c, r)}.`); return; }
+  const rt = W.routes(D, w), n = rt.get(k);
+  if (!n) { wSay('No way through to there.'); return; }
+  if (wPlan === k) { wPlan = null; travel(k, seen ? p.id : null); return; }
+  wPlan = k; drawWorld();
+  const mood = seen ? W.attitude(D, w, p, K.active(camp).length) : null;
+  const about = seen ? `${cap(partyName(p))}: ${partyMix(p)}. ${mood === 'chase' ? 'They are hunting you.' : mood === 'flee' ? 'They are keeping clear of you.' : mood === 'rest' ? 'They are licking their wounds.' : 'They have not noticed you.'} Tap again to attack.`
+    : town ? `${town.name}: ${town.text} Tap again to travel.` : lair ? `${lair.name}: ${lair.text} Tap again to travel.` : `${W.terrainName(D, c, r)}. Tap again to travel.`;
+  // Warn when the way runs close to a party big enough to hunt the company.
+  const path = W.routeTo(rt, c, r), sq = K.active(camp).length;
+  const risky = seen ? [] : W.visibleParties(D, w).filter(q => q.rest <= 0 && q.lineup.length >= sq && path.some(([pc, pr]) => distance(pc, pr, q.c, q.r) <= D.world.chaseRange));
+  wSay(`${hrs(n.hours)} away. ${about}` + (risky.length ? ` Risky: the way passes near ${risky.map(q => 'a ' + partyName(q).toLowerCase()).join(' and ')}.` : ''));
+});
+
+// Travel one hex at a time. Time passes with every step; stop when a party comes into view, when a hunting party
+// catches the company (ambush), or when the party being chased is reached (attack).
+async function travel(destKey, targetId) {
+  const w = camp.world, squad = () => K.active(camp).length;
+  let dest = destKey.split(',').map(Number);
+  wBusy = true;
+  for (let guard = 0; guard < 80; guard++) {
+    if (targetId != null) {
+      const t = w.parties.find(x => x.id === targetId);
+      if (!t || !W.sees(D, w, t)) { wSay('You lose their trail.'); break; }
+      if (distance(t.c, t.r, w.pos[0], w.pos[1]) <= 1) { wBusy = false; startWorldBattle(t, 'attack'); return; }
+      dest = [t.c, t.r];
+    }
+    const path = W.routeTo(W.routes(D, w), dest[0], dest[1]);
+    if (!path.length) break;
+    const [c, r] = path[0];
+    const blocker = W.partyAt(w, c, r);
+    if (blocker) { wBusy = false; startWorldBattle(blocker, 'attack'); return; }
+    w.pos = [c, r];
+    const ev = W.passTime(D, w, W.stepHours(D, c, r), squad());
+    drawWorld(); await wait(170);
+    const hit = ev.find(e => e.type === 'contact');
+    if (hit) { wBusy = false; ambush(hit.party); return; }
+    const seen = ev.filter(e => e.type === 'seen');
+    if (seen.length && targetId == null) { wSay(`${seen.map(e => `A ${partyName(e.party).toLowerCase()}`).join(' and ')} come${seen.length > 1 ? '' : 's'} into view. You stop to look.`); break; }
+    if (targetId == null && c === dest[0] && r === dest[1]) { arrive(); break; }
+  }
+  wBusy = false; saveCamp(); drawWorld();
+}
+
+function arrive() {
+  const w = camp.world, town = W.townAt(D, ...w.pos);
+  if (!town) { wSay(`${W.clock(w)}. You make camp ${W.placePhrase(D, ...w.pos)}.`); return; }
+  // Fresh recruits wait in a town if a day has passed since the last batch.
+  if (W.day(w) > (w.restockDay || 1)) { K.restock(D, camp); w.restockDay = W.day(w); }
+  if (!w.visited.includes(town.id)) w.visited.push(town.id);
+  wSay(`${W.clock(w)}. You reach ${town.name}: ${town.text} Open Company to hire, sell and change gear.`);
+}
+
+function passHours(h, label) {
+  const ev = W.passTime(D, camp.world, h, K.active(camp).length);
+  const hit = ev.find(e => e.type === 'contact');
+  saveCamp(); drawWorld();
+  if (hit) { ambush(hit.party); return false; }
+  const seen = ev.filter(e => e.type === 'seen');
+  wSay(`${label} ${W.clock(camp.world)}.` + (seen.length ? ` ${seen.map(e => `A ${partyName(e.party).toLowerCase()}`).join(' and ')} come${seen.length > 1 ? '' : 's'} into view.` : ''));
+  return true;
+}
+$('wWait').onclick = () => { if (!wBusy && !campBattleLive()) passHours(6, 'You wait six hours. It is now'); };
+$('wRest').onclick = () => {
+  if (wBusy || campBattleLive() || !W.inTown(D, camp.world)) return;
+  const healed = K.restDay(camp);
+  if (W.day(camp.world) + 1 > (camp.world.restockDay || 1)) { K.restock(D, camp); camp.world.restockDay = W.day(camp.world) + 1; }
+  passHours(24, `You rest a day${healed.length ? ', and wounds mend' : ''}. It is now`);
+};
+$('wCompany').onclick = () => { closeWorld(); openCamp(); };
+$('wClose').onclick = closeWorld;
+
+// Caught: no choice but to fight (Flee is still there once the battle starts).
+function ambush(p) {
+  wPending = p;
+  $('wpTitle').textContent = 'Ambush!';
+  $('wpText').textContent = `A ${partyName(p).toLowerCase()} catches you ${W.placePhrase(D, ...camp.world.pos)}: ${partyMix(p)}.`;
+  wSay('Ambush! ' + $('wpText').textContent);
+  $('worldPrompt').hidden = false;
+  $('wpFight').focus({ preventScroll: true });
+}
+$('wpFight').onclick = () => { const p = wPending; wPending = null; $('worldPrompt').hidden = true; if (p) startWorldBattle(p, 'ambush'); };
+
+function startWorldBattle(p, how) {
+  if (!K.active(camp).length) { wSay('Nobody is in the squad. Open Company and bring someone in from the bench.'); return; }
+  const at = how === 'attack' ? [p.c, p.r] : camp.world.pos, biome = W.biomeAt(D, ...at);
+  const o = { ...K.partyBattle(D, camp, p), biome: D.world.biomes[biome], where: W.placePhrase(D, ...at) };
+  saveCamp();
+  closeWorld();
+  busy = false;
+  s = G.newMatch(D, randomSeed(), o);
+  s.campBattle = camp.battle; s.party = p.id;
+  wMsg = '';
+  boot();
+}
 
 function newMatch() {
   busy = false;
@@ -801,7 +979,7 @@ $('newMatch').onclick = () => {
   armed = false;
   live ? flee() : newMatch();
 };
-$('again').onclick = () => s.mode === 'campaign' && camp ? openCamp() : newMatch();
+$('again').onclick = () => s.mode === 'campaign' && camp ? (onMap() ? openWorld() : openCamp()) : newMatch();
 const artBtn = () => { $('artMode').textContent = artMode === 'figures' ? 'Figures' : 'Busts'; };
 $('artMode').onclick = () => { artMode = artMode === 'figures' ? 'busts' : 'figures'; try { localStorage.setItem('dt-art', artMode); } catch {} artBtn(); drawBoard(); render(); };
 artBtn();
@@ -814,6 +992,7 @@ addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('help').hidden) $('helpClose').click();
   else if (!$('camp').hidden) closeCamp();
+  else if (!$('world').hidden && $('worldPrompt').hidden) closeWorld();
 });
 try { if (!localStorage.getItem('dt-help-seen')) showHelp(true); } catch { showHelp(true); }
 

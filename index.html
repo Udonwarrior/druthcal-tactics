@@ -32,6 +32,13 @@
   <div class="campBtns"><button id="campFight" class="primary" type="button">Fight</button><button id="campClose" type="button">Close</button></div>
   <p class="campFoot"><button id="campAbandon" class="link" type="button">Abandon campaign</button></p>
 </div></div>
+<div id="world" hidden role="dialog" aria-modal="true" aria-labelledby="worldTitle"><div class="wcard">
+  <div class="whead"><div><h2 id="worldTitle">The road</h2><p id="worldInfo"></p></div>
+    <div class="wbtns"><button id="wWait" type="button" title="Let six hours pass">Wait 6 h</button><button id="wRest" type="button" title="Rest a day in town: injuries heal as if a battle had passed">Rest a day</button><button id="wCompany" type="button" title="Roster, gear, hiring and selling">Company</button><button id="wClose" type="button">Close</button></div></div>
+  <div id="worldWrap"><svg id="worldMap" viewBox="0 0 1846 852" role="img" aria-label="World map of the land around Dunmarrow"></svg></div>
+  <p id="worldLog" aria-live="polite"></p>
+  <div id="worldPrompt" hidden><div class="card"><h2 id="wpTitle"></h2><p id="wpText"></p><button id="wpFight" class="primary" type="button">Fight</button></div></div>
+</div></div>
 <div id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle"><div class="card">
   <h2 id="helpTitle">How to play</h2>
   <p class="lead">Lead five of Dunmarrow's Best against a band of hobgoblins or sellswords, four to eight strong, in a different mix each match. Win by killing or routing every enemy. A match should take about 5 minutes.</p>
@@ -48,6 +55,7 @@
       <p><b>Brush</b> gives +10 defence against arrows. Some hills have a higher hilltop: climbing costs AP per level, and the higher fighter gets the height bonus.</p>
       <p><b>Enemies</b> come as a hobgoblin band, a sellsword company, a wolf pack or a pack of feral beasts, in a different mix each match. The match log opens with who you face. Sellsword crossbows are slow to load, one heavy shot a turn. Beasts fight with fangs, claws, tusks and antlers: wolves are fast (Swift: +3 AP) and gang up (Pack hunter: +5 to hit for each packmate next to the target). Feral beasts mix bears, boars, badgers and stags. Beasts drop no gear.</p>
       <p>The icon on each name tag shows the weapon in hand, and a small shield means they carry one. It disappears if the shield is split.</p>
+      <p><b>World map:</b> in a campaign, Map shows the land around Dunmarrow. Tap a hex to see the route and how long it takes, then tap again to travel. Roads are fastest; forest, hills and fords are slow. Enemy parties roam out of their lairs, and you see them, with their size, within 4 hexes. Parties at least as big as your squad hunt you and attack when they catch you. Smaller ones keep away. Walk into a party to attack it. The battle is fought on the ground where you meet. Towns are safe: hire, sell and rest there.</p>
       <p><b>Camp</b> runs a campaign: the same five heroes fight battle after battle. They earn XP, and each level-up picks a perk and a stat boost. Win, and a hero who fell survives, maybe injured for two battles. Flee or lose, and the fallen are left on the field for good. Hire recruits with gold: up to 11 in the roster, 5 in each battle, the rest resting on the bench. In a campaign battle the <b>Flee</b> button sends everyone running for the edge, with no XP. Wins drop enemy gear you can equip. <b>New match</b> is a one-off battle that changes nothing.</p>
       <p>The <b>Figures</b> button next to the clock swaps the heroes between full-body figures and portraits.</p></section>
     <section><h3>What wins fights</h3>
