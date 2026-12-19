@@ -9,6 +9,8 @@ const TEAM = { player: '#c0392b', enemy: '#2f6aa3' };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // UI state (not saved): planned move, chosen skill, previewed target, inspected unit.
+let artMode = (() => { try { return localStorage.getItem('dt-art') || 'figures'; } catch { return 'figures'; } })();
+const tpl = id => [...D.characters.squad, ...D.characters.enemies].find(t => t.id === id) || {};
 let D, s, reach = new Map(), plan = null, skill = null, aim = null, inspect = null, busy = false, armed = false;
 
 async function load() {
@@ -36,7 +38,9 @@ function boot() {
 function drawBoard() {
   const svg = $('board');
   const w = S * 1.5 * s.cols + S * 0.5, h = Math.sqrt(3) * S * (s.rows + 0.5);
-  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  // Pad top and bottom so tall figures in the first row and name tags in the last row aren't clipped.
+  const pad = artMode === 'figures' ? 12 : 4;
+  svg.setAttribute('viewBox', `0 ${-pad} ${w} ${h + pad * 2}`);
   let tiles = '';
   for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
     const t = s.tiles[key(c, r)], [x, y] = toPixel(c, r, S);
@@ -46,27 +50,45 @@ function drawBoard() {
     if (t.t === 'swamp') tiles += [-8, 0, 8].map(dy => `<path d="M${x - 12} ${y + dy} q4 -4 8 0 t8 0 t8 0" fill="none" stroke="#9fb3a0" stroke-opacity=".6" stroke-width="1.6" pointer-events="none"/>`).join('');
     if (t.t === 'rock') tiles += `<polygon points="${x - 13},${y + 9} ${x - 5},${y - 11} ${x + 6},${y - 6} ${x + 14},${y + 9}" fill="#5f5950" pointer-events="none"/>`;
   }
-  // Token art: data/characters.json may give a character a "token" image (a square bust, transparent background).
-  const tpl = id => [...D.characters.squad, ...D.characters.enemies].find(t => t.id === id) || {};
-  const R = S * 0.7;
+  // Token art from data/characters.json: "sprite" is an 8-direction strip (48 px cells, S SE E NE N NW W SW),
+  // "token" a square bust. The header toggle picks figures or busts.
+  const R = S * 0.7, labels = [];
   const toks = s.units.map(u => {
-    const art = tpl(u.id).token;
+    const t = tpl(u.id), useSprite = t.sprite && (artMode === 'figures' || !t.token), bust = !useSprite && t.token;
+    if (u.face === undefined) u.face = u.side === 'player' ? 2 : 6;
+    const tag = `<rect x="-14" y="${S * 0.62}" width="28" height="12" rx="4" fill="#111" fill-opacity=".8"/>
+        <text y="${S * 0.62 + 9.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">${esc(u.short)}</text>`;
+    const common = `
+      ${u.leader ? `<text x="${useSprite ? -22 : -S * 0.55}" y="${useSprite ? S * 0.62 + 11 : -11}" text-anchor="middle" font-size="14" fill="#d9a521" stroke="#111" stroke-width="2.5" paint-order="stroke">★</text>` : ''}
+      <g class="badge" display="none"><circle cx="${useSprite ? 22 : S * 0.5}" cy="${useSprite ? S * 0.62 + 6 : -15}" r="8" fill="#d9a521" stroke="#111"/><text x="${useSprite ? 22 : S * 0.5}" y="${useSprite ? S * 0.62 + 10 : -11}" text-anchor="middle" font-size="11" font-weight="700" fill="#111"></text></g>`;
+    if (useSprite) {
+      const H = S * 1.75;
+      labels.push(`<g class="tok" id="l${u.uid}" pointer-events="none">
+        ${tag}
+        <rect x="-15" y="${S * 0.62 + 13}" width="30" height="4" rx="2" fill="#111"/>
+        <rect class="hpbar" x="-15" y="${S * 0.62 + 13}" width="30" height="4" rx="2" fill="#8fd16a"/>
+        ${common}
+      </g>`);
+      return `<g class="tok" id="u${u.uid}" pointer-events="none">
+        <ellipse class="mring" cx="0" cy="${S * 0.42}" rx="${S * 0.6}" ry="${S * 0.24}" fill="${TEAM[u.side]}" fill-opacity=".85" stroke="#111" stroke-width="2"/>
+        <svg class="spr" x="${-H / 2}" y="${S * 0.5 - H}" width="${H}" height="${H}" viewBox="${u.face * 48} 0 48 48"><image href="${esc(t.sprite)}" width="384" height="48"/></svg>
+      </g>`;
+    }
     return `<g class="tok" id="u${u.uid}" pointer-events="none">
       <clipPath id="clip${u.uid}"><circle r="${R - 1}"/></clipPath>
-      <circle r="${R}" fill="${art ? '#2b2620' : TEAM[u.side]}"/>
-      ${art ? `<image href="${esc(art)}" x="${-R}" y="${-R * 0.92}" width="${R * 2}" height="${R * 2}" clip-path="url(#clip${u.uid})" preserveAspectRatio="xMidYMid slice"/>`
+      <circle r="${R}" fill="${bust ? '#2b2620' : TEAM[u.side]}"/>
+      ${bust ? `<image href="${esc(bust)}" x="${-R}" y="${-R * 0.92}" width="${R * 2}" height="${R * 2}" clip-path="url(#clip${u.uid})" preserveAspectRatio="xMidYMid slice"/>`
             : `<text text-anchor="middle" dy="6" font-size="18" font-weight="700" fill="#fff">${esc(u.short)}</text>`}
       <circle class="mring" r="${R}" fill="none" stroke="#111" stroke-width="2"/>
-      ${art ? `<circle r="${R + 3}" fill="none" stroke="${TEAM[u.side]}" stroke-width="4"/>
+      ${bust ? `<circle r="${R + 3}" fill="none" stroke="${TEAM[u.side]}" stroke-width="4"/>
         <rect x="${R * 0.15}" y="${R * 0.45}" width="${R * 0.95}" height="13" rx="4" fill="#111" fill-opacity=".8"/>
         <text x="${R * 0.62}" y="${R * 0.45 + 10}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${esc(u.short)}</text>` : ''}
       <rect x="-15" y="${R + 1}" width="30" height="5" rx="2" fill="#111"/>
       <rect class="hpbar" x="-15" y="${R + 1}" width="30" height="5" rx="2" fill="#8fd16a"/>
-      ${u.leader ? `<text x="-15" y="-11" text-anchor="middle" font-size="14" fill="#d9a521" stroke="#111" stroke-width="2.5" paint-order="stroke">★</text>` : ''}
-      <g class="badge" display="none"><circle cx="15" cy="-15" r="8" fill="#d9a521" stroke="#111"/><text x="15" y="-11" text-anchor="middle" font-size="11" font-weight="700" fill="#111"></text></g>
+      ${common}
     </g>`;
   }).join('');
-  svg.innerHTML = `<g id="tiles">${tiles}</g><g id="overlay" pointer-events="none"></g><g id="units">${toks}</g><g id="fx" pointer-events="none"></g>`;
+  svg.innerHTML = `<g id="tiles">${tiles}</g><g id="overlay" pointer-events="none"></g><g id="units">${toks}</g><g id="labels">${labels.join('')}</g><g id="fx" pointer-events="none"></g>`;
   s.units.forEach(u => placeToken(u));
   svg.onclick = onBoardClick;
 }
@@ -76,18 +98,35 @@ function placeToken(u, c = u.c, r = u.r) {
   const g = $('u' + u.uid);
   if (!g) return;
   const [x, y] = toPixel(c, r, S);
-  g.style.transform = `translate(${x}px, ${y}px)`;
-  g.style.display = u.alive ? '' : 'none';
-  g.querySelector('.hpbar').setAttribute('width', Math.max(0, 30 * u.hp / u.maxHp));
+  const lab = $('l' + u.uid) || g;
+  for (const el of new Set([g, lab])) {
+    el.style.transform = `translate(${x}px, ${y}px)`;
+    el.style.display = u.alive ? '' : 'none';
+  }
+  g.dataset.at = c + ',' + r;
+  lab.querySelector('.hpbar').setAttribute('width', Math.max(0, 30 * u.hp / u.maxHp));
   const ring = g.querySelector('.mring');
   ring.setAttribute('stroke', MORALE_STROKE[u.morale]);
   ring.setAttribute('stroke-width', u.morale === 3 ? 2 : 3.5);
   ring.setAttribute('stroke-dasharray', u.morale === 0 ? '5 4' : 'none');
   const b = BADGES.find(([f]) => u.fx[f] !== undefined);
-  g.querySelector('.badge').setAttribute('display', b ? '' : 'none');
-  if (b) g.querySelector('.badge text').textContent = b[1];
+  lab.querySelector('.badge').setAttribute('display', b ? '' : 'none');
+  if (b) lab.querySelector('.badge text').textContent = b[1];
 }
-const placeAll = () => s.units.forEach(u => placeToken(u));
+// Sprites face where they walk or strike: 0 S, 1 SE, 2 E, 3 NE, 4 N, 5 NW, 6 W, 7 SW.
+function face(u, c1, r1, c2, r2) {
+  const [x1, y1] = toPixel(c1, r1, S), [x2, y2] = toPixel(c2, r2, S);
+  if (x1 === x2 && y1 === y2) return;
+  u.face = ((2 - Math.round(Math.atan2(y2 - y1, x2 - x1) / (Math.PI / 4))) % 8 + 8) % 8;
+  const spr = $('u' + u.uid)?.querySelector('.spr');
+  if (spr) spr.setAttribute('viewBox', `${u.face * 48} 0 48 48`);
+}
+// Lower rows draw over upper ones so tall figures overlap naturally.
+function depthSort() {
+  const g = $('units');
+  [...s.units].sort((a, b) => toPixel(a.c, a.r, S)[1] - toPixel(b.c, b.r, S)[1]).forEach(u => { const el = $('u' + u.uid); if (el) g.appendChild(el); });
+}
+const placeAll = () => { s.units.forEach(u => placeToken(u)); depthSort(); };
 // Token outline shows morale: white dashed fleeing, red breaking, orange wavering, black steady, gold confident.
 const MORALE_STROKE = ['#ffffff', '#ff4d3d', '#f0a020', '#111111', '#d9a521'];
 
@@ -230,7 +269,8 @@ function drawHistory() {
 async function play(events) {
   for (const e of events) {
     const u = e.uid !== undefined ? s.units[e.uid] : null;
-    if (e.type === 'step') { placeToken(u, e.c, e.r); await wait(140); }
+    if (e.from !== undefined && u) { const a = s.units[e.from]; face(a, a.c, a.r, u.c, u.r); }
+    if (e.type === 'step') { const g = $('u' + u.uid), [px, py] = g.dataset.at ? g.dataset.at.split(',').map(Number) : [u.c, u.r]; face(u, px, py, e.c, e.r); placeToken(u, e.c, e.r); await wait(140); }
     else if (e.type === 'miss') { floatText(u, 'Miss', '#e8e2d0'); rec(`${s.units[e.from].name} misses ${u.name} (${e.chance}%).`); await wait(550); }
     else if (e.type === 'hit') {
       floatText(u, e.hp ? '-' + e.hp : (e.text || 'Hit'), '#ff6b5b');
@@ -361,6 +401,9 @@ $('newMatch').onclick = () => {
   newMatch();
 };
 $('again').onclick = newMatch;
+const artBtn = () => { $('artMode').textContent = artMode === 'figures' ? 'Figures' : 'Busts'; };
+$('artMode').onclick = () => { artMode = artMode === 'figures' ? 'busts' : 'figures'; try { localStorage.setItem('dt-art', artMode); } catch {} artBtn(); drawBoard(); render(); };
+artBtn();
 if (matchMedia('(min-width: 861px)').matches) $('history').open = true;
 const showHelp = on => { $('help').hidden = !on; if (on) { $('help').scrollTop = 0; $('helpClose').focus({ preventScroll: true }); } };
 $('helpBtn').onclick = () => showHelp(true);

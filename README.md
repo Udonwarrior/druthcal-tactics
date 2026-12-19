@@ -26,3 +26,9 @@ python3 -m http.server 8000
 2. Attacks, hit chance, armour, damage, skills, fighting AI, win/lose (done)
 3. Morale: checks, kill boosts, fleeing, rallying (done)
 4. Polish: how-to-play screen, match log, phone layout (done)
+
+## Art
+
+- `assets/sprites/*.png`: 8-direction figure strips, 48 px cells in the order S, SE, E, NE, N, NW, W, SW (PixelLab "rotations" export). Characters face where they move and strike.
+- `assets/tokens/*.png`: square portrait busts, shown when the header toggle is set to Busts.
+- `data/characters.json` points each character at its `sprite` and/or `token`. A character with neither shows its initials.

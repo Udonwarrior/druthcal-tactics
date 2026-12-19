@@ -16,7 +16,8 @@
       "resolve": 50,
       "armourFatigue": 1,
       "token": "assets/tokens/zenthrax.png",
-      "leader": true
+      "leader": true,
+      "sprite": "assets/sprites/zenthrax.png"
     },
     {
       "id": "garrick",
@@ -33,7 +34,8 @@
       "maxFatigue": 105,
       "resolve": 45,
       "armourFatigue": 0,
-      "token": "assets/tokens/garrick.png"
+      "token": "assets/tokens/garrick.png",
+      "sprite": "assets/sprites/garrick.png"
     },
     {
       "id": "orris",
@@ -68,7 +70,8 @@
       "maxFatigue": 105,
       "resolve": 55,
       "armourFatigue": 2,
-      "token": "assets/tokens/bertha.png"
+      "token": "assets/tokens/bertha.png",
+      "sprite": "assets/sprites/bertha.png"
     },
     {
       "id": "ting",
@@ -85,7 +88,8 @@
       "maxFatigue": 110,
       "resolve": 60,
       "armourFatigue": 0,
-      "token": "assets/tokens/ting.png"
+      "token": "assets/tokens/ting.png",
+      "sprite": "assets/sprites/ting.png"
     }
   ],
   "enemies": [
@@ -107,7 +111,7 @@
       "maxFatigue": 100,
       "resolve": 55,
       "armourFatigue": 1,
-      "token": "assets/tokens/orc-bearer.png"
+      "sprite": "assets/sprites/hobgoblin-captain.png"
     },
     {
       "id": "spear1",
@@ -126,7 +130,7 @@
       "maxFatigue": 100,
       "resolve": 45,
       "armourFatigue": 1,
-      "token": "assets/tokens/orc-brute.png"
+      "sprite": "assets/sprites/hobgoblin-soldier.png"
     },
     {
       "id": "spear2",
@@ -145,7 +149,7 @@
       "maxFatigue": 100,
       "resolve": 45,
       "armourFatigue": 1,
-      "token": "assets/tokens/orc-brute.png"
+      "sprite": "assets/sprites/hobgoblin-soldier.png"
     },
     {
       "id": "axe",
@@ -163,7 +167,7 @@
       "maxFatigue": 100,
       "resolve": 45,
       "armourFatigue": 1,
-      "token": "assets/tokens/orc-blade.png"
+      "sprite": "assets/sprites/hobgoblin-veteran.png"
     },
     {
       "id": "mace",
@@ -182,7 +186,7 @@
       "maxFatigue": 100,
       "resolve": 45,
       "armourFatigue": 1,
-      "token": "assets/tokens/orc-brute.png"
+      "sprite": "assets/sprites/hobgoblin-veteran.png"
     },
     {
       "id": "archer",
@@ -200,7 +204,7 @@
       "maxFatigue": 100,
       "resolve": 40,
       "armourFatigue": 0,
-      "token": "assets/tokens/orc-blade.png"
+      "sprite": "assets/sprites/hobgoblin-scout.png"
     }
   ]
 }
