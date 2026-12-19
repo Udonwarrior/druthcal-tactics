@@ -8,15 +8,16 @@ export function newMatch(D, seed) {
   const pSpots = place(map.rand, map.deploy.player, D.characters.squad.length, distance);
   const eSpots = place(map.rand, map.deploy.enemy, D.characters.enemies.length, distance);
   let uid = 0;
-  const mk = (tpl, side, [c, r]) => ({
+  const mk = (tpl, side, [c, r], ar = D.armour.pieces[tpl.armour]) => ({
     uid: uid++, side, id: tpl.id, name: tpl.name,
     short: tpl.short || tpl.name.slice(0, 2), leader: !!tpl.leader,
     weapon: tpl.weapon, offHand: tpl.offHand || null,
     maxHp: tpl.hp, hp: tpl.hp,
-    maxHead: tpl.headArmour, head: tpl.headArmour, maxBody: tpl.bodyArmour, body: tpl.bodyArmour,
+    armour: tpl.armour, armourClass: ar.class,
+    maxHead: ar.head, head: ar.head, maxBody: ar.body, body: ar.body,
     melee: tpl.melee, ranged: tpl.ranged, meleeDef: tpl.meleeDef, rangedDef: tpl.rangedDef,
     initiative: tpl.initiative, maxFatigue: tpl.maxFatigue, fatigue: 0, resolve: tpl.resolve,
-    armourFatigue: tpl.armourFatigue || 0, morale: D.rules.morale.start,
+    armourFatigue: D.armour.classes[ar.class].fatigue, morale: D.rules.morale.start,
     ap: 0, c, r, alive: true, startedRound: 0, waited: false, fx: {}
   });
   const units = [
@@ -85,11 +86,14 @@ export function inZoc(s, u, c, r) {
   return neighbors(c, r, s.cols, s.rows).some(([nc, nr]) => { const o = unitAt(s, nc, nr); return o && o.side !== u.side; });
 }
 
-export function stepCost(D, s, from, to) {
+// AP and fatigue to step one hex. Armour weight adds AP: heavy on every hex, medium in rough terrain; light climbs free.
+export function stepCost(D, s, from, to, u) {
   const t = s.tiles[key(...to)], f = s.tiles[key(...from)], ter = D.terrain[t.t];
   if (!ter.passable) return null;
+  const ac = u ? D.armour.classes[u.armourClass] : null;
   const climb = t.h > f.h ? D.terrain.climbExtraAp : 0;
-  return { ap: ter.ap + climb, fat: ter.fatigue + climb };
+  const extra = ac ? ac.moveAp + (ter.rough ? ac.roughAp : 0) : 0;
+  return { ap: ter.ap + (ac && ac.freeClimb ? 0 : climb) + extra, fat: ter.fatigue + climb };
 }
 
 // Dijkstra over AP. Returns Map key -> {ap, fat, prev}. Movement stops on entering an enemy's zone of control.
@@ -104,7 +108,7 @@ export function reachable(D, s, u) {
     if (k !== start && inZoc(s, u, cur.c, cur.r)) continue;
     for (const [nc, nr] of neighbors(cur.c, cur.r, s.cols, s.rows)) {
       if (unitAt(s, nc, nr)) continue;
-      const cost = stepCost(D, s, [cur.c, cur.r], [nc, nr]);
+      const cost = stepCost(D, s, [cur.c, cur.r], [nc, nr], u);
       if (!cost) continue;
       const ap = cur.ap + cost.ap, fat = cur.fat + cost.fat + u.armourFatigue;
       if (ap > u.ap || u.fatigue + fat > u.maxFatigue) continue;
@@ -353,7 +357,7 @@ const meleeThreat = (D, o) => !D.weapons[o.weapon].ranged && o.alive;
 export function resolveMove(D, s, u, path, rand = Math.random) {
   const ev = [];
   for (const [nc, nr] of path) {
-    const cost = stepCost(D, s, [u.c, u.r], [nc, nr]);
+    const cost = stepCost(D, s, [u.c, u.r], [nc, nr], u);
     // Free attacks from enemies we are walking away from.
     for (const o of enemiesOf(s, u)) {
       if (!u.alive) break;

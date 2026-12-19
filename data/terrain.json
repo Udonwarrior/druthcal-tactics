@@ -1,7 +1,37 @@
 {
-  "grass":  { "name": "Grass",  "ap": 2, "fatigue": 2, "passable": true,  "blocksSight": false, "meleeDefence": 0 },
-  "forest": { "name": "Forest", "ap": 3, "fatigue": 3, "passable": true,  "blocksSight": true,  "meleeDefence": 0 },
-  "swamp":  { "name": "Swamp",  "ap": 4, "fatigue": 4, "passable": true,  "blocksSight": false, "meleeDefence": -25 },
-  "rock":   { "name": "Rock",   "ap": 0, "fatigue": 0, "passable": false, "blocksSight": false,  "meleeDefence": 0 },
+  "grass": {
+    "name": "Grass",
+    "ap": 2,
+    "fatigue": 2,
+    "passable": true,
+    "blocksSight": false,
+    "meleeDefence": 0
+  },
+  "forest": {
+    "name": "Forest",
+    "ap": 3,
+    "fatigue": 3,
+    "passable": true,
+    "blocksSight": true,
+    "meleeDefence": 0,
+    "rough": true
+  },
+  "swamp": {
+    "name": "Swamp",
+    "ap": 4,
+    "fatigue": 4,
+    "passable": true,
+    "blocksSight": false,
+    "meleeDefence": -25,
+    "rough": true
+  },
+  "rock": {
+    "name": "Rock",
+    "ap": 0,
+    "fatigue": 0,
+    "passable": false,
+    "blocksSight": false,
+    "meleeDefence": 0
+  },
   "climbExtraAp": 1
 }

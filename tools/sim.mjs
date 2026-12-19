@@ -1,0 +1,33 @@
+// AI-vs-AI balance check: node tools/sim.mjs [matches]. Both sides use the enemy AI.
+import { readFileSync } from 'node:fs';
+import * as G from '../js/game.js';
+const get = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
+const D = { rules: get('rules'), terrain: get('terrain'), weapons: get('weapons'), characters: get('characters') };
+try { D.armour = get('armour'); } catch {}
+const N = +process.argv[2] || 300;
+let wins = 0, rounds = [], fled = 0, stalls = 0;
+for (let m = 0; m < N; m++) {
+  const s = G.newMatch(D, 1000 + m);
+  let guard = 0;
+  while (!s.result && guard++ < 3000) {
+    s.pending = [];
+    const u = G.active(s);
+    if (u.alive) {
+      for (let i = 0; i < 6 && u.alive && !s.result; i++) {
+        const st = G.aiStep(D, s, u);
+        if (!st) break;
+        if (st.kind === 'attack') G.useSkill(D, s, u, st.k, st.t);
+        else if (st.kind === 'flee') G.fleeMap(D, s, u);
+        else { G.resolveMove(D, s, u, st.path); u.moved = true; }
+      }
+      delete u.moved;
+    }
+    if (!s.result) G.endTurn(D, s);
+  }
+  if (!s.result) { stalls++; continue; }
+  if (s.result === 'win' || s.result.winner === 'player' || s.result === 'player') wins++;
+  rounds.push(s.round);
+  if (s.units.some(u => u.fled)) fled++;
+}
+rounds.sort((a, b) => a - b);
+console.log(`${N} matches: hero win ${(100 * wins / (N - stalls)).toFixed(0)}%, median ${rounds[rounds.length >> 1]} rounds, p90 ${rounds[Math.floor(rounds.length * 0.9)]}, someone fled in ${fled}, stalled ${stalls}`);

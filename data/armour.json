@@ -1,0 +1,84 @@
+{
+  "classes": {
+    "light": {
+      "name": "Light",
+      "moveAp": 0,
+      "roughAp": 0,
+      "freeClimb": true,
+      "fatigue": 0,
+      "text": "Climbs uphill at no extra AP."
+    },
+    "medium": {
+      "name": "Medium",
+      "moveAp": 0,
+      "roughAp": 1,
+      "freeClimb": false,
+      "fatigue": 1,
+      "text": "+1 AP per hex in forest and swamp. +1 fatigue per action."
+    },
+    "heavy": {
+      "name": "Heavy",
+      "moveAp": 1,
+      "roughAp": 0,
+      "freeClimb": false,
+      "fatigue": 2,
+      "text": "+1 AP per hex everywhere. +2 fatigue per action."
+    }
+  },
+  "pieces": {
+    "dragonscalePlate": {
+      "name": "Dragon-scale plate",
+      "class": "heavy",
+      "head": 90,
+      "body": 140
+    },
+    "buletteSplint": {
+      "name": "Bulette-shell splint",
+      "class": "heavy",
+      "head": 100,
+      "body": 160
+    },
+    "monkWraps": {
+      "name": "Monk's wraps",
+      "class": "light",
+      "head": 50,
+      "body": 80
+    },
+    "studdedLeather": {
+      "name": "Studded leather",
+      "class": "light",
+      "head": 40,
+      "body": 65
+    },
+    "robes": {
+      "name": "Robes",
+      "class": "light",
+      "head": 30,
+      "body": 50
+    },
+    "ornateLamellar": {
+      "name": "Ornate lamellar",
+      "class": "medium",
+      "head": 80,
+      "body": 120
+    },
+    "lamellar": {
+      "name": "Lamellar",
+      "class": "medium",
+      "head": 60,
+      "body": 100
+    },
+    "heavyLamellar": {
+      "name": "Heavy lamellar",
+      "class": "heavy",
+      "head": 80,
+      "body": 120
+    },
+    "leatherJerkin": {
+      "name": "Leather jerkin",
+      "class": "light",
+      "head": 40,
+      "body": 60
+    }
+  }
+}

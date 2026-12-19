@@ -15,11 +15,11 @@ let D, s, reach = new Map(), plan = null, skill = null, aim = null, inspect = nu
 
 async function load() {
   const get = n => fetch('data/' + n + '.json').then(r => r.json());
-  const [rules, terrain, weapons, characters] = await Promise.all(['rules', 'terrain', 'weapons', 'characters'].map(get));
-  D = { rules, terrain, weapons, characters };
+  const [rules, terrain, weapons, characters, armour] = await Promise.all(['rules', 'terrain', 'weapons', 'characters', 'armour'].map(get));
+  D = { rules, terrain, weapons, characters, armour };
   const hot = window.claude?.hot;
   hot?.snapshot(() => ({ s }));
-  const start = d => { s = d?.s?.units?.[0]?.fx ? d.s : G.newMatch(D, randomSeed()); boot(); };
+  const start = d => { s = d?.s?.units?.[0]?.armourClass ? d.s : G.newMatch(D, randomSeed()); boot(); };
   hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 }
 const randomSeed = () => 1 + Math.floor(Math.random() * 99999);
@@ -227,13 +227,13 @@ function drawPanel() {
       ${p.hpMin !== undefined ? `<span>On a body hit: ${p.hpMin}–${p.hpMax} HP, ${p.armMin}–${p.armMax} armour. Head hits do more.</span>` : ''}
       <span>Tap the target again to strike.</span></div>`;
   }
-  const st = D.rules.morale.states[u.morale];
+  const st = D.rules.morale.states[u.morale], arm = D.armour.pieces[u.armour], ac = D.armour.classes[u.armourClass];
   $('panel').innerHTML = `
     <div class="who">
       <h2>${u.leader ? '★ ' : ''}${esc(u.name)}</h2>
-      <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${u.side === 'player' ? "Dunmarrow's Best" : 'Hobgoblin band'}${u.leader ? ' · leader' : ''}</p>
+      <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${esc(arm.name)} · ${u.side === 'player' ? "Dunmarrow's Best" : 'Hobgoblin band'}${u.leader ? ' · leader' : ''}</p>
       <p class="morale m${u.morale}">${st}${u.morale === 2 ? ': −10 to hit and defence' : u.morale === 1 ? ': −20 to hit and defence' : u.morale === 0 ? ': runs for the map edge on its own' : ''}</p>
-      <p class="mini"><b>AP ${u === a ? u.ap : 0}/${D.rules.apPerTurn}</b> · HP ${u.hp}/${u.maxHp} · Armour ${u.head}/${u.body} · Fatigue ${u.fatigue}/${u.maxFatigue}</p>
+      <p class="mini"><b>AP ${u === a ? u.ap : 0}/${D.rules.apPerTurn}</b> · HP ${u.hp}/${u.maxHp} · <span class="arm a-${u.armourClass}">${ac.name} armour</span> ${u.head}/${u.body} · Fatigue ${u.fatigue}/${u.maxFatigue}</p>
     </div>
     <div class="skills">${G.skillsOf(D, u).map((k, i) => {
       const ok = myTurn && G.canAfford(a, k);
@@ -252,6 +252,7 @@ function drawPanel() {
       ${bar('HP', u.hp, u.maxHp, '#c0392b')}
       ${bar('Head', u.head, u.maxHead, '#9a9a9a')}
       ${bar('Body', u.body, u.maxBody, '#7a7a7a')}
+      <p class="hint"><b>${ac.name} armour:</b> ${esc(ac.text)}</p>
       <p class="hint">Melee ${u.melee} · Ranged ${u.ranged} · Def ${u.meleeDef}/${u.rangedDef} · Init ${u.initiative} · Resolve ${u.resolve}</p>
       <p class="hint">On ${ter.name.toLowerCase()}${tile.h ? ', high ground' : ''}${status.length ? ' · ' + status.join(' · ') : ''}</p>
     </div>`;

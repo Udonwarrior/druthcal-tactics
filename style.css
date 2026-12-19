@@ -103,3 +103,4 @@ aside{display:flex;flex-direction:column;gap:12px}
   .skill span{display:none}
   .preview{font-size:13px;padding:2px 8px}
 }
+.arm{font-weight:600}.a-heavy{color:#a3402f}.a-medium{color:#8a6a1f}.a-light{color:#4f7a3a}

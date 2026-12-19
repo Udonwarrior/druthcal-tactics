@@ -35,3 +35,9 @@ python3 -m http.server 8000
 - `cell` is the sprite's canvas size in px (default 48). Bigger canvases stand taller at the same pixel size: 32 halfling, 48 human, 56 dragonborn, 64 goliath.
 - PixelLab fills the whole canvas for every character, so canvas size is what sets height. `height` (1.0 = goliath, 0.77 = human) can override it, but then that figure's pixels won't match the others.
 - `human-captain.png` and `human-crossbow.png` are the first two of a human enemy band (line fighter and veteran still to make).
+
+## Armour
+
+`data/armour.json` holds armour pieces (name, weight class, head and body points) and the three weight classes. Each character names a piece in `characters.json` (`armour`). Classes change movement: light climbs at no extra AP, medium pays +1 AP per hex in forest and swamp (+1 fatigue per action), heavy pays +1 AP on every hex (+2 fatigue per action).
+
+`node tools/sim.mjs 300` runs AI-vs-AI matches to check balance after changing numbers.
