@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 import * as G from '../js/game.js';
 import * as K from '../js/campaign.js';
 const get = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
-const D = { rules: get('rules'), terrain: get('terrain'), weapons: get('weapons'), characters: get('characters'), armour: get('armour'), traits: get('traits'), campaign: get('campaign'), bands: get('bands') };
+const D = { rules: get('rules'), terrain: get('terrain'), weapons: get('weapons'), characters: get('characters'), armour: get('armour'), traits: get('traits'), campaign: get('campaign'), bands: get('bands'), recruits: get('recruits') };
 const N = +process.argv[2] || 40, B = 8, wins = Array(B).fill(0), lvls = Array(B).fill(0), inj = Array(B).fill(0), stash = Array(B).fill(0), alive = Array(B).fill(0), played = Array(B).fill(0), foes = Array(B).fill(0);
 let seed = 1000;
 for (let c = 0; c < N; c++) {
-  const camp = K.newCampaign(D);
+  const camp = K.startCampaign(D);
   for (let b = 0; b < B; b++) {
     if (camp.over) break;
     const opts = K.battleOptions(D, camp);
@@ -25,6 +25,12 @@ for (let c = 0; c < N; c++) {
         if (down >= 2 && n('enemy') > n('player')) G.orderRetreat(D, s, 'player'); } }
     const rep = K.settle(D, camp, s);
     camp.roster.forEach(h => { while (h.pending.length) K.choose(D, camp, h.id, h.pending[0].kind, h.pending[0].ids[0]); });
+    // The AI player sells all loot (it never equips) and hires the best recruit it can afford while there's room.
+    if (process.env.HIRE !== '0') {
+      while (camp.stash.length) K.sell(D, camp, camp.stash[0]);
+      for (;;) { const ok = (camp.market || []).filter(h => h.base.cost <= camp.gold).sort((a, b) => b.base.cost - a.base.cost);
+        if (!ok.length || K.squadFull(D, camp) || !K.hire(D, camp, ok[0].id)) break; }
+    }
     if (rep.won) wins[b]++;
     alive[b] += K.living(camp).length;
     lvls[b] += camp.roster.reduce((n, h) => n + h.level, 0) / 5;

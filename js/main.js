@@ -34,10 +34,10 @@ function usable(m) {
 
 async function load() {
   const get = n => fetch('data/' + n + '.json').then(r => r.json());
-  const [rules, terrain, weapons, characters, armour, traits, campaign, bands] = await Promise.all(['rules', 'terrain', 'weapons', 'characters', 'armour', 'traits', 'campaign', 'bands'].map(get));
-  D = { rules, terrain, weapons, characters, armour, traits, campaign, bands };
+  const [rules, terrain, weapons, characters, armour, traits, campaign, bands, recruits] = await Promise.all(['rules', 'terrain', 'weapons', 'characters', 'armour', 'traits', 'campaign', 'bands', 'recruits'].map(get));
+  D = { rules, terrain, weapons, characters, armour, traits, campaign, bands, recruits };
   camp = store.get(CAMP_KEY);
-  camp = camp?.v === 1 ? K.migrate(camp) : null;
+  camp = camp?.v === 1 ? K.migrate(camp, D) : null;
   const hot = window.claude?.hot;
   hot?.snapshot(() => ({ s }));
   const start = d => { s = usable(d?.s) || usable(store.get(MATCH_KEY)) || quickMatch(); boot(); };
@@ -104,7 +104,7 @@ function drawBoard() {
   // "token" a square bust. The header toggle picks figures or busts.
   const R = S * 0.7, labels = [];
   const toks = s.units.map(u => {
-    const t = tpl(u.id), useSprite = t.sprite && (artMode === 'figures' || !t.token), bust = !useSprite && t.token;
+    const t = u.sprite || u.token ? u : tpl(u.id), useSprite = t.sprite && (artMode === 'figures' || !t.token), bust = !useSprite && t.token;
     if (u.face === undefined) u.face = u.side === 'player' ? 2 : 6;
     const tag = useSprite ? nameTag(u, 0, S * 0.62) : nameTag(u, 0, R * 0.42), side = tag.w / 2;
     const common = `
@@ -534,7 +534,7 @@ function reportHtml(rep) {
     (h.levelUps ? `<span class="up">Level up!</span>` : '') +
     (h.injury ? `<span class="inj">${esc(h.injury)}</span>` : h.fell && !h.lost ? '<span>Fell, no lasting injury</span>' : '') +
     (h.healed.length ? `<span class="heal">${esc(h.healed.join(', '))} healed</span>` : '') + '</li>').join('');
-  const loot = rep.won ? `<p class="loot">${rep.loot.length ? '<b>Loot:</b> ' + rep.loot.map(k => esc(K.itemName(D, k))).join(', ') : 'No usable gear dropped this time.'}</p>` : '';
+  const loot = rep.won ? `<p class="loot">${rep.gold ? `<b>Pay:</b> ${rep.gold} gold. ` : ''}${rep.loot.length ? '<b>Loot:</b> ' + rep.loot.map(k => esc(K.itemName(D, k))).join(', ') : 'No usable gear dropped this time.'}</p>` : '';
   const over = rep.over ? `<p class="loot inj">Dunmarrow's Best are no more. The campaign is over.</p>` : '';
   return `<ul class="report">${heroes}</ul>${loot}${over}`;
 }
@@ -577,7 +577,7 @@ function heroCard(h, locked) {
     : `<div class="lvl"><p><b>Level up!</b> Pick a stat boost${left}:</p>
       <div>${p.ids.map(id => `<button type="button" data-hero="${h.id}" data-kind="boost" data-pick="${id}">${esc(D.campaign.boosts[id].name)}</button>`).join('')}</div></div>`;
   // Starting traits, then perks; a perk that doesn't fit the current gear is shown faded.
-  const chips = [...(D.characters.squad.find(x => x.id === h.id).traits || []).map(id => [id, false]), ...h.perks.map(id => [id, true])]
+  const chips = [...(K.baseOf(D, h).traits || []).map(id => [id, false]), ...h.perks.map(id => [id, true])]
     .map(([id, perk]) => { const d = D.traits[id], off = perk && !K.perkFits(D, h, id); return `<span class="trait${perk ? ' perk' : ''}${off ? ' off' : ''}" title="${esc(d.text)}${off ? ' (not with this gear)' : ''}">${esc(d.name)}</span>`; }).join('');
   const sel = (slot, label) => {
     const twoH = slot === 'offHand' && D.weapons[h.gear.weapon]?.hands === 2;
@@ -587,8 +587,8 @@ function heroCard(h, locked) {
     return `<label><span>${label}</span><select data-hero="${h.id}" data-slot="${slot}"${locked || twoH || keys.length < 2 ? ' disabled' : ''}>${opts}</select></label>`;
   };
   return `<article class="hero${h.pending.length ? ' levelling' : ''}">
-    <div class="top">${t.sprite ? `<svg class="pt" viewBox="0 0 ${cell} ${cell}" aria-hidden="true"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"/></svg>` : ''}
-      <div><h3>${esc(t.name)}</h3><p class="lv">Level ${h.level} · ${h.kills} kill${h.kills === 1 ? '' : 's'} · ${h.battles} battle${h.battles === 1 ? '' : 's'}</p>
+    <div class="top">${t.sprite ? `<svg class="pt" viewBox="0 0 ${cell} ${cell}" aria-hidden="true"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"${t.standIn ? ' class="standin"' : ''}/></svg>` : ''}
+      <div><h3>${esc(t.name)}</h3><p class="lv">Level ${h.level}${h.base ? ` ${esc(h.base.background.toLowerCase())}` : ''} · ${h.kills} kill${h.kills === 1 ? '' : 's'} · ${h.battles} battle${h.battles === 1 ? '' : 's'}</p>
       <div class="xp" title="${h.xp} XP"><i style="width:${pct}%"></i></div><p class="xpn">${next ? `${h.xp} / ${next} XP` : `${h.xp} XP, top level`}</p></div></div>
     <p class="cstats">${stats}</p>
     <p class="traits">${chips}</p>
@@ -607,6 +607,7 @@ function drawCamp() {
     $('campBody').innerHTML = `<ul class="intro">
       <li><b>XP, perks and levels.</b> Kills and wins earn XP. Each level you pick a perk, like Evasive or Shield Expert, and a stat boost.</li>
       <li><b>Hold the field or lose them.</b> Win, and a hero who fell survives, half the time with an injury for the next two battles. Flee or lose, and whoever fell is left on the field for good.</li>
+      <li><b>Gold and recruits.</b> Wins pay gold, more for bigger fights, and spare loot sells. Hire recruits in camp to fill the squad back up to five.</li>
       <li><b>Flee.</b> In battle, Flee sends everyone still standing running for the edge. The enemy keeps attacking, and nobody earns XP.</li>
       <li><b>Loot.</b> Wins drop the weapons, shields and armour of fallen enemies. Equip them here between battles.</li>
       <li><b>Harder fights.</b> You face hobgoblins or sellswords in a different mix each time. The camp scouts each fight first: 4 to 7 enemies early on, more later, and they gain skill every battle.</li></ul>`;
@@ -628,12 +629,33 @@ function drawCamp() {
   $('campLead').textContent = `Battle ${camp.battle + 1} ${live ? 'is under way' : 'is next'}: a ${band.name.toLowerCase()} of ${o.enemies.length} (${B.lineupSummary(D, o.band, o.enemies)})` +
     (o.bonus ? `, +${o.bonus} skill` : '') + `. Record ${camp.wins} won, ${camp.losses} lost.` + (live ? ' Gear changes wait until it ends.' : '');
   const stash = camp.stash.length
-    ? camp.stash.map(k => `<li>${esc(itemLabel(k))}</li>`).join('')
+    ? camp.stash.map(k => `<li>${esc(itemLabel(k))}<button type="button" class="sell" data-sell="${k}"${live ? ' disabled' : ''}>Sell ${K.sellPrice(D, k)}g</button></li>`).join('')
     : '<li class="none">Nothing yet. Wins drop enemy gear.</li>';
-  $('campBody').innerHTML = `<div class="roster">${K.living(camp).map(h => heroCard(h, live)).join('')}</div>
-    <section class="stash"><h3>Spare gear</h3><ul>${stash}</ul></section>${memorial}`;
+  $('campBody').innerHTML = `<p class="gold">Gold: <b>${camp.gold ?? 0}</b> · Squad ${K.living(camp).length} of ${D.campaign.gold.squadMax}</p>
+    <div class="roster">${K.living(camp).map(h => heroCard(h, live)).join('')}</div>
+    <section class="stash"><h3>Spare gear</h3><ul>${stash}</ul></section>
+    ${marketHtml(live)}${memorial}`;
   const picks = K.living(camp).reduce((n, h) => n + h.pending.length, 0);
   $('campFight').textContent = live ? 'Back to battle' : `Fight battle ${camp.battle + 1}` + (picks ? ` (${picks} pick${picks > 1 ? 's' : ''} waiting)` : '');
+}
+
+// Recruits for hire: rolled after every battle. Hiring needs the gold and a free place in the squad.
+function marketHtml(live) {
+  const full = K.squadFull(D, camp), list = camp.market || [];
+  if (!list.length) return '';
+  const cards = list.map(h => {
+    const b = h.base, ar = D.armour.pieces[b.armour], w = D.weapons[b.weapon], off = b.offHand ? ' + ' + D.weapons[b.offHand].name : '';
+    const why = live ? 'After the battle' : full ? 'Squad is full' : camp.gold < b.cost ? `Need ${b.cost - camp.gold} more gold` : '';
+    const tr = b.traits.map(id => `<span class="trait" title="${esc(D.traits[id].text)}">${esc(D.traits[id].name)}</span>`).join('');
+    return `<article class="recruit">
+      <svg class="pt" viewBox="0 0 48 48" aria-hidden="true"><image href="${esc(b.sprite)}" width="384" height="48" class="standin"/></svg>
+      <div><h4>${esc(b.name)} <span>${esc(b.background)}</span></h4>
+        <p class="cstats"><span>HP <b>${b.hp}</b></span><span>Melee <b>${b.melee}</b></span><span>Ranged <b>${b.ranged}</b></span><span>Def <b>${b.meleeDef}/${b.rangedDef}</b></span><span>Init <b>${b.initiative - (ar.weight || 0)}</b></span><span>Resolve <b>${b.resolve}</b></span></p>
+        <p class="rgear">${esc(w.name)}${esc(off)}, ${esc(ar.name.toLowerCase())} ${tr}</p></div>
+      <button type="button" class="hire" data-hire="${h.id}"${why ? ' disabled' : ''}>${why || `Hire, ${b.cost}g`}</button>
+    </article>`;
+  }).join('');
+  return `<section class="market"><h3>Recruits for hire</h3><div class="recruits">${cards}</div></section>`;
 }
 
 function openCamp() {
@@ -654,13 +676,16 @@ $('campBody').addEventListener('change', e => {
   saveCamp(); drawCamp();
 });
 $('campBody').addEventListener('click', e => {
+  const sell = e.target.closest('button[data-sell]'), hire = e.target.closest('button[data-hire]');
+  if (sell && !campBattleLive()) { K.sell(D, camp, sell.dataset.sell); saveCamp(); drawCamp(); return; }
+  if (hire && !campBattleLive()) { K.hire(D, camp, hire.dataset.hire); saveCamp(); drawCamp(); return; }
   const b = e.target.closest('button[data-pick]');
   if (!b) return;
   K.choose(D, camp, b.dataset.hero, b.dataset.kind, b.dataset.pick);
   saveCamp(); drawCamp();
 });
 $('campFight').onclick = () => {
-  if (!camp || camp.over) { camp = K.newCampaign(D); saveCamp(); headerBtns(); drawCamp(); return; }
+  if (!camp || camp.over) { camp = K.startCampaign(D); saveCamp(); headerBtns(); drawCamp(); return; }
   if (campBattleLive()) { closeCamp(); return; }
   $('camp').hidden = true;
   busy = false;

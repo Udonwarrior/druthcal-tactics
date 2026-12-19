@@ -32,7 +32,9 @@ export function newMatch(D, seed, opts = {}) {
     traits: tr.traits, weight: ar.weight || 0,
     initiative: tpl.initiative + trait(D, tr, 'initiative'), maxFatigue: tpl.maxFatigue + trait(D, tr, 'maxFatigue') - (ar.weight || 0), fatigue: 0,
     resolve: tpl.resolve + trait(D, tr, 'resolve'), morale: D.rules.morale.start,
-    ap: 0, c, r, alive: true, startedRound: 0, waited: false, fx: {}
+    ap: 0, c, r, alive: true, startedRound: 0, waited: false, fx: {},
+    // Art travels with the unit, so fighters that aren't in characters.json (campaign recruits) can be drawn.
+    ...Object.fromEntries(['sprite', 'cell', 'token', 'standIn', 'height'].filter(k => tpl[k] !== undefined).map(k => [k, tpl[k]]))
   });
   const units = [
     ...squad.map((t, i) => mk(t, 'player', pSpots[i])),

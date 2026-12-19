@@ -17,14 +17,70 @@ export function newCampaign(D) {
   };
 }
 
+// Recruits waiting in camp for hire. Rolled fresh after every battle.
+export function restock(D, camp, rand = Math.random) {
+  camp.market = [];
+  for (let i = 0; i < (D.campaign.gold.market ?? 3); i++) camp.market.push(makeRecruit(D, camp, rand));
+}
+export function startCampaign(D, rand = Math.random) {
+  const camp = newCampaign(D);
+  camp.gold = D.campaign.gold.start;
+  restock(D, camp, rand);
+  return camp;
+}
+
+export const squadFull = (D, camp) => living(camp).length >= D.campaign.gold.squadMax;
+
+export function hire(D, camp, id) {
+  const i = (camp.market || []).findIndex(h => h.id === id), h = camp.market?.[i];
+  if (!h || camp.gold < h.base.cost || squadFull(D, camp)) return false;
+  camp.gold -= h.base.cost;
+  camp.market.splice(i, 1);
+  camp.roster.push(h);
+  return true;
+}
+
+// What a spare item fetches: weapons, shields and armour by weight class (campaign.json gold.sell).
+export function sellPrice(D, key) {
+  const P = D.campaign.gold.sell, w = D.weapons[key], a = D.armour.pieces[key];
+  return a ? P[a.class] : w?.offHand ? P.offHand : P.weapon;
+}
+export function sell(D, camp, key) {
+  const i = camp.stash.indexOf(key);
+  if (i < 0) return;
+  camp.stash.splice(i, 1);
+  camp.gold += sellPrice(D, key);
+}
+
 // Older saves: pending picks were bare arrays of boost ids, and heroes had no perks.
-export function migrate(camp) {
+export function migrate(camp, D) {
   camp.seed ||= 1 + Math.floor(Math.random() * 1e9);
+  if (D && camp.gold === undefined) { camp.gold = D.campaign.gold.start; restock(D, camp); }
   for (const h of camp.roster) {
     h.perks ||= [];
     h.pending = h.pending.map(p => Array.isArray(p) ? { kind: 'boost', ids: p } : p);
   }
   return camp;
+}
+
+// A named hero's template comes from characters.json; a recruit carries its own (h.base).
+export const baseOf = (D, h) => h.base || D.characters.squad.find(t => t.id === h.id);
+
+// A level 1 recruit: a background (gear, stat ranges, price) from data/recruits.json, rolled stats,
+// an unused name and one trait that suits the gear.
+export function makeRecruit(D, camp, rand = Math.random, bgId) {
+  const R = D.recruits, ids = Object.keys(R.backgrounds), bg = R.backgrounds[bgId || pick(rand, ids)];
+  const taken = new Set(camp.roster.map(h => baseOf(D, h).name));
+  const names = R.names.filter(n => !taken.has(n));
+  const id = 'r' + (camp.nextRecruit = (camp.nextRecruit || 0) + 1);
+  const base = { id, name: pick(rand, names.length ? names : R.names), race: 'human', background: bg.name, cost: bg.cost,
+    weapon: bg.weapon, offHand: bg.offHand || null, armour: bg.armour, sprite: bg.sprite, standIn: true, traits: [] };
+  for (const [stat, range] of Object.entries(bg.stats)) base[stat] = between(rand, range);
+  const h = { id, base, xp: 0, level: 1, boosts: {}, perks: [], pending: [], injuries: [], kills: 0, battles: 0,
+    gear: { weapon: base.weapon, offHand: base.offHand, armour: base.armour } };
+  const tr = perkChoices(D, h, 1, rand)[0];
+  if (tr) base.traits = [tr];
+  return h;
 }
 
 // Heroes still with the company. A hero left on the field stays in the roster as a memorial (dead: true).
@@ -35,7 +91,7 @@ export const nextLevelXp = (D, level) => D.campaign.levels[level] ?? null;
 
 // The hero template for battle: base stats + level boosts + injury penalties, wearing campaign gear.
 export function heroTemplate(D, camp, h) {
-  const base = D.characters.squad.find(t => t.id === h.id);
+  const base = baseOf(D, h);
   const t = { ...base, weapon: h.gear.weapon, offHand: h.gear.offHand, armour: h.gear.armour, traits: [...(base.traits || []), ...h.perks] };
   for (const [stat, v] of Object.entries(h.boosts)) t[stat] = (t[stat] || 0) + v;
   for (const inj of h.injuries) for (const [stat, v] of Object.entries(D.campaign.injuries[inj.id].mods)) t[stat] = (t[stat] || 0) + v;
@@ -56,7 +112,7 @@ export function battleOptions(D, camp) {
 
 // What a slot can hold, from the stash plus what is worn now.
 export function slotOptions(D, camp, h, slot) {
-  const base = D.characters.squad.find(t => t.id === h.id);
+  const base = baseOf(D, h);
   const ok = key => {
     if (slot === 'armour') return !!D.armour.pieces[key];
     const w = D.weapons[key];
@@ -93,7 +149,7 @@ export function perkFits(D, h, id) {
 
 // Up to n perks the hero could take now: not owned (as a perk or a starting trait) and fitting their gear.
 export function perkChoices(D, h, n, rand = Math.random) {
-  const base = D.characters.squad.find(t => t.id === h.id);
+  const base = baseOf(D, h);
   const owned = new Set([...(base.traits || []), ...h.perks]);
   return Object.keys(D.traits).filter(id => D.traits[id].perk && !owned.has(id) && perkFits(D, h, id))
     .sort(() => rand() - 0.5).slice(0, n);
@@ -161,6 +217,13 @@ export function settle(D, camp, s, rand = Math.random) {
       camp.stash.push(key); rep.loot.push(key);
     }
   }
+  // Pay: a win earns gold for the fight and for every enemy in it. Then new recruits turn up at camp.
+  rep.gold = 0;
+  if (won && D.campaign.gold) {
+    rep.gold = D.campaign.gold.perWin + D.campaign.gold.perEnemy * s.units.filter(u => u.side === 'enemy').length;
+    camp.gold = (camp.gold || 0) + rep.gold;
+  }
+  if (D.recruits) restock(D, camp, rand);
   rep.over = camp.over = living(camp).length === 0;
   camp.last = rep;
   return rep;
