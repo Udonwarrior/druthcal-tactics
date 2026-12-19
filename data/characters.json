@@ -15,7 +15,8 @@
       "maxFatigue": 110,
       "resolve": 50,
       "armourFatigue": 1,
-      "token": "assets/tokens/zenthrax.png"
+      "token": "assets/tokens/zenthrax.png",
+      "leader": true
     },
     {
       "id": "garrick",
@@ -31,7 +32,8 @@
       "initiative": 115,
       "maxFatigue": 105,
       "resolve": 45,
-      "armourFatigue": 0
+      "armourFatigue": 0,
+      "token": "assets/tokens/garrick.png"
     },
     {
       "id": "orris",
@@ -66,7 +68,7 @@
       "maxFatigue": 105,
       "resolve": 55,
       "armourFatigue": 2,
-      "leader": true
+      "token": "assets/tokens/bertha.png"
     },
     {
       "id": "ting",
