@@ -3,6 +3,8 @@
     {
       "id": "zenthrax",
       "name": "Zenthrax",
+      "race": "dragonborn",
+      "height": 0.92,
       "weapon": "hammer",
       "hp": 75,
       "headArmour": 90,
@@ -22,6 +24,8 @@
     {
       "id": "garrick",
       "name": "Garrick",
+      "race": "human",
+      "height": 0.77,
       "weapon": "bow",
       "hp": 60,
       "headArmour": 40,
@@ -40,6 +44,8 @@
     {
       "id": "orris",
       "name": "Orris",
+      "race": "orc",
+      "height": 0.84,
       "weapon": "spear",
       "offHand": "shield",
       "hp": 65,
@@ -57,6 +63,8 @@
     {
       "id": "bertha",
       "name": "Bertha",
+      "race": "goliath",
+      "height": 1.0,
       "weapon": "sword",
       "offHand": "shield",
       "hp": 70,
@@ -76,6 +84,8 @@
     {
       "id": "ting",
       "name": "Ting",
+      "race": "aasimar",
+      "height": 0.77,
       "weapon": "lightMagic",
       "hp": 55,
       "headArmour": 30,
@@ -96,6 +106,8 @@
     {
       "id": "sergeant",
       "name": "Hobgoblin sergeant",
+      "race": "hobgoblin",
+      "height": 0.8,
       "short": "Sg",
       "leader": true,
       "weapon": "sword",
@@ -116,6 +128,8 @@
     {
       "id": "spear1",
       "name": "Hobgoblin spearman",
+      "race": "hobgoblin",
+      "height": 0.77,
       "short": "Sp",
       "weapon": "spear",
       "offHand": "shield",
@@ -135,6 +149,8 @@
     {
       "id": "spear2",
       "name": "Hobgoblin spearman",
+      "race": "hobgoblin",
+      "height": 0.77,
       "short": "Sp",
       "weapon": "spear",
       "offHand": "shield",
@@ -154,6 +170,8 @@
     {
       "id": "axe",
       "name": "Hobgoblin axeman",
+      "race": "hobgoblin",
+      "height": 0.77,
       "short": "Ax",
       "weapon": "axe",
       "hp": 62,
@@ -172,6 +190,8 @@
     {
       "id": "mace",
       "name": "Hobgoblin maceman",
+      "race": "hobgoblin",
+      "height": 0.77,
       "short": "Mc",
       "weapon": "mace",
       "offHand": "shield",
@@ -191,6 +211,8 @@
     {
       "id": "archer",
       "name": "Hobgoblin archer",
+      "race": "hobgoblin",
+      "height": 0.75,
       "short": "Ar",
       "weapon": "bow",
       "hp": 55,

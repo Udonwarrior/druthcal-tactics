@@ -39,7 +39,7 @@ function drawBoard() {
   const svg = $('board');
   const w = S * 1.5 * s.cols + S * 0.5, h = Math.sqrt(3) * S * (s.rows + 0.5);
   // Pad top and bottom so tall figures in the first row and name tags in the last row aren't clipped.
-  const pad = artMode === 'figures' ? 12 : 4;
+  const pad = artMode === 'figures' ? 24 : 4;
   svg.setAttribute('viewBox', `0 ${-pad} ${w} ${h + pad * 2}`);
   let tiles = '';
   for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
@@ -62,7 +62,8 @@ function drawBoard() {
       ${u.leader ? `<text x="${useSprite ? -22 : -S * 0.55}" y="${useSprite ? S * 0.62 + 11 : -11}" text-anchor="middle" font-size="14" fill="#d9a521" stroke="#111" stroke-width="2.5" paint-order="stroke">★</text>` : ''}
       <g class="badge" display="none"><circle cx="${useSprite ? 22 : S * 0.5}" cy="${useSprite ? S * 0.62 + 6 : -15}" r="8" fill="#d9a521" stroke="#111"/><text x="${useSprite ? 22 : S * 0.5}" y="${useSprite ? S * 0.62 + 10 : -11}" text-anchor="middle" font-size="11" font-weight="700" fill="#111"></text></g>`;
     if (useSprite) {
-      const H = S * 1.75;
+      // Figures fill their 48 px cell whatever the race, so size them by height (1 = goliath, ~0.77 human, ~0.45 halfling).
+      const H = S * 2.15 * (t.height ?? 0.77);
       labels.push(`<g class="tok" id="l${u.uid}" pointer-events="none">
         ${tag}
         <rect x="-15" y="${S * 0.62 + 13}" width="30" height="4" rx="2" fill="#111"/>
