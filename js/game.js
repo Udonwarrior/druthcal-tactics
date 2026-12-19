@@ -3,21 +3,31 @@ import { generateMap, place } from './mapgen.js';
 
 // Pure game rules. State is plain JSON so it can be snapshotted and restored.
 
+// Sum (or OR, for flags) of one trait effect across a unit's traits, from data/traits.json.
+export function trait(D, u, eff) {
+  let v = 0;
+  for (const id of u.traits || []) { const t = D.traits[id]; if (t && t[eff] !== undefined) v = typeof t[eff] === 'boolean' ? (v || t[eff]) : v + t[eff]; }
+  return v;
+}
+// Battle Brothers style: armour weight and fatigue already spent both slow a character down in the turn order.
+export const initiativeOf = (D, u) => Math.max(0, u.initiative - u.weight - Math.round(u.fatigue * (D.rules.initiativeFatigueLoss ?? 1)));
+
 export function newMatch(D, seed) {
   const map = generateMap(seed, D.rules, D.terrain);
   const pSpots = place(map.rand, map.deploy.player, D.characters.squad.length, distance);
   const eSpots = place(map.rand, map.deploy.enemy, D.characters.enemies.length, distance);
   let uid = 0;
-  const mk = (tpl, side, [c, r], ar = D.armour.pieces[tpl.armour]) => ({
+  const mk = (tpl, side, [c, r], ar = D.armour.pieces[tpl.armour], tr = { traits: tpl.traits || [] }) => ({
     uid: uid++, side, id: tpl.id, name: tpl.name,
     short: tpl.short || tpl.name.slice(0, 2), leader: !!tpl.leader,
     weapon: tpl.weapon, offHand: tpl.offHand || null,
     maxHp: tpl.hp, hp: tpl.hp,
     armour: tpl.armour, armourClass: ar.class,
     maxHead: ar.head, head: ar.head, maxBody: ar.body, body: ar.body,
-    melee: tpl.melee, ranged: tpl.ranged, meleeDef: tpl.meleeDef, rangedDef: tpl.rangedDef,
-    initiative: tpl.initiative, maxFatigue: tpl.maxFatigue, fatigue: 0, resolve: tpl.resolve,
-    armourFatigue: D.armour.classes[ar.class].fatigue, morale: D.rules.morale.start,
+    melee: tpl.melee, ranged: tpl.ranged, meleeDef: tpl.meleeDef + trait(D, tr, 'meleeDef'), rangedDef: tpl.rangedDef,
+    traits: tr.traits, weight: ar.weight || 0,
+    initiative: tpl.initiative + trait(D, tr, 'initiative'), maxFatigue: tpl.maxFatigue - (ar.weight || 0), fatigue: 0,
+    resolve: tpl.resolve + trait(D, tr, 'resolve'), morale: D.rules.morale.start,
     ap: 0, c, r, alive: true, startedRound: 0, waited: false, fx: {}
   });
   const units = [
@@ -36,7 +46,7 @@ export const enemiesOf = (s, u) => s.units.filter(o => o.alive && o.side !== u.s
 function startRound(D, s) {
   s.round++;
   s.order = s.units.filter(u => u.alive)
-    .sort((a, b) => b.initiative - a.initiative || (a.side === 'player' ? -1 : 1))
+    .sort((a, b) => initiativeOf(D, b) - initiativeOf(D, a) || (a.side === 'player' ? -1 : 1))
     .map(u => u.uid);
   s.units.forEach(u => { u.waited = false; });
   s.turn = 0;
@@ -48,7 +58,7 @@ function beginTurn(D, s) {
   if (u.startedRound === s.round) return; // returning after Wait keeps AP
   u.startedRound = s.round;
   u.ap = D.rules.apPerTurn;
-  u.fatigue = Math.max(0, u.fatigue - D.rules.fatigueRecoveryPerTurn);
+  u.fatigue = Math.max(0, u.fatigue - D.rules.fatigueRecoveryPerTurn - trait(D, u, 'fatigueRecovery'));
   // Stances last until the owner's next turn.
   delete u.fx.riposte; delete u.fx.spearwall; delete u.fx.shieldwall;
   s.units.forEach(o => { if (o.fx.wardBy === u.uid) delete o.fx.wardBy; });
@@ -91,9 +101,10 @@ export function stepCost(D, s, from, to, u) {
   const t = s.tiles[key(...to)], f = s.tiles[key(...from)], ter = D.terrain[t.t];
   if (!ter.passable) return null;
   const ac = u ? D.armour.classes[u.armourClass] : null;
-  const climb = t.h > f.h ? D.terrain.climbExtraAp : 0;
-  const extra = ac ? ac.moveAp + (ter.rough ? ac.roughAp : 0) : 0;
-  return { ap: ter.ap + (ac && ac.freeClimb ? 0 : climb) + extra, fat: ter.fatigue + climb };
+  const climb = t.h > f.h ? D.terrain.climbExtraAp * (t.h - f.h) : 0;
+  const freeClimb = ac && (ac.freeClimb || trait(D, u, 'freeClimb'));
+  const extra = ac ? ac.moveAp + (ter.rough ? ac.roughAp + trait(D, u, 'roughAp') : 0) : 0;
+  return { ap: Math.max(2, ter.ap + (freeClimb ? 0 : climb) + extra), fat: ter.fatigue + climb };
 }
 
 // Dijkstra over AP. Returns Map key -> {ap, fat, prev}. Movement stops on entering an enemy's zone of control.
@@ -110,7 +121,7 @@ export function reachable(D, s, u) {
       if (unitAt(s, nc, nr)) continue;
       const cost = stepCost(D, s, [cur.c, cur.r], [nc, nr], u);
       if (!cost) continue;
-      const ap = cur.ap + cost.ap, fat = cur.fat + cost.fat + u.armourFatigue;
+      const ap = cur.ap + cost.ap, fat = cur.fat + cost.fat;
       if (ap > u.ap || u.fatigue + fat > u.maxFatigue) continue;
       const nk = key(nc, nr), old = best.get(nk);
       if (!old || ap < old.ap) { const n = { ap, fat, prev: k, c: nc, r: nr }; best.set(nk, n); open.push(n); }
@@ -162,7 +173,7 @@ export function skillsOf(D, u) {
 }
 
 export function canAfford(u, k) {
-  return u.ap >= k.ap && u.fatigue + k.fatigue + u.armourFatigue <= u.maxFatigue;
+  return u.ap >= k.ap && u.fatigue + k.fatigue <= u.maxFatigue;
 }
 
 const isAttack = k => k.range > 0 && k.targets !== 'ally';
@@ -176,7 +187,8 @@ export function targetsFor(D, s, u, k) {
     const ally = o.side === u.side;
     if ((k.targets === 'ally') !== ally) return false;
     const d = distance(u.c, u.r, o.c, o.r);
-    const max = u.fx.blind ? Math.min(k.range, D.weapons.blinded.maxTargetRange) : k.range;
+    const range = k.range + (u.weapon === 'bow' ? trait(D, u, 'bowRange') : 0);
+    const max = u.fx.blind ? Math.min(range, D.weapons.blinded.maxTargetRange) : range;
     if (d < (k.minRange || 1) || d > max) return false;
     if (k.effect === 'hook' && d !== 2) return false;
     if (k.effect === 'splitShield' && !hasShield(o)) return false;
@@ -200,6 +212,9 @@ export function hitChance(D, s, a, t, k) {
   if (t.fx.wardBy !== undefined) parts.push(['Ward', -D.weapons.ward.defenceBonus]);
   const ter = D.terrain[tileOf(s, t).t];
   if (!ranged && ter.meleeDefence) parts.push([ter.name, -ter.meleeDefence]);
+  if (ranged && ter.rangedDefence) parts.push([ter.name + ' cover', -ter.rangedDefence]);
+  const drill = trait(D, t, 'formationDef');
+  if (!ranged && drill && neighbors(t.c, t.r, s.cols, s.rows).some(([c, r]) => { const o = unitAt(s, c, r); return o && o.side === t.side; })) parts.push(['Drilled', -drill]);
   const ha = tileOf(s, a).h, ht = tileOf(s, t).h;
   if (ha > ht) parts.push(['High ground', R.heightBonus]); else if (ha < ht) parts.push(['Low ground', -R.heightBonus]);
   if (!ranged) {
@@ -221,7 +236,7 @@ export function hitChance(D, s, a, t, k) {
 // Damage from one roll against one hit location. Mutates nothing.
 export function damageFor(D, a, t, k, roll, head) {
   const w = D.weapons[a.weapon];
-  let dmg = roll * (1 + (k.damageBonus || 0));
+  let dmg = roll * (1 + (k.damageBonus || 0) + trait(D, a, 'damagePct') / 100);
   if (head) dmg *= k.headMultiplier || D.rules.headDamageMultiplier;
   const armour = head ? t.head : t.body;
   if (armour <= 0) return { hp: Math.round(dmg), armour: 0 };
@@ -254,7 +269,7 @@ function checkEnd(s) {
 // Resolve one use of a skill. Returns a list of events for the UI.
 export function useSkill(D, s, a, k, t, rand = Math.random, free = false) {
   const ev = [];
-  if (!free) { a.ap -= k.ap; a.fatigue += k.fatigue + a.armourFatigue; }
+  if (!free) { a.ap -= k.ap; a.fatigue += k.fatigue; }
   if (k.range === 0) { a.fx[k.effect] = true; ev.push({ type: 'stance', uid: a.uid, text: k.name }); return ev; }
   if (k.effect === 'ward') { t.fx.wardBy = a.uid; ev.push({ type: 'buff', uid: t.uid, text: 'Ward' }); return ev; }
 
@@ -302,7 +317,8 @@ export function moraleCheck(D, s, u, reason, rand = Math.random) {
   const M = D.rules.morale;
   if (!u.alive || u.morale === 0) return [];
   const adjacent = enemiesOf(s, u).filter(o => distance(o.c, o.r, u.c, u.r) === 1).length;
-  const target = u.resolve + (M.checkBonus || 0) - adjacent * M.adjacentEnemyPenalty;
+  const aura = Math.max(0, ...s.units.filter(o => o.alive && o !== u && o.side === u.side && o.morale > 0 && distance(o.c, o.r, u.c, u.r) <= (D.traits.commander?.auraRadius ?? 3)).map(o => trait(D, o, 'auraResolve')));
+  const target = u.resolve + aura + (M.checkBonus || 0) - adjacent * M.adjacentEnemyPenalty;
   if (rand() * 100 < target) return [];
   u.morale--;
   if (u.morale === 0) { delete u.fx.riposte; delete u.fx.spearwall; delete u.fx.shieldwall; }
@@ -361,7 +377,7 @@ export function resolveMove(D, s, u, path, rand = Math.random) {
     // Free attacks from enemies we are walking away from.
     for (const o of enemiesOf(s, u)) {
       if (!u.alive) break;
-      if (meleeThreat(D, o) && distance(o.c, o.r, u.c, u.r) === 1 && distance(o.c, o.r, nc, nr) > 1) {
+      if (!trait(D, u, 'noOpportunity') && meleeThreat(D, o) && distance(o.c, o.r, u.c, u.r) === 1 && distance(o.c, o.r, nc, nr) > 1) {
         ev.push({ type: 'aoo', uid: o.uid, text: `Attack of opportunity: ${o.name} strikes as ${u.name} pulls away!` });
         ev.push(...useSkill(D, s, o, basicAttack(D, o), u, rand, true));
       }
@@ -378,7 +394,7 @@ export function resolveMove(D, s, u, path, rand = Math.random) {
       }
     }
     if (stopped || !u.alive) break;
-    u.ap -= cost.ap; u.fatigue += cost.fat + u.armourFatigue;
+    u.ap -= cost.ap; u.fatigue += cost.fat;
     u.c = nc; u.r = nr;
     ev.push({ type: 'step', uid: u.uid, c: nc, r: nr });
   }
@@ -394,7 +410,7 @@ export function threatsOnPath(D, s, u, path) {
   for (const [nc, nr] of path) {
     for (const o of enemiesOf(s, u)) {
       if (out.some(x => x.o === o)) continue;
-      const leaving = meleeThreat(D, o) && distance(o.c, o.r, c, r) === 1 && distance(o.c, o.r, nc, nr) > 1;
+      const leaving = !trait(D, u, 'noOpportunity') && meleeThreat(D, o) && distance(o.c, o.r, c, r) === 1 && distance(o.c, o.r, nc, nr) > 1;
       const wall = o.fx.spearwall && distance(o.c, o.r, nc, nr) === 1 && distance(o.c, o.r, c, r) > 1;
       if (leaving || wall) out.push({ o, kind: wall ? 'spearwall' : 'opportunity', chance: hitChance(D, s, o, u, basicAttack(D, o)).chance });
     }

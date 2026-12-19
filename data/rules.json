@@ -40,7 +40,16 @@
     "rocks": [
       2,
       5
-    ]
+    ],
+    "brushBlobs": [
+      1,
+      3
+    ],
+    "brushBlobSize": [
+      2,
+      5
+    ],
+    "peakChance": 0.8
   },
   "morale": {
     "states": [
@@ -59,5 +68,6 @@
     "checkBonus": 0
   },
   "matchTargetMinutes": 5,
-  "matchMaxMinutes": 7
+  "matchMaxMinutes": 7,
+  "initiativeFatigueLoss": 1
 }

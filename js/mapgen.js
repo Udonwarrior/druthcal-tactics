@@ -31,8 +31,14 @@ export function generateMap(seed, rules, terrain) {
       }
     };
     blob(m.hillBlobs, m.hillBlobSize, t => { t.h = 1; });
+    // Some hills get a higher crown: hill hexes ringed mostly by hill become level 2.
+    if (rand() < (m.peakChance ?? 0)) {
+      const crown = Object.keys(tiles).filter(k => { const [c, r] = k.split(',').map(Number); return tiles[k].h === 1 && neighbors(c, r, cols, rows).filter(([nc, nr]) => tiles[key(nc, nr)].h >= 1).length >= 4; });
+      crown.forEach(k => { tiles[k].h = 2; });
+    }
     blob(m.forestBlobs, m.forestBlobSize, t => { t.t = 'forest'; });
     blob(m.swampBlobs, m.swampBlobSize, t => { if (!t.h) t.t = 'swamp'; });
+    if (m.brushBlobs) blob(m.brushBlobs, m.brushBlobSize, t => { if (t.t === 'grass') t.t = 'brush'; });
     for (let i = between(rand, m.rocks); i > 0; i--) { const [c, r] = middle(); tiles[key(c, r)].t = 'rock'; }
 
     // Deployment hexes: one strip on each edge.

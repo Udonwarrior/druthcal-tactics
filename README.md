@@ -38,6 +38,10 @@ python3 -m http.server 8000
 
 ## Armour
 
-`data/armour.json` holds armour pieces (name, weight class, head and body points) and the three weight classes. Each character names a piece in `characters.json` (`armour`). Classes change movement: light climbs at no extra AP, medium pays +1 AP per hex in forest and swamp (+1 fatigue per action), heavy pays +1 AP on every hex (+2 fatigue per action).
+`data/armour.json` holds armour pieces (name, weight class, head and body points) and the three weight classes. Each character names a piece in `characters.json` (`armour`). Classes change movement: light climbs at no extra AP, medium pays +1 AP per hex in forest and swamp, heavy pays +1 AP on every hex. Each piece's `weight` comes off Max Fatigue and Initiative.
+
+Turn order uses effective Initiative: base − armour weight − current fatigue (`rules.initiativeFatigueLoss` per point).
+
+`data/traits.json` defines traits; characters list theirs in `traits`. Effect keys: `initiative`, `meleeDef`, `resolve` (flat), `damagePct`, `roughAp`, `freeClimb`, `bowRange`, `noOpportunity`, `fatigueRecovery`, `auraResolve`/`auraRadius`, `formationDef`.
 
 `node tools/sim.mjs 300` runs AI-vs-AI matches to check balance after changing numbers.

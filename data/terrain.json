@@ -7,6 +7,15 @@
     "blocksSight": false,
     "meleeDefence": 0
   },
+  "brush": {
+    "name": "Brush",
+    "ap": 2,
+    "fatigue": 3,
+    "passable": true,
+    "blocksSight": false,
+    "meleeDefence": 0,
+    "rangedDefence": 10
+  },
   "forest": {
     "name": "Forest",
     "ap": 3,

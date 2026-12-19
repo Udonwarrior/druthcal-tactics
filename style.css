@@ -104,3 +104,7 @@ aside{display:flex;flex-direction:column;gap:12px}
   .preview{font-size:13px;padding:2px 8px}
 }
 .arm{font-weight:600}.a-heavy{color:#a3402f}.a-medium{color:#8a6a1f}.a-light{color:#4f7a3a}
+.traits{display:flex;flex-wrap:wrap;gap:4px 6px;margin:4px 0 2px}
+.trait{font-size:12.5px;line-height:1.25;background:#efe7d2;border:1px solid #d8cba5;border-radius:6px;padding:2px 7px;color:#3d3423}
+.trait i{font-style:normal;color:#6d6250}
+@media(max-width:860px){.trait i{display:none}}

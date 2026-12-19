@@ -1,0 +1,11 @@
+{
+  "quick":      { "name": "Quick",           "text": "+15 initiative: acts earlier in the round.", "initiative": 15 },
+  "towering":   { "name": "Towering",        "text": "+15% damage, but −5 melee defence: a big target.", "damagePct": 15, "meleeDef": -5 },
+  "pathfinder": { "name": "Pathfinder",      "text": "Forest and swamp cost 1 AP less per hex, and climbing is free.", "roughAp": -1, "freeClimb": true },
+  "hawkeye":    { "name": "Hawkeye",         "text": "+1 range with bows.", "bowRange": 1 },
+  "footwork":   { "name": "Footwork",        "text": "Walks away from enemies without drawing attacks of opportunity.", "noOpportunity": true },
+  "ironLungs":  { "name": "Iron Lungs",      "text": "Recovers 5 more fatigue each turn.", "fatigueRecovery": 5 },
+  "commander":  { "name": "Commander",       "text": "Allies within 3 hexes get +10 resolve on morale checks.", "auraResolve": 10, "auraRadius": 3 },
+  "drilled":    { "name": "Drilled",         "text": "+5 melee defence while next to an ally.", "formationDef": 5 },
+  "hardened":   { "name": "Battle-hardened", "text": "+10 resolve.", "resolve": 10 }
+}

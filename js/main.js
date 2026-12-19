@@ -4,7 +4,7 @@ import * as G from './game.js';
 const S = 30;                         // hex radius in SVG units
 const $ = id => document.getElementById(id);
 const esc = v => String(v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
-const TERRAIN_FILL = { grass: '#6b8a3e', forest: '#3d6332', swamp: '#56614a', rock: '#8a8378' };
+const TERRAIN_FILL = { grass: '#6b8a3e', brush: '#7d8a3a', forest: '#3d6332', swamp: '#56614a', rock: '#8a8378' };
 const TEAM = { player: '#c0392b', enemy: '#2f6aa3' };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -15,11 +15,11 @@ let D, s, reach = new Map(), plan = null, skill = null, aim = null, inspect = nu
 
 async function load() {
   const get = n => fetch('data/' + n + '.json').then(r => r.json());
-  const [rules, terrain, weapons, characters, armour] = await Promise.all(['rules', 'terrain', 'weapons', 'characters', 'armour'].map(get));
-  D = { rules, terrain, weapons, characters, armour };
+  const [rules, terrain, weapons, characters, armour, traits] = await Promise.all(['rules', 'terrain', 'weapons', 'characters', 'armour', 'traits'].map(get));
+  D = { rules, terrain, weapons, characters, armour, traits };
   const hot = window.claude?.hot;
   hot?.snapshot(() => ({ s }));
-  const start = d => { s = d?.s?.units?.[0]?.armourClass ? d.s : G.newMatch(D, randomSeed()); boot(); };
+  const start = d => { s = d?.s?.units?.[0]?.traits ? d.s : G.newMatch(D, randomSeed()); boot(); };
   hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 }
 const randomSeed = () => 1 + Math.floor(Math.random() * 99999);
@@ -67,6 +67,8 @@ function drawBoard() {
     const t = s.tiles[key(c, r)], [x, y] = toPixel(c, r, S);
     tiles += `<polygon class="hex" data-k="${c},${r}" points="${corners(x, y, S)}" fill="${TERRAIN_FILL[t.t]}"/>`;
     if (t.h) tiles += `<polygon points="${corners(x, y, S * 0.78)}" fill="#fff" fill-opacity=".13" stroke="#f3e6b8" stroke-opacity=".55" stroke-width="1.5" pointer-events="none"/><path d="M${x - 10} ${y + 8} l6 -9 l4 5 l4 -8 l7 12" fill="none" stroke="#f3e6b8" stroke-opacity=".7" stroke-width="2" pointer-events="none"/>`;
+    if (t.h > 1) tiles += `<polygon points="${corners(x, y, S * 0.56)}" fill="#fff" fill-opacity=".14" stroke="#f3e6b8" stroke-opacity=".7" stroke-width="1.5" pointer-events="none"/>`;
+    if (t.t === 'brush') tiles += [[-10, 6], [0, -6], [9, 5]].map(([dx, dy]) => `<path d="M${x + dx - 4} ${y + dy + 3} l2 -7 M${x + dx} ${y + dy + 3} v-8 M${x + dx + 4} ${y + dy + 3} l-2 -7" stroke="#c9c46a" stroke-opacity=".75" stroke-width="1.5" stroke-linecap="round" fill="none" pointer-events="none"/>`).join('');
     if (t.t === 'forest') tiles += [[-9, -5], [8, -7], [0, 8]].map(([dx, dy]) => `<circle cx="${x + dx}" cy="${y + dy}" r="7" fill="#24461f" pointer-events="none"/>`).join('');
     if (t.t === 'swamp') tiles += [-8, 0, 8].map(dy => `<path d="M${x - 12} ${y + dy} q4 -4 8 0 t8 0 t8 0" fill="none" stroke="#9fb3a0" stroke-opacity=".6" stroke-width="1.6" pointer-events="none"/>`).join('');
     if (t.t === 'rock') tiles += `<polygon points="${x - 13},${y + 9} ${x - 5},${y - 11} ${x + 6},${y - 6} ${x + 14},${y + 9}" fill="#5f5950" pointer-events="none"/>`;
@@ -207,6 +209,10 @@ function drawOrder() {
   $('round').textContent = 'Round ' + s.round;
 }
 
+function traitsHtml(u) {
+  if (!u.traits?.length) return '';
+  return `<p class="traits">${u.traits.map(id => D.traits[id]).filter(Boolean).map(t => `<span class="trait" title="${esc(t.text)}"><b>${esc(t.name)}</b> <i>${esc(t.text)}</i></span>`).join('')}</p>`;
+}
 function bar(label, v, max, color) {
   return `<div class="bar"><span>${label}</span><i><b style="width:${Math.max(0, Math.min(100, 100 * v / max))}%;background:${color}"></b></i><span>${v} / ${max}</span></div>`;
 }
@@ -233,6 +239,7 @@ function drawPanel() {
       <h2>${u.leader ? '★ ' : ''}${esc(u.name)}</h2>
       <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${esc(arm.name)} · ${u.side === 'player' ? "Dunmarrow's Best" : 'Hobgoblin band'}${u.leader ? ' · leader' : ''}</p>
       <p class="morale m${u.morale}">${st}${u.morale === 2 ? ': −10 to hit and defence' : u.morale === 1 ? ': −20 to hit and defence' : u.morale === 0 ? ': runs for the map edge on its own' : ''}</p>
+      ${traitsHtml(u)}
       <p class="mini"><b>AP ${u === a ? u.ap : 0}/${D.rules.apPerTurn}</b> · HP ${u.hp}/${u.maxHp} · <span class="arm a-${u.armourClass}">${ac.name} armour</span> ${u.head}/${u.body} · Fatigue ${u.fatigue}/${u.maxFatigue}</p>
     </div>
     <div class="skills">${G.skillsOf(D, u).map((k, i) => {
@@ -252,9 +259,10 @@ function drawPanel() {
       ${bar('HP', u.hp, u.maxHp, '#c0392b')}
       ${bar('Head', u.head, u.maxHead, '#9a9a9a')}
       ${bar('Body', u.body, u.maxBody, '#7a7a7a')}
-      <p class="hint"><b>${ac.name} armour:</b> ${esc(ac.text)}</p>
-      <p class="hint">Melee ${u.melee} · Ranged ${u.ranged} · Def ${u.meleeDef}/${u.rangedDef} · Init ${u.initiative} · Resolve ${u.resolve}</p>
-      <p class="hint">On ${ter.name.toLowerCase()}${tile.h ? ', high ground' : ''}${status.length ? ' · ' + status.join(' · ') : ''}</p>
+      <p class="hint"><b>${ac.name} armour</b> (weight ${u.weight}): ${esc(ac.text)} Weight lowers Max Fatigue and Initiative.</p>
+      <p class="hint">Melee ${u.melee} · Ranged ${u.ranged} · Def ${u.meleeDef}/${u.rangedDef} · Resolve ${u.resolve}</p>
+      <p class="hint">Initiative <b>${G.initiativeOf(D, u)}</b> = ${u.initiative} − ${u.weight} armour${u.fatigue ? ` − ${u.fatigue} tired` : ''}</p>
+      <p class="hint">On ${ter.name.toLowerCase()}${tile.h ? (tile.h > 1 ? ', hilltop' : ', hill') : ''}${status.length ? ' · ' + status.join(' · ') : ''}</p>
     </div>`;
   $('panel').querySelectorAll('.skill').forEach(b => b.onclick = () => chooseSkill(G.skillsOf(D, a)[+b.dataset.i]));
   $('btnWait').onclick = () => { if (G.waitTurn(D, s)) { rec(a.name + ' waits.'); nextTurn(); } };

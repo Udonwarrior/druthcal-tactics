@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import * as G from '../js/game.js';
 const get = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const D = { rules: get('rules'), terrain: get('terrain'), weapons: get('weapons'), characters: get('characters') };
-try { D.armour = get('armour'); } catch {}
+D.armour = get('armour'); D.traits = get('traits');
 const N = +process.argv[2] || 300;
 let wins = 0, rounds = [], fled = 0, stalls = 0;
 for (let m = 0; m < N; m++) {

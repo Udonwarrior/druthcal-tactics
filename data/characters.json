@@ -6,6 +6,10 @@
       "race": "dragonborn",
       "weapon": "hammer",
       "armour": "dragonscalePlate",
+      "traits": [
+        "commander",
+        "ironLungs"
+      ],
       "hp": 75,
       "melee": 72,
       "ranged": 45,
@@ -25,6 +29,10 @@
       "race": "human",
       "weapon": "bow",
       "armour": "studdedLeather",
+      "traits": [
+        "pathfinder",
+        "hawkeye"
+      ],
       "hp": 60,
       "melee": 60,
       "ranged": 78,
@@ -43,6 +51,10 @@
       "weapon": "spear",
       "offHand": "shield",
       "armour": "monkWraps",
+      "traits": [
+        "footwork",
+        "ironLungs"
+      ],
       "hp": 65,
       "melee": 68,
       "ranged": 45,
@@ -61,6 +73,10 @@
       "weapon": "sword",
       "offHand": "shield",
       "armour": "buletteSplint",
+      "traits": [
+        "towering",
+        "hardened"
+      ],
       "hp": 70,
       "melee": 70,
       "ranged": 40,
@@ -79,6 +95,9 @@
       "race": "aasimar",
       "weapon": "lightMagic",
       "armour": "robes",
+      "traits": [
+        "quick"
+      ],
       "hp": 55,
       "melee": 55,
       "ranged": 72,
@@ -101,6 +120,9 @@
       "weapon": "sword",
       "offHand": "shield",
       "armour": "ornateLamellar",
+      "traits": [
+        "commander"
+      ],
       "hp": 65,
       "melee": 63,
       "ranged": 35,
@@ -119,6 +141,9 @@
       "weapon": "spear",
       "offHand": "shield",
       "armour": "lamellar",
+      "traits": [
+        "drilled"
+      ],
       "hp": 60,
       "melee": 59,
       "ranged": 35,
@@ -137,6 +162,9 @@
       "weapon": "spear",
       "offHand": "shield",
       "armour": "lamellar",
+      "traits": [
+        "drilled"
+      ],
       "hp": 60,
       "melee": 59,
       "ranged": 35,
@@ -154,6 +182,9 @@
       "short": "Ax",
       "weapon": "axe",
       "armour": "heavyLamellar",
+      "traits": [
+        "hardened"
+      ],
       "hp": 62,
       "melee": 61,
       "ranged": 35,
@@ -172,6 +203,9 @@
       "weapon": "mace",
       "offHand": "shield",
       "armour": "heavyLamellar",
+      "traits": [
+        "hardened"
+      ],
       "hp": 62,
       "melee": 60,
       "ranged": 35,
@@ -189,6 +223,9 @@
       "short": "Ar",
       "weapon": "bow",
       "armour": "leatherJerkin",
+      "traits": [
+        "quick"
+      ],
       "hp": 55,
       "melee": 50,
       "ranged": 63,
