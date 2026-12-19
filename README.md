@@ -44,4 +44,6 @@ Turn order uses effective Initiative: base − armour weight − current fatigue
 
 `data/traits.json` defines traits; characters list theirs in `traits`. Effect keys: `initiative`, `meleeDef`, `resolve` (flat), `damagePct`, `roughAp`, `freeClimb`, `bowRange`, `noOpportunity`, `fatigueRecovery`, `auraResolve`/`auraRadius`, `formationDef`.
 
-`node tools/sim.mjs 300` runs AI-vs-AI matches to check balance after changing numbers.
+`node tools/sim.mjs 300` runs AI-vs-AI matches to check balance after changing numbers. `AI_PLAYER=basic` or `AI_ENEMY=basic` swaps a side to the original simple AI, to measure AI changes.
+
+The enemy AI (`aiStep` in `js/game.js`) scores every reachable hex by the best action from there (strikes counted with follow-ups, or a stance) plus the spot itself: height, brush cover, allies beside, danger, and free hits taken on the way.

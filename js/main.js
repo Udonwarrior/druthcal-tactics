@@ -347,6 +347,7 @@ async function runAi(u) {
     const st = G.aiStep(D, s, u);
     if (!st) break;
     if (st.kind === 'attack') { rec(`${u.name} uses ${st.k.name} on ${st.t.name}.`); await wait(250); await play(G.useSkill(D, s, u, st.k, st.t)); }
+    else if (st.kind === 'stance') { rec(`${u.name} takes up ${st.k.name}.`); await play(G.useSkill(D, s, u, st.k, u)); }
     else if (st.kind === 'flee') { await play(G.fleeMap(D, s, u)); }
     else { await play(G.resolveMove(D, s, u, st.path)); u.moved = true; }
     render();

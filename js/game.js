@@ -435,20 +435,9 @@ function bestAttack(D, s, u) {
   return best;
 }
 
-export function aiStep(D, s, u) {
+export function aiStepBasic(D, s, u) {
   if (s.result) return null;
-  if (u.morale === 0) {
-    // Fleeing: leave the map from an edge, otherwise run for the nearest edge, away from enemies.
-    if (onEdge(s, u)) return { kind: 'flee' };
-    if (u.moved) return null;
-    const foes = enemiesOf(s, u);
-    let best = null, bestScore = edgeDist(s, u.c, u.r) * 10 - Math.min(99, ...foes.map(f => distance(u.c, u.r, f.c, f.r)));
-    for (const n of reachable(D, s, u).values()) {
-      const sc = edgeDist(s, n.c, n.r) * 10 - Math.min(99, ...foes.map(f => distance(n.c, n.r, f.c, f.r)));
-      if (sc < bestScore) { bestScore = sc; best = n; }
-    }
-    return best ? { kind: 'move', path: pathTo(reachable(D, s, u), best.c, best.r) } : null;
-  }
+  if (u.morale === 0) return fleeStep(D, s, u);
   const atk = bestAttack(D, s, u);
   if (atk) return { kind: 'attack', ...atk };
   if (u.moved) return null;
@@ -471,4 +460,135 @@ export function aiStep(D, s, u) {
   const here = Math.min(...foes.map(f => distance(u.c, u.r, f.c, f.r)));
   if (!bestNode || (bestScore < 1000 && -here * 10 >= bestScore)) return null;
   return { kind: 'move', path: pathTo(reach, bestNode.c, bestNode.r) };
+}
+
+function fleeStep(D, s, u) {
+  // Fleeing: leave the map from an edge, otherwise run for the nearest edge, away from enemies.
+  if (onEdge(s, u)) return { kind: 'flee' };
+  if (u.moved) return null;
+  const foes = enemiesOf(s, u), reach = reachable(D, s, u);
+  const sc = (c, r) => edgeDist(s, c, r) * 10 - Math.min(99, ...foes.map(f => distance(c, r, f.c, f.r)));
+  let best = null, bestScore = sc(u.c, u.r);
+  for (const n of reach.values()) { const v = sc(n.c, n.r); if (v < bestScore) { bestScore = v; best = n; } }
+  return best ? { kind: 'move', path: pathTo(reach, best.c, best.r) } : null;
+}
+
+// ---------------- Smarter AI ----------------
+// Each turn the AI scores every hex it can reach by what it could do from there (best strike or stance)
+// plus how good the spot is (height, cover, allies, danger, free hits taken on the way), then moves and acts.
+
+const isRanged = (D, u) => !!D.weapons[u.weapon].ranged;
+const avg = (a, b) => (a + b) / 2;
+
+function attackValue(D, s, u, k, t) {
+  const p = preview(D, s, u, t, k), ch = p.chance / 100;
+  let v;
+  if (k.effect === 'splitShield') {
+    if (!hasShield(t)) return -1;
+    const friends = s.units.filter(o => o.alive && o.side === u.side && !isRanged(D, o) && distance(o.c, o.r, t.c, t.r) <= 3).length;
+    v = ch * (6 + 5 * friends);
+  } else if (!dealsDamage(k)) return -1;
+  else {
+    const hp = avg(p.hpMin, p.hpMax), arm = avg(p.armMin, p.armMax);
+    v = ch * (hp + 0.35 * arm);
+    if (p.hpMax >= t.hp) v += ch * (p.hpMin >= t.hp ? 40 : 20);          // a likely kill
+    v *= 1 + 0.6 * (1 - t.hp / t.maxHp);                                // finish the wounded
+    if (isRanged(D, t)) v *= 1.2;                                        // archers and casters first
+    if (t.leader) v *= 1.15;
+    if (k.effect === 'daze' && t.startedRound !== s.round) v += ch * 6;  // they haven't acted yet
+    if (k.effect === 'stagger') v += ch * 4;
+    if (k.effect === 'blind') v += ch * 3;
+  }
+  // Striking a riposting enemy in melee invites a counter.
+  if (t.fx.riposte && !isRanged(D, u)) v -= hitChance(D, s, t, u, basicAttack(D, t)).chance / 100 * 9;
+  return v;
+}
+
+function stanceValue(D, s, u, k) {
+  const foes = enemiesOf(s, u);
+  const adj = foes.filter(f => distance(f.c, f.r, u.c, u.r) === 1).length;
+  const closing = foes.filter(f => !isRanged(D, f) && f.morale > 0 && distance(f.c, f.r, u.c, u.r) >= 2 && distance(f.c, f.r, u.c, u.r) <= 4).length;
+  const archers = foes.filter(f => isRanged(D, f) && distance(f.c, f.r, u.c, u.r) <= 7).length;
+  if (u.fx[k.effect]) return -1;
+  // Rough worth in expected damage: blocks or counters a share of the blows coming this round.
+  if (k.effect === 'spearwall') return adj === 0 && closing ? 2 + 3 * Math.min(2, closing) : -1;
+  if (k.effect === 'shieldwall') return adj + archers ? 3 * adj + 1.5 * archers - 1 : -1;
+  if (k.effect === 'riposte') return adj ? 2 + 4 * adj : -1;
+  return -1;
+}
+
+// How many times a skill can be used with the AP and fatigue left (the second use counts a little less).
+const uses = (u, k) => { let n = 0, ap = u.ap, f = u.fatigue; while (ap >= k.ap && f + k.fatigue <= u.maxFatigue && n < 3) { n++; ap -= k.ap; f += k.fatigue; } return n ? 1 + (n - 1) * 0.8 : 0; };
+
+// Best single action from where the unit stands now, with the AP and fatigue it has now.
+// "total" also counts follow-up strikes the remaining AP allows, for comparing places to stand.
+export function bestAction(D, s, u) {
+  let best = null;
+  for (const k of skillsOf(D, u)) {
+    if (!canAfford(u, k) || k.effect === 'hook' || k.effect === 'knockBack' || k.targets === 'ally') continue;
+    if (k.range === 0) { const v = stanceValue(D, s, u, k); if (v > 0 && (!best || v > best.v)) best = { kind: 'stance', k, v, total: v }; continue; }
+    for (const t of targetsFor(D, s, u, k)) {
+      const v = attackValue(D, s, u, k, t);
+      if (v > 0 && (!best || v > best.v)) best = { kind: 'attack', k, t, v, total: v * uses(u, k) };
+    }
+  }
+  return best;
+}
+
+function spotValue(D, s, u, c, r, path) {
+  const tile = s.tiles[key(c, r)], ter = D.terrain[tile.t], foes = enemiesOf(s, u).filter(f => f.morale > 0);
+  const ranged = isRanged(D, u);
+  let v = tile.h * (ranged ? 6 : 3);
+  if (ter.rangedDefence && foes.some(f => isRanged(D, f))) v += 3;
+  if (ter.meleeDefence < 0 && !ranged) v += ter.meleeDefence / 2;   // swamp
+  const allies = neighbors(c, r, s.cols, s.rows).filter(([nc, nr]) => { const o = unitAt(s, nc, nr); return o && o !== u && o.side === u.side; }).length;
+  v += Math.min(2, allies) * (2 + trait(D, u, 'formationDef') * 0.6);
+  const adj = foes.filter(f => !isRanged(D, f) && distance(f.c, f.r, c, r) === 1).length;
+  if (ranged) {
+    v -= adj * 25;
+    v -= foes.filter(f => !isRanged(D, f) && distance(f.c, f.r, c, r) <= 3).length * 5;
+  } else if (adj > 1) v -= (adj - 1) * 6;                            // don't get surrounded
+  if (path && path.length) for (const th of threatsOnPath(D, s, u, path)) v -= th.chance / 100 * 14;
+  return v;
+}
+
+// Where to stand when nothing is in reach this turn: close on the best target, archers hold at range.
+function approachValue(D, s, u, c, r) {
+  const foes = enemiesOf(s, u).filter(f => f.morale > 0);
+  if (!foes.length) return 0;
+  const ranged = isRanged(D, u);
+  let best = -Infinity;
+  for (const f of foes) {
+    const d = distance(c, r, f.c, f.r);
+    const engaged = neighbors(f.c, f.r, s.cols, s.rows).filter(([nc, nr]) => { const o = unitAt(s, nc, nr); return o && o !== u && o.side === u.side; }).length;
+    const want = (1 + 0.6 * (1 - f.hp / f.maxHp)) * (isRanged(D, f) ? 1.35 : 1) * (f.body + f.head < 120 ? 1.1 : 1) * (1 + 0.2 * Math.min(2, engaged));
+    const v = ranged ? -Math.abs(d - 5) * 3 * want : -d * 4 * want;
+    if (v > best) best = v;
+  }
+  return best;
+}
+
+export function aiStep(D, s, u) {
+  if (s.result) return null;
+  if (u.morale === 0) return fleeStep(D, s, u);
+  if (!enemiesOf(s, u).length) return null;
+  if (!u.moved) {
+    const reach = reachable(D, s, u);
+    const here = bestAction(D, s, u);
+    const stay = (here ? here.total : 0) + spotValue(D, s, u, u.c, u.r, null) + (here && here.kind === 'attack' ? 0 : approachValue(D, s, u, u.c, u.r));
+    let best = null, bestScore = stay;
+    const orig = { c: u.c, r: u.r, ap: u.ap, fatigue: u.fatigue };
+    for (const n of reach.values()) {
+      const path = pathTo(reach, n.c, n.r);
+      u.c = n.c; u.r = n.r; u.ap = orig.ap - n.ap; u.fatigue = orig.fatigue + n.fat;
+      const act = bestAction(D, s, u);
+      u.c = orig.c; u.r = orig.r; u.ap = orig.ap; u.fatigue = orig.fatigue;
+      const score = (act ? act.total : 0) + spotValue(D, s, u, n.c, n.r, path) + (act && act.kind === 'attack' ? 0 : approachValue(D, s, u, n.c, n.r)) - n.ap * 0.05;
+      if (score > bestScore + 1) { bestScore = score; best = { n, path }; }
+    }
+    if (best) return { kind: 'move', path: best.path };
+  }
+  const act = bestAction(D, s, u);
+  if (!act || act.v < 1) return null;
+  return act.kind === 'attack' ? { kind: 'attack', k: act.k, t: act.t } : { kind: 'stance', k: act.k };
 }
