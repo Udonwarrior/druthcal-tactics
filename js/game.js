@@ -67,8 +67,8 @@ function beginTurn(D, s) {
   delete u.fx.riposte; delete u.fx.spearwall; delete u.fx.shieldwall;
   s.units.forEach(o => { if (o.fx.wardBy === u.uid) delete o.fx.wardBy; });
   if (u.fx.dazed) { u.ap = Math.floor(u.ap / 2); delete u.fx.dazed; }
-  // A fleeing character tries to rally at the start of each of its turns.
-  if (u.morale === 0) {
+  // A fleeing character tries to rally at the start of each of its turns, unless their side has ordered the retreat.
+  if (u.morale === 0 && !u.retreat) {
     if (!s.pending) s.pending = [];
     if (Math.random() * 100 < u.resolve + (D.rules.morale.checkBonus || 0)) {
       u.morale = 1;
@@ -354,6 +354,18 @@ function onDeath(D, s, dead, killer, rand) {
   if (dead.leader) ev.push({ type: 'note', text: `${dead.name} has fallen! Their side wavers.` });
   allies.forEach(o => ev.push(...moraleCheck(D, s, o, dead.leader ? 'the loss of their leader' : `${dead.name}'s death`, rand)));
   return ev;
+}
+
+// The whole side abandons the field: everyone still standing runs for the nearest edge and won't rally.
+// The battle ends once nobody of that side is left on the field; s.retreat records who ran.
+export function orderRetreat(D, s, side) {
+  s.retreat = side;
+  for (const u of s.units) {
+    if (!u.alive || u.side !== side) continue;
+    u.morale = 0; u.retreat = true;
+    delete u.fx.riposte; delete u.fx.spearwall; delete u.fx.shieldwall;
+  }
+  return [{ type: 'note', text: side === 'player' ? "Dunmarrow's Best break off and run for the edge!" : 'The enemy breaks off and runs.' }];
 }
 
 const onEdge = (s, u) => u.c === 0 || u.r === 0 || u.c === s.cols - 1 || u.r === s.rows - 1;

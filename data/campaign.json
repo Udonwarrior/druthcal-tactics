@@ -20,12 +20,13 @@
     "deepCut":     { "name": "Deep cut",     "text": "−15 HP",                     "mods": { "hp": -15 } },
     "twistedKnee": { "name": "Twisted knee", "text": "−10 melee defence",          "mods": { "meleeDef": -10 } }
   },
+  "lostOnDefeat": true,
   "injuryChance": 0.5,
   "injuryBattles": 2,
   "loot": { "rollsOnWin": [1, 3], "dropChance": 0.75 },
+  "enemyCount": [[4, 7], [4, 7], [4, 7], [5, 8], [5, 8], [5, 8], [6, 9]],
   "scaling": {
     "skillPerBattle": 1,
-    "skillCap": 6,
-    "extraEnemyAt": [4, 7]
+    "skillCap": 6
   }
 }

@@ -27,6 +27,9 @@ export function migrate(camp) {
   return camp;
 }
 
+// Heroes still with the company. A hero left on the field stays in the roster as a memorial (dead: true).
+export const living = camp => camp.roster.filter(h => !h.dead);
+
 export const levelFor = (D, xp) => { const L = D.campaign.levels; let n = 1; while (n < L.length && xp >= L[n]) n++; return n; };
 export const nextLevelXp = (D, level) => D.campaign.levels[level] ?? null;
 
@@ -44,10 +47,11 @@ export function battleOptions(D, camp) {
   const bonus = Math.min(S.skillCap, n * S.skillPerBattle);
   // The foe for battle n is fixed by the campaign seed, so the camp can scout it before the fight.
   const rand = rng(camp.seed + 7919 * (n + 1)), band = pickBand(D, rand);
-  const size = 6 + S.extraEnemyAt.filter(at => n + 1 >= at).length;
+  // How many: a random count from this battle's range ("enemyCount", the last range repeats).
+  const R = D.campaign.enemyCount, size = between(rand, R[Math.min(n, R.length - 1)]);
   const enemies = rollLineup(D, band, size, rand);
   enemies.forEach(e => { e.melee += bonus; e.ranged += bonus; });
-  return { mode: 'campaign', band, bonus, squad: camp.roster.map(h => heroTemplate(D, camp, h)), enemies };
+  return { mode: 'campaign', band, bonus, squad: living(camp).map(h => heroTemplate(D, camp, h)), enemies };
 }
 
 // What a slot can hold, from the stash plus what is worn now.
@@ -106,18 +110,28 @@ export function choose(D, camp, heroId, kind, id) {
 
 // After a campaign battle: XP, level-ups, injuries for anyone who fell, loot. Returns a report for the screen.
 export function settle(D, camp, s, rand = Math.random) {
-  const C = D.campaign, won = s.result === 'win', rep = { won, heroes: [], loot: [] };
+  const C = D.campaign, won = s.result === 'win', ran = !won && s.retreat === 'player';
+  const rep = { won, ran, heroes: [], loot: [], lost: [], over: false };
   camp.battle++; won ? camp.wins++ : camp.losses++;
-  for (const h of camp.roster) {
+  for (const h of living(camp)) {
     const u = s.units.find(x => x.side === 'player' && x.id === h.id);
-    const line = { id: h.id, name: u.name, xp: 0, kills: u.kills || 0, levelUps: 0, fell: false, injury: null, healed: [] };
+    if (!u) continue;
+    const line = { id: h.id, name: u.name, xp: 0, kills: u.kills || 0, levelUps: 0, fell: false, lost: false, escaped: ran && u.fled, injury: null, healed: [] };
     // Old injuries heal with time.
     h.injuries.forEach(i => { i.battles--; });
     line.healed = h.injuries.filter(i => i.battles <= 0).map(i => C.injuries[i.id].name);
     h.injuries = h.injuries.filter(i => i.battles > 0);
     const fell = !u.alive && !u.fled;
     line.fell = fell;
-    line.xp = (u.kills || 0) * C.xp.kill + (u.fled ? C.xp.fled : won ? C.xp.win : C.xp.loss);
+    // Fleeing the field earns nothing. Otherwise: XP per kill, plus a share for the win or the loss.
+    line.xp = ran ? 0 : (u.kills || 0) * C.xp.kill + (u.fled ? C.xp.fled : won ? C.xp.win : C.xp.loss);
+    // Whoever falls where the enemy keeps the field is left there for good: after fleeing always,
+    // after an outright defeat when lostOnDefeat is on. Their gear goes with them.
+    if (fell && !won && (ran || C.lostOnDefeat)) {
+      h.dead = true; h.diedIn = camp.battle; h.kills += u.kills || 0; h.battles++;
+      line.lost = true; rep.lost.push(u.name); rep.heroes.push(line);
+      continue;
+    }
     // A fallen hero is carried off the field. Most come back with an injury; the lucky ones only need a night's rest.
     if (fell && rand() < (C.injuryChance ?? 1)) {
       const free = Object.keys(C.injuries).filter(id => !h.injuries.some(i => i.id === id));
@@ -147,6 +161,7 @@ export function settle(D, camp, s, rand = Math.random) {
       camp.stash.push(key); rep.loot.push(key);
     }
   }
+  rep.over = camp.over = living(camp).length === 0;
   camp.last = rep;
   return rep;
 }

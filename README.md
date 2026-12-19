@@ -58,12 +58,13 @@ The **Camp** button runs a campaign: the same five heroes fight battle after bat
 
 - XP per kill, win, loss; `levels` are XP thresholds. Each level-up gives two picks in the camp: a perk (from `perkChoices` random perks) and a stat boost (from `boostChoices` random `boosts`).
 - Perks are traits in `data/traits.json` with `"perk": true`. `requires` (light, heavy, melee, ranged, bow, shield) limits which perks are offered for the hero's current gear; a perk that stops fitting after a gear change shows struck through in camp. Perk-only effect keys: `hpPct`, `melee`, `ranged`, `rangedDef`, `maxFatigue`, `lightArmourDef`, `heavyArmourSoak`, `missStack`, `executePct`, `headChance`, `shieldDef`, `noSplit`, `noSurround`.
-- A hero who falls survives; with `injuryChance` they carry a random injury from `injuries` for `injuryBattles` battles. No permanent death.
+- Hold the field (win) and a hero who fell survives; with `injuryChance` they carry a random injury from `injuries` for `injuryBattles` battles. Flee, or lose with `lostOnDefeat` on (Tim's choice), and whoever fell is left on the field for good (`dead: true` in the roster, listed under Fallen in camp, gear lost). Losing every hero ends the campaign.
+- **Flee** (header button in a campaign battle, `orderRetreat` in `js/game.js`): everyone still standing switches to fleeing, can't rally, and runs for the nearest edge while the enemy keeps attacking. The battle ends when nobody is left on the field. No XP for anyone.
 - Wins drop loot: `loot.rollsOnWin` rolls, each with `dropChance`, picked from the weapons, shields and armour of dead enemies. Spare gear goes in the stash; equip it in the camp.
-- `scaling`: enemies gain `skillPerBattle` melee and ranged skill per battle (up to `skillCap`), and an extra hobgoblin joins at each battle in `extraEnemyAt`.
-- The campaign is saved in localStorage (`dt-campaign-v1`), and so is the match in progress (`dt-match-v1`), so a reload resumes the battle. In a campaign battle the header button becomes Retreat: it counts as a loss, without new injuries.
+- `enemyCount`: the range of enemy numbers for each battle (the last range repeats); the count is rolled with the lineup, so the camp shows it in advance. Quick battles use `quickCount` in `data/bands.json`. `scaling`: enemies gain `skillPerBattle` melee and ranged skill per battle (up to `skillCap`).
+- The campaign is saved in localStorage (`dt-campaign-v1`), and so is the match in progress (`dt-match-v1`), so a reload resumes the battle.
 
-`node tools/campaign-sim.mjs 100` plays AI campaigns of 8 battles and prints the win rate by battle. Current tuning (AI heroes take the first perk and boost offered and never equip loot): about 65% in battles 1 to 3, 50 to 65% in 4 to 6 (7 enemies), 40 to 55% in 7 and 8 (8 enemies).
+`node tools/campaign-sim.mjs 100` plays AI campaigns of up to 8 battles and prints, per battle, how many campaigns were still going, enemy count, win rate and heroes left. The simulated player flees once two heroes are down and the enemy still outnumbers them (`FLEE=0` turns that off). With permanent losses and no recruiting, about half of AI campaigns are over by battle 4.
 
 ## Enemy bands
 

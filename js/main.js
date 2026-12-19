@@ -512,12 +512,13 @@ function showResult() {
     if (s.campBattle === camp.battle) { K.settle(D, camp, s); saveCamp(); }
     rep = camp.last;
   }
-  $('resultTitle').textContent = s.retreated ? 'Retreat' : s.result === 'win' ? 'Victory' : 'Defeat';
-  $('resultText').textContent = (s.retreated ? `You pull back after ${s.round} round${s.round === 1 ? '' : 's'}.` :
-    `${s.result === 'win' ? `The ${B.bandOf(D, s.band).name.toLowerCase()} is broken` : "Dunmarrow's Best are driven off"} in ${s.round} round${s.round === 1 ? '' : 's'}, ${m}:${sec}.`) +
-    (foesFled ? ` ${foesFled} ${foesFled > 1 ? B.bandOf(D, s.band).many : B.bandOf(D, s.band).one} fled.` : '') +
-    (lost.length ? ` Fallen: ${lost.join(', ')}.` : s.result === 'win' ? ' None of yours fell.' : '') +
-    (ran.length ? ` Fled: ${ran.join(', ')}.` : '');
+  const fledField = s.result !== 'win' && s.retreat === 'player', rounds = `${s.round} round${s.round === 1 ? '' : 's'}`;
+  $('resultTitle').textContent = fledField ? 'Fled' : s.result === 'win' ? 'Victory' : 'Defeat';
+  $('resultText').textContent = (fledField ? `You break off after ${rounds}.` :
+    `${s.result === 'win' ? `The ${B.bandOf(D, s.band).name.toLowerCase()} is broken` : "Dunmarrow's Best are driven off"} in ${rounds}, ${m}:${sec}.`) +
+    (foesFled && !fledField ? ` ${foesFled} ${foesFled > 1 ? B.bandOf(D, s.band).many : B.bandOf(D, s.band).one} fled.` : '') +
+    (ran.length ? ` ${fledField ? 'Escaped' : 'Fled'}: ${ran.join(', ')}.` : '') +
+    (lost.length ? ` ${rep?.lost.length ? 'Left on the field' : 'Fallen'}: ${lost.join(', ')}.` : s.result === 'win' ? ' None of yours fell.' : '');
   $('resultReport').innerHTML = rep ? reportHtml(rep) : '';
   $('result').classList.toggle('wide', !!rep);
   $('again').textContent = rep ? 'To camp' : 'New match';
@@ -528,13 +529,14 @@ function showResult() {
 }
 
 function reportHtml(rep) {
-  const heroes = rep.heroes.map(h => `<li><b>${esc(h.name)}</b><span>+${h.xp} XP</span>` +
+  const heroes = rep.heroes.map(h => `<li><b>${esc(h.name)}</b>` + (h.lost ? '<span class="inj">Lost for good</span>' : h.escaped ? '<span>Escaped, no XP</span>' : `<span>+${h.xp} XP</span>`) +
     (h.kills ? `<span>${h.kills} kill${h.kills > 1 ? 's' : ''}</span>` : '') +
     (h.levelUps ? `<span class="up">Level up!</span>` : '') +
-    (h.injury ? `<span class="inj">${esc(h.injury)}</span>` : h.fell ? '<span>Fell, no lasting injury</span>' : '') +
+    (h.injury ? `<span class="inj">${esc(h.injury)}</span>` : h.fell && !h.lost ? '<span>Fell, no lasting injury</span>' : '') +
     (h.healed.length ? `<span class="heal">${esc(h.healed.join(', '))} healed</span>` : '') + '</li>').join('');
   const loot = rep.won ? `<p class="loot">${rep.loot.length ? '<b>Loot:</b> ' + rep.loot.map(k => esc(K.itemName(D, k))).join(', ') : 'No usable gear dropped this time.'}</p>` : '';
-  return `<ul class="report">${heroes}</ul>${loot}`;
+  const over = rep.over ? `<p class="loot inj">Dunmarrow's Best are no more. The campaign is over.</p>` : '';
+  return `<ul class="report">${heroes}</ul>${loot}${over}`;
 }
 
 // ---------- campaign camp ----------
@@ -542,7 +544,9 @@ const campBattleLive = () => s?.mode === 'campaign' && !s.result && camp && s.ca
 function headerBtns() {
   if (!$('newMatch')) return;
   armed = false;
-  $('newMatch').innerHTML = campBattleLive() ? 'Retreat' : '<span class="lbl">New match</span><span class="sh">New</span>';
+  const live = campBattleLive();
+  $('newMatch').innerHTML = live ? (s.retreat ? 'Fleeing' : 'Flee') : '<span class="lbl">New match</span><span class="sh">New</span>';
+  $('newMatch').disabled = !!(live && s.retreat);
 }
 
 function itemLabel(k) {
@@ -602,10 +606,20 @@ function drawCamp() {
     $('campLead').textContent = "Take Dunmarrow's Best through a run of battles that get harder each time.";
     $('campBody').innerHTML = `<ul class="intro">
       <li><b>XP, perks and levels.</b> Kills and wins earn XP. Each level you pick a perk, like Evasive or Shield Expert, and a stat boost.</li>
-      <li><b>Injuries, not death.</b> A hero who falls survives, but half the time carries an injury that weakens them for the next two battles.</li>
+      <li><b>Hold the field or lose them.</b> Win, and a hero who fell survives, half the time with an injury for the next two battles. Flee or lose, and whoever fell is left on the field for good.</li>
+      <li><b>Flee.</b> In battle, Flee sends everyone still standing running for the edge. The enemy keeps attacking, and nobody earns XP.</li>
       <li><b>Loot.</b> Wins drop the weapons, shields and armour of fallen enemies. Equip them here between battles.</li>
-      <li><b>Harder fights.</b> You face hobgoblins or sellswords in a different mix each time. Enemies gain skill every battle, a seventh joins from battle 4 and an eighth from battle 7.</li></ul>`;
+      <li><b>Harder fights.</b> You face hobgoblins or sellswords in a different mix each time. The camp scouts each fight first: 4 to 7 enemies early on, more later, and they gain skill every battle.</li></ul>`;
     $('campFight').textContent = 'Start campaign';
+    return;
+  }
+  const fallen = camp.roster.filter(h => h.dead).map(h => `<li>${esc(K.heroTemplate(D, camp, h).name)}, level ${h.level}, ${h.kills} kill${h.kills === 1 ? '' : 's'}: left on the field in battle ${h.diedIn}</li>`).join('');
+  const memorial = fallen ? `<section class="stash fallen"><h3>Fallen</h3><ul>${fallen}</ul></section>` : '';
+  if (camp.over) {
+    $('campLead').textContent = `Dunmarrow's Best are no more after ${camp.battle} battle${camp.battle === 1 ? '' : 's'}: ${camp.wins} won, ${camp.losses} lost.`;
+    $('campBody').innerHTML = memorial;
+    $('campFight').textContent = 'Start a new campaign';
+    $('campAbandon').hidden = true;
     return;
   }
   const o = K.battleOptions(D, camp);
@@ -616,9 +630,9 @@ function drawCamp() {
   const stash = camp.stash.length
     ? camp.stash.map(k => `<li>${esc(itemLabel(k))}</li>`).join('')
     : '<li class="none">Nothing yet. Wins drop enemy gear.</li>';
-  $('campBody').innerHTML = `<div class="roster">${camp.roster.map(h => heroCard(h, live)).join('')}</div>
-    <section class="stash"><h3>Spare gear</h3><ul>${stash}</ul></section>`;
-  const picks = camp.roster.reduce((n, h) => n + h.pending.length, 0);
+  $('campBody').innerHTML = `<div class="roster">${K.living(camp).map(h => heroCard(h, live)).join('')}</div>
+    <section class="stash"><h3>Spare gear</h3><ul>${stash}</ul></section>${memorial}`;
+  const picks = K.living(camp).reduce((n, h) => n + h.pending.length, 0);
   $('campFight').textContent = live ? 'Back to battle' : `Fight battle ${camp.battle + 1}` + (picks ? ` (${picks} pick${picks > 1 ? 's' : ''} waiting)` : '');
 }
 
@@ -646,7 +660,7 @@ $('campBody').addEventListener('click', e => {
   saveCamp(); drawCamp();
 });
 $('campFight').onclick = () => {
-  if (!camp) { camp = K.newCampaign(D); saveCamp(); headerBtns(); drawCamp(); return; }
+  if (!camp || camp.over) { camp = K.newCampaign(D); saveCamp(); headerBtns(); drawCamp(); return; }
   if (campBattleLive()) { closeCamp(); return; }
   $('camp').hidden = true;
   busy = false;
@@ -672,22 +686,29 @@ function newMatch() {
 // A quick battle faces a random band with a random mix of fighters.
 function quickMatch() {
   const band = B.pickBand(D, Math.random);
-  return G.newMatch(D, randomSeed(), { band, enemies: B.rollLineup(D, band, 6, Math.random) });
+  const [lo, hi] = D.bands.quickCount || [6, 6], size = lo + Math.floor(Math.random() * (hi - lo + 1));
+  return G.newMatch(D, randomSeed(), { band, enemies: B.rollLineup(D, band, size, Math.random) });
 }
-// In a campaign battle the header button retreats: the battle counts as lost, but nobody else gets hurt.
-function retreat() {
-  s.result = 'loss'; s.retreated = true;
-  gen++; busy = false;
-  render(); showResult();
+// In a campaign battle the header button is Flee: everyone still standing runs for the edge under their own control,
+// the enemy keeps striking, and the battle ends once nobody is left on the field.
+async function flee() {
+  if (s.retreat || s.result) return;
+  const ev = G.orderRetreat(D, s, 'player');
+  headerBtns();
+  if (busy) { ev.forEach(e => rec(e.text)); placeAll(); return; } // an enemy turn is playing; ours will run on their own
+  const g = gen;
+  busy = true; render(); await play(ev); busy = false;
+  if (g !== gen) return;
+  runAi(G.active(s));
 }
 $('newMatch').onclick = () => {
   const live = campBattleLive();
   if (!armed && s && (live || (s.round > 1 && !s.result))) {
-    armed = true; $('newMatch').textContent = live ? 'Tap again: retreat' : 'Tap again: new map';
+    armed = true; $('newMatch').textContent = live ? 'Tap again: flee' : 'Tap again: new map';
     setTimeout(() => { if (armed) headerBtns(); }, 3000); return;
   }
   armed = false;
-  live ? retreat() : newMatch();
+  live ? flee() : newMatch();
 };
 $('again').onclick = () => s.mode === 'campaign' && camp ? openCamp() : newMatch();
 const artBtn = () => { $('artMode').textContent = artMode === 'figures' ? 'Figures' : 'Busts'; };
