@@ -52,6 +52,10 @@ Turn order uses effective Initiative: base − armour weight − current fatigue
 
 The enemy AI (`aiStep` in `js/game.js`) scores every reachable hex by the best action from there (strikes counted with follow-ups, or a stance) plus the spot itself: height, brush cover, allies beside, danger, and free hits taken on the way.
 
+## Line of sight
+
+Ranged attacks (`isRangedAttack`: a ranged weapon's skill with range over 1) need a clear line (`sightLine` in `js/game.js`). Forest and rock (`blocksSight` in `terrain.json`) count one level above their ground, hills count their height; a hex on the line that stands higher than both the shooter's and the target's hex blocks the shot. Lines that run along hex edges are tried both ways and the clearer one counts. Fighters on the line don't block, they give "Obstructed" (−25). With a skill picked, the board shows each target's hit chance (green 70%+, amber 40%+, red below) and greys out enemies in range but out of sight; tapping one shows the line and what blocks it. Sim after the change: classic 69%, hobgoblins 69%, sellswords 65%.
+
 ## Campaign
 
 The **Camp** button runs a campaign: the same five heroes fight battle after battle. Numbers are in `data/campaign.json`.

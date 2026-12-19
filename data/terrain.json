@@ -39,7 +39,7 @@
     "ap": 0,
     "fatigue": 0,
     "passable": false,
-    "blocksSight": false,
+    "blocksSight": true,
     "meleeDefence": 0
   },
   "climbExtraAp": 1

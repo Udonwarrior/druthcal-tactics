@@ -21,12 +21,13 @@ export function distance(c1, r1, c2, r2) {
   return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]));
 }
 
-// Hexes on the straight line between two hexes, endpoints excluded (for line of sight later).
-export function line(c1, r1, c2, r2) {
+// Hexes on the straight line between two hexes, endpoints excluded. A line that runs exactly along hex edges could
+// go either way: nudge = +1e-6 or -1e-6 picks the side (line of sight tries both).
+export function line(c1, r1, c2, r2, nudge = 1e-6) {
   const a = toCube(c1, r1), b = toCube(c2, r2);
   const n = distance(c1, r1, c2, r2), out = [];
   for (let i = 1; i < n; i++) {
-    const t = i / n, f = j => a[j] + (b[j] - a[j]) * t + 1e-6;
+    const t = i / n, f = j => a[j] + (b[j] - a[j]) * t + nudge * (j === 2 ? -2 : 1);
     let x = Math.round(f(0)), y = Math.round(f(1)), z = Math.round(f(2));
     const dx = Math.abs(x - f(0)), dy = Math.abs(y - f(1)), dz = Math.abs(z - f(2));
     if (dx > dy && dx > dz) x = -y - z; else if (dy > dz) y = -x - z; else z = -x - y;

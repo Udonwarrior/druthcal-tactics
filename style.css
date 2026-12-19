@@ -32,6 +32,11 @@ aside{display:flex;flex-direction:column;gap:12px}
 #board .dest{fill:var(--gold);fill-opacity:.5}
 #board .target{fill:#ff5a4a;fill-opacity:.22;stroke:#ff5a4a;stroke-width:2.5}
 #board .target.on{fill-opacity:.45;stroke:#f6d77a}
+#board .nosight{fill:#111;fill-opacity:.25;stroke:#8a857a;stroke-width:2;stroke-dasharray:5 4}
+#board .shot{stroke:#f6d77a;stroke-width:3.5;stroke-dasharray:8 6;stroke-linecap:round;opacity:.9}
+#board .shot.obstructed{stroke:#f0a020}
+#board .shot.blocked{stroke:#ff4d3d}
+#board .blocker{stroke:#ff4d3d;stroke-width:5;stroke-linecap:round;fill:none}
 @keyframes pulse{50%{stroke-opacity:.25}}
 #board .ring{fill:none;stroke:var(--gold);stroke-width:3;animation:pulse 1.2s infinite}
 @keyframes rise{to{transform:translateY(-22px);opacity:0}}

@@ -187,6 +187,26 @@ export function canAfford(u, k) {
 const isAttack = k => k.range > 0 && k.targets !== 'ally';
 const dealsDamage = k => isAttack(k) && !['knockBack', 'hook', 'splitShield'].includes(k.effect);
 
+// ---------------- Line of sight ----------------
+// A shot needs a clear line. Forest and rock stand one level above their ground, hills are their height; anything on
+// the line that stands higher than both the shooter and the target blocks the shot. So high ground sees over trees.
+// Fighters on the line don't block, they make the shot harder ("Obstructed"). Of the two ways a line along hex edges
+// can run, the clearer one counts.
+export const isRangedAttack = (D, u, k) => !!D.weapons[u.weapon].ranged && k.range > 1 && k.targets !== 'ally';
+export function sightLine(D, s, a, t) {
+  const top = Math.max(tileOf(s, a).h, tileOf(s, t).h);
+  const tryLine = nudge => {
+    const path = line(a.c, a.r, t.c, t.r, nudge);
+    const blockers = path.filter(([c, r]) => { const tl = s.tiles[key(c, r)]; return !tl || tl.h + (D.terrain[tl.t].blocksSight ? 1 : 0) > top; });
+    const people = path.filter(([c, r]) => unitAt(s, c, r)).length;
+    return { path, blockers, people };
+  };
+  const p = tryLine(1e-6), q = tryLine(-1e-6);
+  const score = x => x.blockers.length * 100 + x.people;
+  return score(q) < score(p) ? q : p;
+}
+export const canSee = (D, s, a, t) => !sightLine(D, s, a, t).blockers.length;
+
 // Valid target units for a skill from the attacker's current hex.
 export function targetsFor(D, s, u, k) {
   if (k.range === 0) return [u];
@@ -201,8 +221,17 @@ export function targetsFor(D, s, u, k) {
     if (k.effect === 'hook' && d !== 2) return false;
     if (k.effect === 'splitShield' && (!hasShield(o) || trait(D, o, 'noSplit'))) return false;
     if (s.units.some(x => x.alive && x !== u && x !== o && x.c === o.c && x.r === o.r)) return false;
+    if (isRangedAttack(D, u, k) && !canSee(D, s, u, o)) return false;
     return true;
   });
+}
+
+// Enemies a ranged skill could reach but can't see: shown greyed, with what is in the way.
+export function blockedFor(D, s, u, k) {
+  if (!isRangedAttack(D, u, k)) return [];
+  const range = k.range + (u.weapon === 'bow' ? trait(D, u, 'bowRange') : 0);
+  const max = u.fx.blind ? Math.min(range, D.weapons.blinded.maxTargetRange) : range;
+  return enemiesOf(s, u).filter(o => { const d = distance(u.c, u.r, o.c, o.r); return d >= (k.minRange || 1) && d <= max && !canSee(D, s, u, o); });
 }
 
 const moraleMod = (D, u) => u.morale === 2 ? D.rules.morale.wavering : u.morale === 1 ? D.rules.morale.breaking : 0;
@@ -236,8 +265,7 @@ export function hitChance(D, s, a, t, k) {
   } else {
     const d = distance(a.c, a.r, t.c, t.r);
     if (!k.noFalloff && d > 2) parts.push(['Distance', -(d - 2) * R.bowFalloffPerHexBeyond2]);
-    const blocked = line(a.c, a.r, t.c, t.r).some(([c, r]) => { const tl = s.tiles[key(c, r)]; return tl && (D.terrain[tl.t].blocksSight || unitAt(s, c, r)); });
-    if (blocked) parts.push(['Obstructed', -R.bowObstructionPenalty]);
+    if (sightLine(D, s, a, t).people) parts.push(['Obstructed', -R.bowObstructionPenalty]);
   }
   if (a.misses && trait(D, a, 'missStack')) parts.push(['Adaptive', a.misses * trait(D, a, 'missStack')]);
   if (a.fx.blind) parts.push(['Blinded', -D.weapons.blinded.hitPenalty]);

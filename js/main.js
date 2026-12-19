@@ -13,7 +13,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // UI state (not saved): planned move, chosen skill, previewed target, inspected unit.
 let artMode = (() => { try { return localStorage.getItem('dt-art') || 'figures'; } catch { return 'figures'; } })();
 const tpl = id => [...D.characters.squad, ...D.characters.enemies].find(t => t.id === id) || {};
-let D, s, reach = new Map(), plan = null, skill = null, aim = null, inspect = null, busy = false, armed = false;
+let D, s, reach = new Map(), plan = null, skill = null, aim = null, inspect = null, busy = false, armed = false, blockedAim = null;
 // gen counts matches started: an AI turn or animation from a match that was replaced stops instead of acting on the new one.
 let gen = 0, camp = null;
 const CAMP_KEY = 'dt-campaign-v1', MATCH_KEY = 'dt-match-v1';
@@ -144,7 +144,7 @@ function drawBoard() {
       ${common}
     </g></g>`;
   }).join('');
-  svg.innerHTML = `<g id="tiles">${tiles}</g><g id="overlay" pointer-events="none"></g><g id="units">${toks}</g><g id="labels">${labels.join('')}</g><g id="fx" pointer-events="none"></g>`;
+  svg.innerHTML = `<g id="tiles">${tiles}</g><g id="overlay" pointer-events="none"></g><g id="units">${toks}</g><g id="labels">${labels.join('')}</g><g id="aimfx" pointer-events="none"></g><g id="fx" pointer-events="none"></g>`;
   s.units.forEach(u => placeToken(u));
   svg.onclick = onBoardClick;
 }
@@ -239,6 +239,15 @@ function fade(u, fall) {
     { opacity: 0, transform: fall ? 'translate(0px, 8px) rotate(-10deg)' : 'translate(0px, -6px) rotate(0deg)' }], 450, 'ease-in');
 }
 
+// Every attack, either side's, flashes its hit chance over the target while it plays out.
+function showOdds(u, chance) {
+  if (chance === undefined) return;
+  const [x, y] = toPixel(u.c, u.r, S), g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.innerHTML = oddsBadge(x, y, chance, false);
+  $('fx').appendChild(g);
+  setTimeout(() => g.remove(), 1000);
+}
+
 function floatText(u, text, color) {
   const [x, y] = toPixel(u.c, u.r, S);
   const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
@@ -248,16 +257,44 @@ function floatText(u, text, color) {
   setTimeout(() => t.remove(), 1100);
 }
 
+// Hit-chance badges over targets: green from 70%, amber from 40%, red below. The aimed one is drawn larger.
+const oddsColour = p => p >= 70 ? '#2e7d32' : p >= 40 ? '#b36b00' : '#b3261e';
+const oddsBadge = (x, y, p, big) => badge(x, y, p + '%', oddsColour(p), big);
+function badge(x, y, text, fill, big) {
+  const pad = artMode === 'figures' ? 28 : 4, h = big ? 30 : 22, w = Math.max(big ? 58 : 44, text.length * (big ? 11 : 8) + 12);
+  const cy = Math.max(-pad + h / 2 + 1, y - S - (big ? 20 : 16));
+  return `<g class="odds${big ? ' big' : ''}"><rect x="${x - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${fill}" stroke="${big ? '#f6d77a' : '#111'}" stroke-width="${big ? 3 : 1.5}"/>
+    <text x="${x}" y="${cy + (big ? 6.5 : 5)}" text-anchor="middle" font-size="${big ? 19 : 14}" font-weight="800" fill="#fff">${esc(text)}</text></g>`;
+}
+
 function drawOverlay() {
   const u = G.active(s);
-  let o = '';
+  let o = '', top = '';
   const [ax, ay] = toPixel(u.c, u.r, S);
   if (!s.result) o += `<circle class="ring" cx="${ax}" cy="${ay}" r="${S * 0.8}"/>`;
   if (u.side === 'player' && !busy && !s.result) {
     if (skill) {
+      const shot = G.isRangedAttack(D, u, skill), odds = skill.targets !== 'ally';
+      // The line a shot would fly: to the aimed target, or to a blocked one the player tapped, with what's in the way.
+      const lineTo = (t, cls) => { const [x1, y1] = toPixel(u.c, u.r, S), [x2, y2] = toPixel(t.c, t.r, S); return `<line class="${cls}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; };
       for (const t of G.targetsFor(D, s, u, skill)) {
+        const [x, y] = toPixel(t.c, t.r, S), on = aim === t.uid;
+        o += `<polygon class="target${on ? ' on' : ''}" points="${corners(x, y, S - 3)}"/>`;
+        if (on && shot) o += lineTo(t, G.sightLine(D, s, u, t).people ? 'shot obstructed' : 'shot');
+        if (odds) top += oddsBadge(x, y, G.hitChance(D, s, u, t, skill).chance, on);
+      }
+      for (const t of G.blockedFor(D, s, u, skill)) {
         const [x, y] = toPixel(t.c, t.r, S);
-        o += `<polygon class="target${aim === t.uid ? ' on' : ''}" points="${corners(x, y, S - 3)}"/>`;
+        o += `<polygon class="nosight" points="${corners(x, y, S - 3)}"/>`;
+        top += badge(x, y, 'No sight', '#55524a', false);
+        if (blockedAim === t.uid) {
+          o += lineTo(t, 'shot blocked');
+          for (const [c, r] of G.sightLine(D, s, u, t).blockers) {
+            if (!s.tiles[key(c, r)]) continue;
+            const [bx, by] = toPixel(c, r, S);
+            o += `<path class="blocker" d="M${bx - 11} ${by - 11}L${bx + 11} ${by + 11}M${bx + 11} ${by - 11}L${bx - 11} ${by + 11}"/>`;
+          }
+        }
       }
     } else {
       for (const n of reach.values()) {
@@ -282,6 +319,7 @@ function drawOverlay() {
     }
   }
   $('overlay').innerHTML = o;
+  $('aimfx').innerHTML = top;
 }
 
 function drawOrder() {
@@ -389,13 +427,14 @@ async function play(events) {
     const u = e.uid !== undefined ? s.units[e.uid] : null;
     if (e.from !== undefined && u) { const a = s.units[e.from]; face(a, a.c, a.r, u.c, u.r); }
     if (e.type === 'step') { const g = $('u' + u.uid), [px, py] = g.dataset.at ? g.dataset.at.split(',').map(Number) : [u.c, u.r]; face(u, px, py, e.c, e.r); placeToken(u, e.c, e.r); anim(figOf(u), [at(0, 0), at(0, -3), at(0, 0)], 140); await wait(140); }
-    else if (e.type === 'miss') { await strike(s.units[e.from], u); dodge(u, s.units[e.from]); floatText(u, 'Miss', '#e8e2d0'); rec(`${s.units[e.from].name} misses ${u.name} (${e.chance}%).`); await wait(470); }
+    else if (e.type === 'miss') { showOdds(u, e.chance); await strike(s.units[e.from], u); dodge(u, s.units[e.from]); floatText(u, 'Miss', '#e8e2d0'); rec(`${s.units[e.from].name} misses ${u.name} (${e.chance}%).`); await wait(470); }
     else if (e.type === 'hit') {
+      showOdds(u, e.chance);
       await strike(s.units[e.from], u);
       if (e.hp || e.armour) flash(u);
       floatText(u, e.hp ? '-' + e.hp : (e.text || 'Hit'), '#ff6b5b');
       rec(e.hp !== undefined && e.hp + e.armour > 0
-        ? `${s.units[e.from].name} hits ${u.name}${e.head ? ' in the head' : ''}: ${e.hp} HP, ${e.armour} armour.`
+        ? `${s.units[e.from].name} hits ${u.name}${e.head ? ' in the head' : ''} (${e.chance}%): ${e.hp} HP, ${e.armour} armour.`
         : `${s.units[e.from].name}: ${e.text} lands on ${u.name}.`);
       placeToken(u); await wait(470);
     }
@@ -413,7 +452,7 @@ async function play(events) {
 // ---------- flow ----------
 async function nextTurn() {
   const g = gen;
-  plan = null; skill = null; aim = null; inspect = null;
+  plan = null; skill = null; aim = null; inspect = null; blockedAim = null;
   if (s.pending?.length) {
     const ev = s.pending; s.pending = [];
     busy = true; render(); await play(ev); busy = false;
@@ -460,7 +499,7 @@ async function act(events) {
   if (g !== gen) return;
   busy = false;
   saveMatch();
-  plan = null; skill = null; aim = null;
+  plan = null; skill = null; aim = null; blockedAim = null;
   if (s.result) { render(); showResult(); return; }
   const a = G.active(s);
   if (!a.alive) { G.endTurn(D, s); nextTurn(); return; }
@@ -470,12 +509,13 @@ async function act(events) {
 
 function chooseSkill(k) {
   const a = G.active(s);
-  inspect = null; plan = null; aim = null;
+  inspect = null; plan = null; aim = null; blockedAim = null;
   if (k.range === 0) { rec(`${a.name} uses ${k.name}.`); act(G.useSkill(D, s, a, k, a)); return; }
   if (skill && skill.id === k.id) { skill = null; render(); return; }
-  skill = k;
-  const ts = G.targetsFor(D, s, a, k);
-  log(ts.length ? `${k.name}: ${k.text}. Tap a highlighted ${k.targets === 'ally' ? 'ally' : 'enemy'} to see the odds.` : `${k.name}: nobody in range from here.`);
+  skill = k; blockedAim = null;
+  const ts = G.targetsFor(D, s, a, k), hidden = G.blockedFor(D, s, a, k).length;
+  const out = hidden ? ` ${hidden} more in range but out of sight.` : '';
+  log(ts.length ? `${k.name}: ${k.text}. ${k.targets === 'ally' ? 'Tap a highlighted ally.' : 'Hit chances show over each target. Tap one to aim, again to strike.'}${out}` : `${k.name}: nobody you can reach from here.${out}`);
   render();
 }
 
@@ -488,9 +528,18 @@ function onBoardClick(e) {
   if (skill) {
     if (who && G.targetsFor(D, s, a, skill).includes(who)) {
       if (aim === who.uid) { const sk = skill; rec(`${a.name} uses ${sk.name}.`); act(G.useSkill(D, s, a, sk, who)); return; }
-      aim = who.uid; inspect = null; render(); return;
+      aim = who.uid; blockedAim = null; inspect = null; render();
+      const p = G.preview(D, s, a, who, skill);
+      log(`${skill.name} on ${who.name}: ${p.chance}% to hit${p.hpMin !== undefined ? `, ${p.hpMin}–${p.hpMax} HP on a body hit` : ''}. Tap again to strike.`);
+      return;
     }
-    skill = null; aim = null;
+    if (who && G.blockedFor(D, s, a, skill).includes(who)) {
+      blockedAim = who.uid; aim = null; render();
+      const what = [...new Set(G.sightLine(D, s, a, who).blockers.map(([c, r]) => { const t = s.tiles[key(c, r)]; return !t ? 'the map edge' : t.h && !D.terrain[t.t].blocksSight ? 'a hill' : D.terrain[t.t].name.toLowerCase(); }))];
+      log(`No line of sight to ${who.name}: ${what.join(' and ')} in the way. Find higher ground or another angle.`);
+      return;
+    }
+    skill = null; aim = null; blockedAim = null;
   }
   if (who && who !== a) { inspect = who; plan = null; render(); return; }
   inspect = null;
