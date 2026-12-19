@@ -36,7 +36,7 @@ async function load() {
   const [rules, terrain, weapons, characters, armour, traits, campaign] = await Promise.all(['rules', 'terrain', 'weapons', 'characters', 'armour', 'traits', 'campaign'].map(get));
   D = { rules, terrain, weapons, characters, armour, traits, campaign };
   camp = store.get(CAMP_KEY);
-  if (camp?.v !== 1) camp = null;
+  camp = camp?.v === 1 ? K.migrate(camp) : null;
   const hot = window.claude?.hot;
   hot?.snapshot(() => ({ s }));
   const start = d => { s = usable(d?.s) || usable(store.get(MATCH_KEY)) || G.newMatch(D, randomSeed()); boot(); };
@@ -501,14 +501,21 @@ function heroCard(h, locked) {
   const hurt = new Set(h.injuries.flatMap(i => Object.keys(D.campaign.injuries[i.id].mods)));
   const st = (label, v, keys) => `<span${keys.some(k => hurt.has(k)) ? ' class="low"' : ''}>${label} <b>${v}</b></span>`;
   const stats = [
-    st('HP', t.hp, ['hp']), st('Melee', t.melee, ['melee']), st('Ranged', t.ranged, ['ranged']),
-    st('Melee def', t.meleeDef + G.trait(D, tr, 'meleeDef'), ['meleeDef']), st('Ranged def', t.rangedDef, ['rangedDef']),
-    st('Initiative', t.initiative + G.trait(D, tr, 'initiative') - wt, ['initiative']), st('Max fatigue', t.maxFatigue - wt, ['maxFatigue']),
+    st('HP', Math.round(t.hp * (1 + G.trait(D, tr, 'hpPct') / 100)), ['hp']), st('Melee', t.melee + G.trait(D, tr, 'melee'), ['melee']), st('Ranged', t.ranged + G.trait(D, tr, 'ranged'), ['ranged']),
+    st('Melee def', t.meleeDef + G.trait(D, tr, 'meleeDef'), ['meleeDef']), st('Ranged def', t.rangedDef + G.trait(D, tr, 'rangedDef'), ['rangedDef']),
+    st('Initiative', t.initiative + G.trait(D, tr, 'initiative') - wt, ['initiative']), st('Max fatigue', t.maxFatigue + G.trait(D, tr, 'maxFatigue') - wt, ['maxFatigue']),
     st('Resolve', t.resolve + G.trait(D, tr, 'resolve'), ['resolve']), st('Armour', `${ar.head}/${ar.body}`, [])
   ].join('');
   const inj = h.injuries.map(i => { const x = D.campaign.injuries[i.id]; return `<li class="inj">${esc(x.name)}: ${esc(x.text)}, ${i.battles} more battle${i.battles > 1 ? 's' : ''}</li>`; }).join('');
-  const boost = h.pending.length ? `<div class="lvl"><p><b>Level up!</b> Pick a boost${h.pending.length > 1 ? ` (${h.pending.length} to pick)` : ''}:</p>
-    <div>${h.pending[0].map(id => `<button type="button" data-hero="${h.id}" data-boost="${id}">${esc(D.campaign.boosts[id].name)}</button>`).join('')}</div></div>` : '';
+  const p = h.pending[0], left = h.pending.length > 1 ? ` (${h.pending.length} picks left)` : '';
+  const boost = !p ? '' : p.kind === 'perk'
+    ? `<div class="lvl perks"><p><b>Level up!</b> Pick a perk${left}:</p>
+      <div>${p.ids.map(id => `<button type="button" data-hero="${h.id}" data-kind="perk" data-pick="${id}"><b>${esc(D.traits[id].name)}</b><span>${esc(D.traits[id].text)}</span></button>`).join('')}</div></div>`
+    : `<div class="lvl"><p><b>Level up!</b> Pick a stat boost${left}:</p>
+      <div>${p.ids.map(id => `<button type="button" data-hero="${h.id}" data-kind="boost" data-pick="${id}">${esc(D.campaign.boosts[id].name)}</button>`).join('')}</div></div>`;
+  // Starting traits, then perks; a perk that doesn't fit the current gear is shown faded.
+  const chips = [...(D.characters.squad.find(x => x.id === h.id).traits || []).map(id => [id, false]), ...h.perks.map(id => [id, true])]
+    .map(([id, perk]) => { const d = D.traits[id], off = perk && !K.perkFits(D, h, id); return `<span class="trait${perk ? ' perk' : ''}${off ? ' off' : ''}" title="${esc(d.text)}${off ? ' (not with this gear)' : ''}">${esc(d.name)}</span>`; }).join('');
   const sel = (slot, label) => {
     const twoH = slot === 'offHand' && D.weapons[h.gear.weapon]?.hands === 2;
     const keys = (slot === 'offHand' ? [''] : []).concat(K.slotOptions(D, camp, h, slot));
@@ -521,6 +528,7 @@ function heroCard(h, locked) {
       <div><h3>${esc(t.name)}</h3><p class="lv">Level ${h.level} · ${h.kills} kill${h.kills === 1 ? '' : 's'} · ${h.battles} battle${h.battles === 1 ? '' : 's'}</p>
       <div class="xp" title="${h.xp} XP"><i style="width:${pct}%"></i></div><p class="xpn">${next ? `${h.xp} / ${next} XP` : `${h.xp} XP, top level`}</p></div></div>
     <p class="cstats">${stats}</p>
+    <p class="traits">${chips}</p>
     ${inj ? `<ul class="injs">${inj}</ul>` : ''}${boost}
     <div class="gear">${sel('weapon', 'Weapon')}${sel('offHand', 'Off hand')}${sel('armour', 'Armour')}</div>
     <p class="anote">${esc(ar.name)}: weight ${wt}. ${esc(D.armour.classes[ar.class].text)}</p>
@@ -534,7 +542,7 @@ function drawCamp() {
   if (!camp) {
     $('campLead').textContent = "Take Dunmarrow's Best through a run of battles that get harder each time.";
     $('campBody').innerHTML = `<ul class="intro">
-      <li><b>XP and levels.</b> Kills and wins earn XP. Each level lets you pick one of three boosts.</li>
+      <li><b>XP, perks and levels.</b> Kills and wins earn XP. Each level you pick a perk, like Evasive or Shield Expert, and a stat boost.</li>
       <li><b>Injuries, not death.</b> A hero who falls survives, but half the time carries an injury that weakens them for the next two battles.</li>
       <li><b>Loot.</b> Wins drop the weapons, shields and armour of fallen hobgoblins. Equip them here between battles.</li>
       <li><b>Harder fights.</b> Enemies gain skill every battle, a seventh hobgoblin joins from battle 4 and an eighth from battle 7.</li></ul>`;
@@ -550,7 +558,7 @@ function drawCamp() {
   $('campBody').innerHTML = `<div class="roster">${camp.roster.map(h => heroCard(h, live)).join('')}</div>
     <section class="stash"><h3>Spare gear</h3><ul>${stash}</ul></section>`;
   const picks = camp.roster.reduce((n, h) => n + h.pending.length, 0);
-  $('campFight').textContent = live ? 'Back to battle' : `Fight battle ${camp.battle + 1}` + (picks ? ` (${picks} boost${picks > 1 ? 's' : ''} unpicked)` : '');
+  $('campFight').textContent = live ? 'Back to battle' : `Fight battle ${camp.battle + 1}` + (picks ? ` (${picks} pick${picks > 1 ? 's' : ''} waiting)` : '');
 }
 
 function openCamp() {
@@ -571,9 +579,9 @@ $('campBody').addEventListener('change', e => {
   saveCamp(); drawCamp();
 });
 $('campBody').addEventListener('click', e => {
-  const b = e.target.closest('button[data-boost]');
+  const b = e.target.closest('button[data-pick]');
   if (!b) return;
-  K.chooseBoost(D, camp, b.dataset.hero, b.dataset.boost);
+  K.choose(D, camp, b.dataset.hero, b.dataset.kind, b.dataset.pick);
   saveCamp(); drawCamp();
 });
 $('campFight').onclick = () => {

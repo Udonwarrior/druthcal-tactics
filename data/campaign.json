@@ -2,6 +2,7 @@
   "xp": { "kill": 30, "win": 20, "loss": 10, "fled": 0 },
   "levels": [0, 50, 150, 300, 500, 750, 1050, 1400],
   "boostChoices": 3,
+  "perkChoices": 3,
   "boosts": {
     "hp":         { "name": "+6 HP",            "stat": "hp",         "value": 6 },
     "melee":      { "name": "+4 Melee skill",   "stat": "melee",      "value": 4 },

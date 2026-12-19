@@ -17,7 +17,7 @@ for (let c = 0; c < N; c++) {
         if (st.kind === 'attack') G.useSkill(D, s, u, st.k, st.t); else if (st.kind === 'stance') G.useSkill(D, s, u, st.k, u); else if (st.kind === 'flee') G.fleeMap(D, s, u); else { G.resolveMove(D, s, u, st.path); u.moved = true; } } delete u.moved; }
       if (!s.result) G.endTurn(D, s); }
     const rep = K.settle(D, camp, s);
-    camp.roster.forEach(h => { while (h.pending.length) K.chooseBoost(D, camp, h.id, h.pending[0][0]); });
+    camp.roster.forEach(h => { while (h.pending.length) K.choose(D, camp, h.id, h.pending[0].kind, h.pending[0].ids[0]); });
     if (rep.won) wins[b]++;
     lvls[b] += camp.roster.reduce((n, h) => n + h.level, 0) / 5;
     inj[b] += camp.roster.filter(h => h.injuries.length).length;

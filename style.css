@@ -97,7 +97,10 @@ aside{display:flex;flex-direction:column;gap:12px}
 .xp{height:6px;border-radius:3px;background:#0003;overflow:hidden;margin:3px 0 1px}.xp i{display:block;height:100%;background:var(--gold)}
 .cstats{display:flex;flex-wrap:wrap;gap:0 12px;font-size:13px;color:var(--mute)}.cstats b{color:var(--ink)}.cstats .low,.cstats .low b{color:#e0604f}
 .injs{list-style:none;margin:0;padding:0;font-size:13px}
-.lvl p{font-size:14px;margin-bottom:4px}.lvl div{display:flex;flex-wrap:wrap;gap:6px}.lvl button{min-height:36px;padding:0 10px;font-size:14px;border-color:var(--gold)}
+.lvl p{font-size:14px;margin-bottom:4px}
+.lvl.perks div{display:grid;gap:6px}.lvl.perks button{min-height:44px;height:auto;padding:6px 10px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:0}
+.lvl.perks button span{font-weight:400;font-size:13px;color:var(--mute)}
+.hero .traits{margin:0}.trait.perk{border-color:var(--gold)}.trait.off{opacity:.45;text-decoration:line-through}.lvl div{display:flex;flex-wrap:wrap;gap:6px}.lvl button{min-height:36px;padding:0 10px;font-size:14px;border-color:var(--gold)}
 .gear{display:grid;gap:4px}
 .gear label{display:grid;grid-template-columns:70px 1fr;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
 .gear select{font:inherit;font-size:14px;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 6px;width:100%}

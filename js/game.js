@@ -23,12 +23,13 @@ export function newMatch(D, seed, opts = {}) {
     uid: uid++, side, id: tpl.id, name: tpl.name,
     short: tpl.short || tpl.name.slice(0, 2), leader: !!tpl.leader,
     weapon: tpl.weapon, offHand: tpl.offHand || null,
-    maxHp: tpl.hp, hp: tpl.hp,
+    maxHp: Math.round(tpl.hp * (1 + trait(D, tr, 'hpPct') / 100)), hp: Math.round(tpl.hp * (1 + trait(D, tr, 'hpPct') / 100)),
     armour: tpl.armour, armourClass: ar.class,
     maxHead: ar.head, head: ar.head, maxBody: ar.body, body: ar.body,
-    melee: tpl.melee, ranged: tpl.ranged, meleeDef: tpl.meleeDef + trait(D, tr, 'meleeDef'), rangedDef: tpl.rangedDef,
+    melee: tpl.melee + trait(D, tr, 'melee'), ranged: tpl.ranged + trait(D, tr, 'ranged'),
+    meleeDef: tpl.meleeDef + trait(D, tr, 'meleeDef'), rangedDef: tpl.rangedDef + trait(D, tr, 'rangedDef'),
     traits: tr.traits, weight: ar.weight || 0,
-    initiative: tpl.initiative + trait(D, tr, 'initiative'), maxFatigue: tpl.maxFatigue - (ar.weight || 0), fatigue: 0,
+    initiative: tpl.initiative + trait(D, tr, 'initiative'), maxFatigue: tpl.maxFatigue + trait(D, tr, 'maxFatigue') - (ar.weight || 0), fatigue: 0,
     resolve: tpl.resolve + trait(D, tr, 'resolve'), morale: D.rules.morale.start,
     ap: 0, c, r, alive: true, startedRound: 0, waited: false, fx: {}
   });
@@ -193,7 +194,7 @@ export function targetsFor(D, s, u, k) {
     const max = u.fx.blind ? Math.min(range, D.weapons.blinded.maxTargetRange) : range;
     if (d < (k.minRange || 1) || d > max) return false;
     if (k.effect === 'hook' && d !== 2) return false;
-    if (k.effect === 'splitShield' && !hasShield(o)) return false;
+    if (k.effect === 'splitShield' && (!hasShield(o) || trait(D, o, 'noSplit'))) return false;
     if (s.units.some(x => x.alive && x !== u && x !== o && x.c === o.c && x.r === o.r)) return false;
     return true;
   });
@@ -209,8 +210,9 @@ export function hitChance(D, s, a, t, k) {
   parts.push(['Defence', -(ranged ? t.rangedDef : t.meleeDef)]);
   if (hasShield(t)) {
     const sh = D.weapons.shield, v = ranged ? sh.rangedDefence : sh.meleeDefence;
-    parts.push([t.fx.shieldwall ? 'Shieldwall' : 'Shield', -(t.fx.shieldwall ? v * 2 : v)]);
+    parts.push([t.fx.shieldwall ? 'Shieldwall' : 'Shield', -(t.fx.shieldwall ? v * 2 : v) - trait(D, t, 'shieldDef')]);
   }
+  if (t.armourClass === 'light' && trait(D, t, 'lightArmourDef')) parts.push(['Evasive', -trait(D, t, 'lightArmourDef')]);
   if (t.fx.wardBy !== undefined) parts.push(['Ward', -D.weapons.ward.defenceBonus]);
   const ter = D.terrain[tileOf(s, t).t];
   if (!ranged && ter.meleeDefence) parts.push([ter.name, -ter.meleeDefence]);
@@ -221,13 +223,14 @@ export function hitChance(D, s, a, t, k) {
   if (ha > ht) parts.push(['High ground', R.heightBonus]); else if (ha < ht) parts.push(['Low ground', -R.heightBonus]);
   if (!ranged) {
     const helpers = neighbors(t.c, t.r, s.cols, s.rows).map(([c, r]) => unitAt(s, c, r)).filter(o => o && o !== a && o.side === a.side).length;
-    if (helpers) parts.push(['Surrounded', helpers * R.surroundBonusPerAlly]);
+    if (helpers && !trait(D, t, 'noSurround')) parts.push(['Surrounded', helpers * R.surroundBonusPerAlly]);
   } else {
     const d = distance(a.c, a.r, t.c, t.r);
     if (!k.noFalloff && d > 2) parts.push(['Distance', -(d - 2) * R.bowFalloffPerHexBeyond2]);
     const blocked = line(a.c, a.r, t.c, t.r).some(([c, r]) => { const tl = s.tiles[key(c, r)]; return tl && (D.terrain[tl.t].blocksSight || unitAt(s, c, r)); });
     if (blocked) parts.push(['Obstructed', -R.bowObstructionPenalty]);
   }
+  if (a.misses && trait(D, a, 'missStack')) parts.push(['Adaptive', a.misses * trait(D, a, 'missStack')]);
   if (a.fx.blind) parts.push(['Blinded', -D.weapons.blinded.hitPenalty]);
   if (moraleMod(D, a)) parts.push([R.morale.states[a.morale], moraleMod(D, a)]);
   if (moraleMod(D, t)) parts.push(['Target ' + R.morale.states[t.morale].toLowerCase(), -moraleMod(D, t)]);
@@ -238,13 +241,16 @@ export function hitChance(D, s, a, t, k) {
 // Damage from one roll against one hit location. Mutates nothing.
 export function damageFor(D, a, t, k, roll, head) {
   const w = D.weapons[a.weapon];
-  let dmg = roll * (1 + (k.damageBonus || 0) + trait(D, a, 'damagePct') / 100);
+  const execute = t.hp < t.maxHp / 2 ? trait(D, a, 'executePct') : 0;
+  let dmg = roll * (1 + (k.damageBonus || 0) + (trait(D, a, 'damagePct') + execute) / 100);
   if (head) dmg *= k.headMultiplier || D.rules.headDamageMultiplier;
   const armour = head ? t.head : t.body;
   if (armour <= 0) return { hp: Math.round(dmg), armour: 0 };
-  const armourHit = dmg * w.armourDamage;
+  // Ironclad: heavy armour gives up less of itself to each blow.
+  const ad = w.armourDamage * (t.armourClass === 'heavy' ? 1 - trait(D, t, 'heavyArmourSoak') / 100 : 1);
+  const armourHit = dmg * ad;
   const armourLoss = Math.min(armour, armourHit);
-  const overflow = (armourHit - armourLoss) / w.armourDamage; // part of the blow left once armour breaks
+  const overflow = (armourHit - armourLoss) / ad; // part of the blow left once armour breaks
   const hp = dmg * w.pierce + overflow * (1 - w.pierce);
   return { hp: Math.round(hp), armour: Math.round(armourLoss) };
 }
@@ -277,10 +283,11 @@ export function useSkill(D, s, a, k, t, rand = Math.random, free = false) {
 
   const { chance } = hitChance(D, s, a, t, k);
   const hit = rand() * 100 < chance;
+  if (!hit) a.misses = (a.misses || 0) + 1; else a.misses = 0;
   if (!hit) { ev.push({ type: 'miss', from: a.uid, uid: t.uid, chance }); }
   else if (!dealsDamage(k)) {
     ev.push({ type: 'hit', from: a.uid, uid: t.uid, chance, hp: 0, armour: 0, text: k.name });
-    if (k.effect === 'splitShield') t.fx.shieldBroken = true;
+    if (k.effect === 'splitShield' && !trait(D, t, 'noSplit')) t.fx.shieldBroken = true;
     if (k.effect === 'knockBack') push(D, s, a, t, ev);
     if (k.effect === 'hook') {
       const spot = neighbors(a.c, a.r, s.cols, s.rows).filter(([c, r]) => emptyPassable(D, s, c, r))
@@ -290,7 +297,7 @@ export function useSkill(D, s, a, k, t, rand = Math.random, free = false) {
   } else {
     const [lo, hi] = D.weapons[a.weapon].damage;
     const roll = lo + Math.floor(rand() * (hi - lo + 1));
-    const head = rand() * 100 < D.rules.headHitChance;
+    const head = rand() * 100 < D.rules.headHitChance + trait(D, a, 'headChance');
     const d = damageFor(D, a, t, k, roll, head);
     if (head) t.head = Math.max(0, t.head - d.armour); else t.body = Math.max(0, t.body - d.armour);
     t.hp = Math.max(0, t.hp - d.hp);

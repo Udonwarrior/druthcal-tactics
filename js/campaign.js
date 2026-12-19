@@ -8,11 +8,20 @@ export function newCampaign(D) {
   return {
     v: 1, battle: 0, wins: 0, losses: 0, stash: [],
     roster: D.characters.squad.map(t => ({
-      id: t.id, xp: 0, level: 1, boosts: {}, pending: [], injuries: [], kills: 0, battles: 0,
+      id: t.id, xp: 0, level: 1, boosts: {}, perks: [], pending: [], injuries: [], kills: 0, battles: 0,
       gear: { weapon: t.weapon, offHand: t.offHand || null, armour: t.armour }
     })),
     last: null
   };
+}
+
+// Older saves: pending picks were bare arrays of boost ids, and heroes had no perks.
+export function migrate(camp) {
+  for (const h of camp.roster) {
+    h.perks ||= [];
+    h.pending = h.pending.map(p => Array.isArray(p) ? { kind: 'boost', ids: p } : p);
+  }
+  return camp;
 }
 
 export const levelFor = (D, xp) => { const L = D.campaign.levels; let n = 1; while (n < L.length && xp >= L[n]) n++; return n; };
@@ -21,7 +30,7 @@ export const nextLevelXp = (D, level) => D.campaign.levels[level] ?? null;
 // The hero template for battle: base stats + level boosts + injury penalties, wearing campaign gear.
 export function heroTemplate(D, camp, h) {
   const base = D.characters.squad.find(t => t.id === h.id);
-  const t = { ...base, weapon: h.gear.weapon, offHand: h.gear.offHand, armour: h.gear.armour };
+  const t = { ...base, weapon: h.gear.weapon, offHand: h.gear.offHand, armour: h.gear.armour, traits: [...(base.traits || []), ...h.perks] };
   for (const [stat, v] of Object.entries(h.boosts)) t[stat] = (t[stat] || 0) + v;
   for (const inj of h.injuries) for (const [stat, v] of Object.entries(D.campaign.injuries[inj.id].mods)) t[stat] = (t[stat] || 0) + v;
   return t;
@@ -61,11 +70,32 @@ export function equip(D, camp, heroId, slot, key) {
   if (slot === 'weapon' && key && D.weapons[key].hands === 2 && h.gear.offHand) { camp.stash.push(h.gear.offHand); h.gear.offHand = null; }
 }
 
-export function chooseBoost(D, camp, heroId, boostId) {
-  const h = camp.roster.find(x => x.id === heroId);
-  if (!h || !h.pending.length || !h.pending[0].includes(boostId)) return;
-  const b = D.campaign.boosts[boostId];
-  h.boosts[b.stat] = (h.boosts[b.stat] || 0) + b.value;
+// Does a perk fit the hero's gear right now? ("requires" in traits.json)
+export function perkFits(D, h, id) {
+  const req = D.traits[id].requires, w = D.weapons[h.gear.weapon], cls = D.armour.pieces[h.gear.armour]?.class;
+  if (!req) return true;
+  if (req === 'light' || req === 'heavy') return cls === req;
+  if (req === 'ranged') return !!w?.ranged;
+  if (req === 'melee') return !w?.ranged;
+  if (req === 'bow') return h.gear.weapon === 'bow';
+  if (req === 'shield') return h.gear.offHand === 'shield';
+  return true;
+}
+
+// Up to n perks the hero could take now: not owned (as a perk or a starting trait) and fitting their gear.
+export function perkChoices(D, h, n, rand = Math.random) {
+  const base = D.characters.squad.find(t => t.id === h.id);
+  const owned = new Set([...(base.traits || []), ...h.perks]);
+  return Object.keys(D.traits).filter(id => D.traits[id].perk && !owned.has(id) && perkFits(D, h, id))
+    .sort(() => rand() - 0.5).slice(0, n);
+}
+
+// Take one pick from the hero's next pending level-up: a perk or a stat boost.
+export function choose(D, camp, heroId, kind, id) {
+  const h = camp.roster.find(x => x.id === heroId), p = h?.pending[0];
+  if (!p || p.kind !== kind || !p.ids.includes(id)) return;
+  if (kind === 'perk') h.perks.push(id);
+  else { const b = D.campaign.boosts[id]; h.boosts[b.stat] = (h.boosts[b.stat] || 0) + b.value; }
   h.pending.shift();
 }
 
@@ -93,9 +123,11 @@ export function settle(D, camp, s, rand = Math.random) {
     const before = h.level;
     h.xp += line.xp; h.kills += u.kills || 0; h.battles++;
     h.level = levelFor(D, h.xp);
+    // Each level: pick one perk and one stat boost.
     for (let n = before; n < h.level; n++) {
-      const ids = Object.keys(C.boosts).sort(() => rand() - 0.5).slice(0, C.boostChoices);
-      h.pending.push(ids);
+      const perks = perkChoices(D, { ...h, perks: [...h.perks, ...h.pending.filter(p => p.kind === 'perk').flatMap(p => p.ids)] }, C.perkChoices ?? 3, rand);
+      if (perks.length) h.pending.push({ kind: 'perk', ids: perks });
+      h.pending.push({ kind: 'boost', ids: Object.keys(C.boosts).sort(() => rand() - 0.5).slice(0, C.boostChoices) });
     }
     line.levelUps = h.level - before;
     rep.heroes.push(line);

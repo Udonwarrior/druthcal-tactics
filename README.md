@@ -53,10 +53,11 @@ The enemy AI (`aiStep` in `js/game.js`) scores every reachable hex by the best a
 
 The **Camp** button runs a campaign: the same five heroes fight battle after battle. Numbers are in `data/campaign.json`.
 
-- XP per kill, win, loss; `levels` are XP thresholds. Each level-up offers `boostChoices` random boosts from `boosts`, and the player picks one in the camp.
+- XP per kill, win, loss; `levels` are XP thresholds. Each level-up gives two picks in the camp: a perk (from `perkChoices` random perks) and a stat boost (from `boostChoices` random `boosts`).
+- Perks are traits in `data/traits.json` with `"perk": true`. `requires` (light, heavy, melee, ranged, bow, shield) limits which perks are offered for the hero's current gear; a perk that stops fitting after a gear change shows struck through in camp. Perk-only effect keys: `hpPct`, `melee`, `ranged`, `rangedDef`, `maxFatigue`, `lightArmourDef`, `heavyArmourSoak`, `missStack`, `executePct`, `headChance`, `shieldDef`, `noSplit`, `noSurround`.
 - A hero who falls survives; with `injuryChance` they carry a random injury from `injuries` for `injuryBattles` battles. No permanent death.
 - Wins drop loot: `loot.rollsOnWin` rolls, each with `dropChance`, picked from the weapons, shields and armour of dead enemies. Spare gear goes in the stash; equip it in the camp.
 - `scaling`: enemies gain `skillPerBattle` melee and ranged skill per battle (up to `skillCap`), and an extra hobgoblin joins at each battle in `extraEnemyAt`.
 - The campaign is saved in localStorage (`dt-campaign-v1`), and so is the match in progress (`dt-match-v1`), so a reload resumes the battle. In a campaign battle the header button becomes Retreat: it counts as a loss, without new injuries.
 
-`node tools/campaign-sim.mjs 100` plays AI campaigns of 8 battles and prints the win rate by battle. Current tuning (AI heroes, who never equip loot): about 65% in battles 1 to 3, 45% in 4 to 6 (7 enemies), 30% in 7 and 8 (8 enemies).
+`node tools/campaign-sim.mjs 100` plays AI campaigns of 8 battles and prints the win rate by battle. Current tuning (AI heroes take the first perk and boost offered and never equip loot): about 65% in battles 1 to 3, 50 to 65% in 4 to 6 (7 enemies), 40 to 55% in 7 and 8 (8 enemies).
