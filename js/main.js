@@ -35,6 +35,27 @@ function boot() {
 }
 
 // ---------- drawing ----------
+// Weapon icons for name tags, drawn in a 13 x 13 box around 0,0. Wood is tan, metal white.
+const WOOD = '#c9a46a';
+const ICON = {
+  sword: `<g transform="rotate(40)"><path d="M0 -7.2V2" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/><path d="M-2.8 2.4H2.8" stroke="#d9a521" stroke-width="1.6" stroke-linecap="round"/><path d="M0 2.6V5.4" stroke="${WOOD}" stroke-width="1.6"/><circle cy="6.3" r="1.1" fill="#d9a521"/></g>`,
+  axe: `<g transform="rotate(30)"><path d="M0 -6V6" stroke="${WOOD}" stroke-width="1.8" stroke-linecap="round"/><path d="M0 -5.8Q5.8 -5.8 5.8 -0.3L0 -1.5Z" fill="#fff"/></g>`,
+  mace: `<g transform="rotate(30)"><path d="M0 -1V6" stroke="${WOOD}" stroke-width="1.8" stroke-linecap="round"/><path d="M0 -7.2V0.6M-3.9 -3.3H3.9" stroke="#fff" stroke-width="1.3"/><circle cy="-3.3" r="2.7" fill="#fff"/></g>`,
+  hammer: `<g transform="rotate(30)"><path d="M0 -3V6.5" stroke="${WOOD}" stroke-width="1.8" stroke-linecap="round"/><rect x="-4.6" y="-6.6" width="9.2" height="4.3" rx=".8" fill="#fff"/></g>`,
+  spear: `<g transform="rotate(35)"><path d="M0 -2V6.5" stroke="${WOOD}" stroke-width="1.7" stroke-linecap="round"/><path d="M0 -7.2L2.2 -1.6H-2.2Z" fill="#fff"/></g>`,
+  polearm: `<g transform="rotate(30)"><path d="M0 -6.5V6.5" stroke="${WOOD}" stroke-width="1.7" stroke-linecap="round"/><path d="M0 -5Q4.8 -5 4.8 0.5L0 -0.5Z" fill="#fff"/></g>`,
+  bow: `<path d="M-2 -6Q6.5 0 -2 6" fill="none" stroke="${WOOD}" stroke-width="1.8" stroke-linecap="round"/><path d="M-2 -6V6" stroke="#fff" stroke-width=".8"/><path d="M-5.5 0H4.5M2.8 -1.7L4.5 0L2.8 1.7" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+  lightMagic: `<path d="M0 -6.8L1.6 -1.6L6.8 0L1.6 1.6L0 6.8L-1.6 1.6L-6.8 0L-1.6 -1.6Z" fill="#f6d77a"/>`,
+};
+const SHIELD_ICON = `<path d="M0 -5.6L4.6 -4V0Q4.6 4 0 6.2Q-4.6 4 -4.6 0V-4Z" fill="#7f97b3" stroke="#fff" stroke-width="1.1"/>`;
+// Name tag: weapon icon, a shield if carried, then the short name. Returns the markup and its width.
+function nameTag(u, cx, top) {
+  const sh = u.offHand === 'shield', lead = sh ? 27 : 17, w = lead + 16, x0 = cx - w / 2, cy = top + 6.5;
+  return { w, svg: `<rect x="${x0}" y="${top}" width="${w}" height="13" rx="4" fill="#111" fill-opacity=".85"/>
+    <g transform="translate(${x0 + 8.5} ${cy}) scale(.82)">${ICON[u.weapon] || ''}</g>
+    ${sh ? `<g class="shico" transform="translate(${x0 + 19.5} ${cy}) scale(.72)">${SHIELD_ICON}</g>` : ''}
+    <text x="${x0 + lead + 7}" y="${top + 10}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">${esc(u.short)}</text>` };
+}
 function drawBoard() {
   const svg = $('board');
   const w = S * 1.5 * s.cols + S * 0.5, h = Math.sqrt(3) * S * (s.rows + 0.5);
@@ -56,19 +77,18 @@ function drawBoard() {
   const toks = s.units.map(u => {
     const t = tpl(u.id), useSprite = t.sprite && (artMode === 'figures' || !t.token), bust = !useSprite && t.token;
     if (u.face === undefined) u.face = u.side === 'player' ? 2 : 6;
-    const tag = `<rect x="-14" y="${S * 0.62}" width="28" height="12" rx="4" fill="#111" fill-opacity=".8"/>
-        <text y="${S * 0.62 + 9.5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">${esc(u.short)}</text>`;
+    const tag = useSprite ? nameTag(u, 0, S * 0.62) : nameTag(u, 0, R * 0.42), side = tag.w / 2;
     const common = `
-      ${u.leader ? `<text x="${useSprite ? -22 : -S * 0.55}" y="${useSprite ? S * 0.62 + 11 : -11}" text-anchor="middle" font-size="14" fill="#d9a521" stroke="#111" stroke-width="2.5" paint-order="stroke">★</text>` : ''}
-      <g class="badge" display="none"><circle cx="${useSprite ? 22 : S * 0.5}" cy="${useSprite ? S * 0.62 + 6 : -15}" r="8" fill="#d9a521" stroke="#111"/><text x="${useSprite ? 22 : S * 0.5}" y="${useSprite ? S * 0.62 + 10 : -11}" text-anchor="middle" font-size="11" font-weight="700" fill="#111"></text></g>`;
+      ${u.leader ? `<text x="${useSprite ? -side - 7 : -S * 0.55}" y="${useSprite ? S * 0.62 + 11 : -11}" text-anchor="middle" font-size="14" fill="#d9a521" stroke="#111" stroke-width="2.5" paint-order="stroke">★</text>` : ''}
+      <g class="badge" display="none"><circle cx="${useSprite ? side + 8 : S * 0.5}" cy="${useSprite ? S * 0.62 + 6 : -15}" r="8" fill="#d9a521" stroke="#111"/><text x="${useSprite ? side + 8 : S * 0.5}" y="${useSprite ? S * 0.62 + 10 : -11}" text-anchor="middle" font-size="11" font-weight="700" fill="#111"></text></g>`;
     if (useSprite) {
       // PixelLab fills the canvas whatever the race. A sprite drawn on a bigger canvas (56, 64 px) stands taller at the
       // same pixel size; "height" overrides that (1 = goliath, ~0.77 human, ~0.45 halfling) for sprites that are all 48 px.
       const cell = t.cell || 48, H = S * 2.15 * (t.height ?? (cell / 48) * 0.77);
       labels.push(`<g class="tok" id="l${u.uid}" pointer-events="none">
-        ${tag}
-        <rect x="-15" y="${S * 0.62 + 13}" width="30" height="4" rx="2" fill="#111"/>
-        <rect class="hpbar" x="-15" y="${S * 0.62 + 13}" width="30" height="4" rx="2" fill="#8fd16a"/>
+        ${tag.svg}
+        <rect x="-15" y="${S * 0.62 + 14}" width="30" height="4" rx="2" fill="#111"/>
+        <rect class="hpbar" x="-15" y="${S * 0.62 + 14}" width="30" height="4" rx="2" fill="#8fd16a"/>
         ${common}
       </g>`);
       return `<g class="tok" id="u${u.uid}" pointer-events="none">
@@ -83,8 +103,7 @@ function drawBoard() {
             : `<text text-anchor="middle" dy="6" font-size="18" font-weight="700" fill="#fff">${esc(u.short)}</text>`}
       <circle class="mring" r="${R}" fill="none" stroke="#111" stroke-width="2"/>
       ${bust ? `<circle r="${R + 3}" fill="none" stroke="${TEAM[u.side]}" stroke-width="4"/>
-        <rect x="${R * 0.15}" y="${R * 0.45}" width="${R * 0.95}" height="13" rx="4" fill="#111" fill-opacity=".8"/>
-        <text x="${R * 0.62}" y="${R * 0.45 + 10}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${esc(u.short)}</text>` : ''}
+        ${tag.svg}` : ''}
       <rect x="-15" y="${R + 1}" width="30" height="5" rx="2" fill="#111"/>
       <rect class="hpbar" x="-15" y="${R + 1}" width="30" height="5" rx="2" fill="#8fd16a"/>
       ${common}
@@ -111,6 +130,7 @@ function placeToken(u, c = u.c, r = u.r) {
   ring.setAttribute('stroke', MORALE_STROKE[u.morale]);
   ring.setAttribute('stroke-width', u.morale === 3 ? 2 : 3.5);
   ring.setAttribute('stroke-dasharray', u.morale === 0 ? '5 4' : 'none');
+  lab.querySelector('.shico')?.setAttribute('display', u.fx.shieldBroken ? 'none' : '');
   const b = BADGES.find(([f]) => u.fx[f] !== undefined);
   lab.querySelector('.badge').setAttribute('display', b ? '' : 'none');
   if (b) lab.querySelector('.badge text').textContent = b[1];
