@@ -9,10 +9,10 @@ const between = (rand, [lo, hi]) => lo + Math.floor(rand() * (hi - lo + 1));
 
 export function newCampaign(D) {
   return {
-    v: 1, battle: 0, wins: 0, losses: 0, stash: [], seed: 1 + Math.floor(Math.random() * 1e9),
+    v: 1, battle: 0, wins: 0, losses: 0, stash: [], helmets: true, seed: 1 + Math.floor(Math.random() * 1e9),
     roster: D.characters.squad.map(t => ({
       id: t.id, xp: 0, level: 1, boosts: {}, perks: [], pending: [], injuries: [], kills: 0, battles: 0,
-      gear: { weapon: t.weapon, offHand: t.offHand || null, armour: t.armour }
+      gear: { weapon: t.weapon, offHand: t.offHand || null, helmet: t.helmet || null, armour: t.armour }
     })),
     last: null
   };
@@ -65,10 +65,10 @@ export function fillSquad(D, camp) {
   return moved;
 }
 
-// What a spare item fetches: weapons, shields and armour by weight class (campaign.json gold.sell).
+// What a spare item fetches: weapons, shields, helmets and body armour by weight class (campaign.json gold.sell).
 export function sellPrice(D, key) {
   const P = D.campaign.gold.sell, w = D.weapons[key], a = D.armour.pieces[key];
-  return a ? P[a.class] : w?.offHand ? P.offHand : P.weapon;
+  return a ? (a.slot === 'head' ? P.helmet[a.class] : P[a.class]) : w?.offHand ? P.offHand : P.weapon;
 }
 export function sell(D, camp, key) {
   const i = camp.stash.indexOf(key);
@@ -83,6 +83,14 @@ export function migrate(camp, D) {
   if (D && camp.gold === undefined) { camp.gold = D.campaign.gold.start; restock(D, camp); }
   // Campaigns from before the world map start on it at Dunmarrow.
   if (D?.world && !camp.world) camp.world = newWorld(D);
+  // Saves from before helmets were their own slot: armour then covered the head too, so each hero
+  // (and each recruit for hire) gets the helmet that came with their armour, and spare armour gets its helmet.
+  const pairOf = k => D?.armour.pieces[k]?.pair || null;
+  for (const h of [...camp.roster, ...(camp.market || [])]) {
+    if (D && h.gear && !('helmet' in h.gear)) h.gear.helmet = pairOf(h.gear.armour);
+    if (D && h.base && !('helmet' in h.base)) h.base.helmet = pairOf(h.base.armour);
+  }
+  if (D && !camp.helmets) { camp.stash.push(...camp.stash.map(pairOf).filter(Boolean)); camp.helmets = true; }
   for (const h of camp.roster) {
     h.perks ||= [];
     h.pending = h.pending.map(p => Array.isArray(p) ? { kind: 'boost', ids: p } : p);
@@ -101,10 +109,10 @@ export function makeRecruit(D, camp, rand = Math.random, bgId) {
   const names = R.names.filter(n => !taken.has(n));
   const id = 'r' + (camp.nextRecruit = (camp.nextRecruit || 0) + 1);
   const base = { id, name: pick(rand, names.length ? names : R.names), race: 'human', background: bg.name, cost: bg.cost,
-    weapon: bg.weapon, offHand: bg.offHand || null, armour: bg.armour, sprite: bg.sprite, standIn: true, traits: [] };
+    weapon: bg.weapon, offHand: bg.offHand || null, helmet: bg.helmet || null, armour: bg.armour, sprite: bg.sprite, standIn: true, traits: [] };
   for (const [stat, range] of Object.entries(bg.stats)) base[stat] = between(rand, range);
   const h = { id, base, xp: 0, level: 1, boosts: {}, perks: [], pending: [], injuries: [], kills: 0, battles: 0,
-    gear: { weapon: base.weapon, offHand: base.offHand, armour: base.armour } };
+    gear: { weapon: base.weapon, offHand: base.offHand, helmet: base.helmet, armour: base.armour } };
   const tr = perkChoices(D, h, 1, rand)[0];
   if (tr) base.traits = [tr];
   return h;
@@ -119,7 +127,7 @@ export const nextLevelXp = (D, level) => D.campaign.levels[level] ?? null;
 // The hero template for battle: base stats + level boosts + injury penalties, wearing campaign gear.
 export function heroTemplate(D, camp, h) {
   const base = baseOf(D, h);
-  const t = { ...base, weapon: h.gear.weapon, offHand: h.gear.offHand, armour: h.gear.armour, traits: [...(base.traits || []), ...h.perks] };
+  const t = { ...base, weapon: h.gear.weapon, offHand: h.gear.offHand, helmet: h.gear.helmet, armour: h.gear.armour, traits: [...(base.traits || []), ...h.perks] };
   for (const [stat, v] of Object.entries(h.boosts)) t[stat] = (t[stat] || 0) + v;
   for (const inj of h.injuries) for (const [stat, v] of Object.entries(D.campaign.injuries[inj.id].mods)) t[stat] = (t[stat] || 0) + v;
   return t;
@@ -161,7 +169,9 @@ export function restDay(camp) {
 export function slotOptions(D, camp, h, slot) {
   const base = baseOf(D, h);
   const ok = key => {
-    if (slot === 'armour') return !!D.armour.pieces[key] && !D.armour.pieces[key].natural;
+    const a = D.armour.pieces[key];
+    if (slot === 'armour') return !!a && a.slot === 'body';
+    if (slot === 'helmet') return !!a && a.slot === 'head';
     const w = D.weapons[key];
     if (!w || w.natural) return false;
     if (slot === 'offHand') return !!w.offHand && D.weapons[h.gear.weapon].hands !== 2;
@@ -174,7 +184,7 @@ export function slotOptions(D, camp, h, slot) {
 // Swap a slot to an item from the stash. The old item goes back into the stash.
 export function equip(D, camp, heroId, slot, key) {
   const h = camp.roster.find(x => x.id === heroId);
-  if (!h || h.gear[slot] === key) return;
+  if (!h || h.gear[slot] === key || (slot === 'armour' && !key)) return; // body armour can be swapped, not taken off
   if (key) { const i = camp.stash.indexOf(key); if (i < 0) return; camp.stash.splice(i, 1); }
   if (h.gear[slot]) camp.stash.push(h.gear[slot]);
   h.gear[slot] = key || null;
@@ -256,10 +266,10 @@ export function settle(D, camp, s, rand = Math.random) {
     rep.heroes.push(line);
   }
   if (won) {
-    // Loot comes off the fallen enemies: their weapons, shields and armour.
+    // Loot comes off the fallen enemies: their weapons, shields, helmets and armour.
     const dead = s.units.filter(u => u.side === 'enemy' && !u.alive && !u.fled);
     // Natural weapons and hides (beasts) are part of the animal: nothing to take.
-    const drops = dead.flatMap(u => [u.weapon, u.offHand, u.armour].filter(k => k && !D.weapons[k]?.natural && !D.armour.pieces[k]?.natural));
+    const drops = dead.flatMap(u => [u.weapon, u.offHand, u.helmet, u.armour].filter(k => k && !D.weapons[k]?.natural && !D.armour.pieces[k]?.natural));
     for (let n = between(rand, C.loot.rollsOnWin); n > 0 && drops.length; n--) {
       if (rand() > C.loot.dropChance) continue;
       const key = drops.splice(Math.floor(rand() * drops.length), 1)[0];

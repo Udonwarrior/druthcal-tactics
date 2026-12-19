@@ -32,87 +32,117 @@
   "pieces": {
     "dragonscalePlate": {
       "name": "Dragon-scale plate",
+      "slot": "body",
       "class": "heavy",
-      "head": 90,
       "body": 140,
-      "weight": 24
+      "weight": 17,
+      "icon": "scale",
+      "pair": "dragonscaleHelm",
+      "tint": "#b8352e"
     },
     "buletteSplint": {
       "name": "Bulette-shell splint",
+      "slot": "body",
       "class": "heavy",
-      "head": 100,
       "body": 160,
-      "weight": 28
+      "weight": 20,
+      "icon": "plate",
+      "pair": "buletteHelm",
+      "tint": "#a68c55"
     },
     "monkWraps": {
       "name": "Monk's wraps",
+      "slot": "body",
       "class": "light",
-      "head": 50,
       "body": 80,
-      "weight": 2
+      "weight": 2,
+      "icon": "robe",
+      "pair": "headwrap",
+      "tint": "#c9b48a"
     },
     "studdedLeather": {
       "name": "Studded leather",
+      "slot": "body",
       "class": "light",
-      "head": 40,
       "body": 65,
-      "weight": 6
+      "weight": 5,
+      "icon": "jerkin",
+      "pair": "leatherCap"
     },
     "robes": {
       "name": "Robes",
+      "slot": "body",
       "class": "light",
-      "head": 30,
       "body": 50,
-      "weight": 0
+      "weight": 0,
+      "icon": "robe",
+      "pair": "hood",
+      "tint": "#e8e0cc"
     },
     "ornateLamellar": {
       "name": "Ornate lamellar",
+      "slot": "body",
       "class": "medium",
-      "head": 80,
       "body": 120,
-      "weight": 16
+      "weight": 12,
+      "icon": "lamellar",
+      "pair": "crestedHelm",
+      "tint": "#c8a24a"
     },
     "lamellar": {
       "name": "Lamellar",
+      "slot": "body",
       "class": "medium",
-      "head": 60,
       "body": 100,
-      "weight": 14
+      "weight": 10,
+      "icon": "lamellar",
+      "pair": "ironHelm"
     },
     "heavyLamellar": {
       "name": "Heavy lamellar",
+      "slot": "body",
       "class": "heavy",
-      "head": 80,
       "body": 120,
-      "weight": 22
+      "weight": 16,
+      "icon": "lamellar",
+      "pair": "visoredHelm"
     },
     "leatherJerkin": {
       "name": "Leather jerkin",
+      "slot": "body",
       "class": "light",
-      "head": 40,
       "body": 60,
-      "weight": 5
+      "weight": 4,
+      "icon": "jerkin",
+      "pair": "leatherCap"
     },
     "gambeson": {
       "name": "Gambeson",
+      "slot": "body",
       "class": "light",
-      "head": 45,
       "body": 70,
-      "weight": 7
+      "weight": 5,
+      "icon": "padded",
+      "pair": "paddedCoif",
+      "tint": "#d8c9a3"
     },
     "mailShirt": {
       "name": "Mail shirt",
+      "slot": "body",
       "class": "medium",
-      "head": 70,
       "body": 110,
-      "weight": 15
+      "weight": 11,
+      "icon": "mail",
+      "pair": "mailCoif"
     },
     "brigandine": {
       "name": "Brigandine",
+      "slot": "body",
       "class": "heavy",
-      "head": 85,
       "body": 130,
-      "weight": 20
+      "weight": 14,
+      "icon": "plate",
+      "pair": "kettleHat"
     },
     "wolfFur": {
       "name": "Wolf fur",
@@ -161,6 +191,100 @@
       "body": 30,
       "weight": 0,
       "natural": true
+    },
+    "dragonscaleHelm": {
+      "name": "Dragon-scale helm",
+      "slot": "head",
+      "class": "heavy",
+      "head": 90,
+      "weight": 7,
+      "icon": "greathelm",
+      "tint": "#b8352e"
+    },
+    "buletteHelm": {
+      "name": "Bulette-shell helm",
+      "slot": "head",
+      "class": "heavy",
+      "head": 100,
+      "weight": 8,
+      "icon": "greathelm",
+      "tint": "#a68c55"
+    },
+    "headwrap": {
+      "name": "Monk's headwrap",
+      "slot": "head",
+      "class": "light",
+      "head": 50,
+      "weight": 0,
+      "icon": "hood",
+      "tint": "#c9b48a"
+    },
+    "leatherCap": {
+      "name": "Leather cap",
+      "slot": "head",
+      "class": "light",
+      "head": 40,
+      "weight": 1,
+      "icon": "cap"
+    },
+    "hood": {
+      "name": "Hood",
+      "slot": "head",
+      "class": "light",
+      "head": 30,
+      "weight": 0,
+      "icon": "hood",
+      "tint": "#e8e0cc"
+    },
+    "crestedHelm": {
+      "name": "Crested helm",
+      "slot": "head",
+      "class": "medium",
+      "head": 80,
+      "weight": 4,
+      "icon": "crested",
+      "tint": "#c8a24a"
+    },
+    "ironHelm": {
+      "name": "Iron helm",
+      "slot": "head",
+      "class": "medium",
+      "head": 60,
+      "weight": 4,
+      "icon": "nasal"
+    },
+    "visoredHelm": {
+      "name": "Visored helm",
+      "slot": "head",
+      "class": "heavy",
+      "head": 80,
+      "weight": 6,
+      "icon": "greathelm"
+    },
+    "paddedCoif": {
+      "name": "Padded coif",
+      "slot": "head",
+      "class": "light",
+      "head": 45,
+      "weight": 2,
+      "icon": "coif",
+      "tint": "#d8c9a3"
+    },
+    "mailCoif": {
+      "name": "Mail coif",
+      "slot": "head",
+      "class": "medium",
+      "head": 70,
+      "weight": 4,
+      "icon": "coif"
+    },
+    "kettleHat": {
+      "name": "Kettle hat",
+      "slot": "head",
+      "class": "heavy",
+      "head": 85,
+      "weight": 6,
+      "icon": "kettle"
     }
   }
 }

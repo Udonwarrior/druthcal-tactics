@@ -358,11 +358,11 @@ function drawPanel() {
       ${p.hpMin !== undefined ? `<span>On a body hit: ${p.hpMin}–${p.hpMax} HP, ${p.armMin}–${p.armMax} armour. Head hits do more.</span>` : ''}
       <span>Tap the target again to strike.</span></div>`;
   }
-  const st = D.rules.morale.states[u.morale], arm = D.armour.pieces[u.armour], ac = D.armour.classes[u.armourClass];
+  const st = D.rules.morale.states[u.morale], arm = D.armour.pieces[u.armour], helm = u.helmet ? D.armour.pieces[u.helmet] : null, ac = D.armour.classes[u.armourClass];
   $('panel').innerHTML = `
     <div class="who">
       <h2>${u.leader ? '★ ' : ''}${esc(u.name)}</h2>
-      <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${esc(arm.name)} · ${u.side === 'player' ? "Dunmarrow's Best" : esc(B.bandOf(D, s.band).name)}${u.leader ? ' · leader' : ''}</p>
+      <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${helm ? esc(helm.name) + ', ' : ''}${esc(helm ? arm.name.toLowerCase() : arm.name)} · ${u.side === 'player' ? "Dunmarrow's Best" : esc(B.bandOf(D, s.band).name)}${u.leader ? ' · leader' : ''}</p>
       <p class="morale m${u.morale}">${st}${u.morale === 2 ? ': −10 to hit and defence' : u.morale === 1 ? ': −20 to hit and defence' : u.morale === 0 ? ': runs for the map edge on its own' : ''}</p>
       ${traitsHtml(u)}
       <p class="mini"><b>AP ${u === a ? u.ap : 0}/${G.maxAp(D, u)}</b> · HP ${u.hp}/${u.maxHp} · <span class="arm a-${u.armourClass}">${ac.name} armour</span> ${u.head}/${u.body} · Fatigue ${u.fatigue}/${u.maxFatigue}</p>
@@ -611,13 +611,13 @@ function headerBtns() {
 function itemLabel(k) {
   const w = D.weapons[k], a = D.armour.pieces[k];
   if (w) return w.damage ? `${w.name} (${w.damage[0]}–${w.damage[1]})` : w.name;
-  if (a) return `${a.name} (${a.class} ${a.head}/${a.body})`;
+  if (a) return a.slot === 'head' ? `${a.name} (${a.class} helmet, ${a.head})` : `${a.name} (${a.class}, ${a.body})`;
   return k;
 }
 
 function heroCard(h, locked) {
-  const t = K.heroTemplate(D, camp, h), ar = D.armour.pieces[t.armour], tr = { traits: t.traits || [] };
-  const cell = t.cell || 48, wt = ar.weight || 0;
+  const t = K.heroTemplate(D, camp, h), ar = D.armour.pieces[t.armour], hl = t.helmet ? D.armour.pieces[t.helmet] : null, tr = { traits: t.traits || [] };
+  const cell = t.cell || 48, wt = (ar.weight || 0) + (hl?.weight || 0);
   const prev = D.campaign.levels[h.level - 1] ?? 0, next = K.nextLevelXp(D, h.level);
   const pct = next ? Math.round((h.xp - prev) / (next - prev) * 100) : 100;
   const hurt = new Set(h.injuries.flatMap(i => Object.keys(D.campaign.injuries[i.id].mods)));
@@ -626,7 +626,7 @@ function heroCard(h, locked) {
     st('HP', Math.round(t.hp * (1 + G.trait(D, tr, 'hpPct') / 100)), ['hp']), st('Melee', t.melee + G.trait(D, tr, 'melee'), ['melee']), st('Ranged', t.ranged + G.trait(D, tr, 'ranged'), ['ranged']),
     st('Melee def', t.meleeDef + G.trait(D, tr, 'meleeDef'), ['meleeDef']), st('Ranged def', t.rangedDef + G.trait(D, tr, 'rangedDef'), ['rangedDef']),
     st('Initiative', t.initiative + G.trait(D, tr, 'initiative') - wt, ['initiative']), st('Max fatigue', t.maxFatigue + G.trait(D, tr, 'maxFatigue') - wt, ['maxFatigue']),
-    st('Resolve', t.resolve + G.trait(D, tr, 'resolve'), ['resolve']), st('Armour', `${ar.head}/${ar.body}`, [])
+    st('Resolve', t.resolve + G.trait(D, tr, 'resolve'), ['resolve']), st('Armour', `${hl?.head || 0}/${ar.body}`, [])
   ].join('');
   const inj = h.injuries.map(i => { const x = D.campaign.injuries[i.id]; return `<li class="inj">${esc(x.name)}: ${esc(x.text)}, ${i.battles} more battle${i.battles > 1 ? 's' : ''}</li>`; }).join('');
   const p = h.pending[0], left = h.pending.length > 1 ? ` (${h.pending.length} picks left)` : '';
@@ -638,13 +638,6 @@ function heroCard(h, locked) {
   // Starting traits, then perks; a perk that doesn't fit the current gear is shown faded.
   const chips = [...(K.baseOf(D, h).traits || []).map(id => [id, false]), ...h.perks.map(id => [id, true])]
     .map(([id, perk]) => { const d = D.traits[id], off = perk && !K.perkFits(D, h, id); return `<span class="trait${perk ? ' perk' : ''}${off ? ' off' : ''}" title="${esc(d.text)}${off ? ' (not with this gear)' : ''}">${esc(d.name)}</span>`; }).join('');
-  const sel = (slot, label) => {
-    const twoH = slot === 'offHand' && D.weapons[h.gear.weapon]?.hands === 2;
-    const keys = (slot === 'offHand' ? [''] : []).concat(K.slotOptions(D, camp, h, slot));
-    const cur = h.gear[slot] || '';
-    const opts = twoH ? '<option>Both hands on the weapon</option>' : keys.map(k => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(k ? itemLabel(k) : 'Empty')}</option>`).join('');
-    return `<label><span>${label}</span><select data-hero="${h.id}" data-slot="${slot}"${locked || twoH || keys.length < 2 ? ' disabled' : ''}>${opts}</select></label>`;
-  };
   return `<article class="hero${h.pending.length ? ' levelling' : ''}">
     <div class="top">${t.sprite ? `<svg class="pt" viewBox="0 0 ${cell} ${cell}" aria-hidden="true"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"${t.standIn ? ' class="standin"' : ''}/></svg>` : ''}
       <div><h3>${esc(t.name)}</h3><p class="lv">Level ${h.level}${h.base ? ` ${esc(h.base.background.toLowerCase())}` : ''} · ${h.kills} kill${h.kills === 1 ? '' : 's'} · ${h.battles} battle${h.battles === 1 ? '' : 's'}</p>
@@ -652,13 +645,165 @@ function heroCard(h, locked) {
     <p class="cstats">${stats}</p>
     <p class="traits">${chips}</p>
     ${inj ? `<ul class="injs">${inj}</ul>` : ''}${boost}
-    <div class="gear">${sel('weapon', 'Weapon')}${sel('offHand', 'Off hand')}${sel('armour', 'Armour')}</div>
-    <p class="anote">${esc(ar.name)}: weight ${wt}. ${esc(D.armour.classes[ar.class].text)}</p>
+    <button type="button" class="gearBtn" data-inv="${h.id}" aria-label="Inventory for ${esc(t.name)}"><span class="mslots">${SLOTS.map(([slot, label]) => { const k = h.gear[slot]; return `<span class="mslot" title="${label}: ${k ? esc(K.itemName(D, k)) : 'empty'}">${k ? itemIcon(k) : ''}</span>`; }).join('')}</span><span>Inventory</span></button>
+    <p class="anote">${hl ? esc(hl.name) + ', ' : ''}${esc(ar.name.toLowerCase())}: weight ${wt}. ${esc(D.armour.classes[ar.class].text)}</p>
     ${h.bench
       ? `<button type="button" class="benchBtn" data-bench="${h.id}" data-to="squad"${locked || K.squadFull(D, camp) ? ' disabled' : ''}>${K.squadFull(D, camp) ? 'Squad is full' : 'Bring into the squad'}</button>`
       : `<button type="button" class="benchBtn" data-bench="${h.id}" data-to="bench"${locked ? ' disabled' : ''}>Move to the bench</button>`}
   </article>`;
 }
+
+// ---------- inventory: Battle Brothers style paper doll, stats and stash ----------
+// Slots: helmet on top; main hand, body armour and off hand below. Items are drawn as small SVG icons.
+const SLOTS = [['helmet', 'Helmet'], ['weapon', 'Main hand'], ['armour', 'Body armour'], ['offHand', 'Off hand']];
+const ARM_COLOUR = { light: '#b48a5a', medium: '#9aa4ae', heavy: '#d4d9e0' };
+const TUNIC = 'M-2.4 -6.2Q0 -4.8 2.4 -6.2L6.5 -4L5.2 -0.5L3.8 -1.2V6H-3.8V-1.2L-5.2 -0.5L-6.5 -4Z';
+const CUIRASS = 'M-4.8 -5.5L-2 -6.2Q0 -4.6 2 -6.2L4.8 -5.5L5.2 -1Q4.6 4 4 6H-4Q-4.6 4 -5.2 -1Z';
+const DOME = 'M-5 1Q-5 -6 0 -6Q5 -6 5 1Z';
+const HOOD = 'M0 -6.5Q6 -6.5 6 1L5 6.5H2.6Q3 1.2 0 0.8Q-3 1.2 -2.6 6.5H-5L-6 1Q-6 -6.5 0 -6.5Z';
+const LN = 'fill="none" stroke="#0007" stroke-width=".7"';
+const ARMOUR_ICON = {
+  cap: c => `<path d="M-5.5 1Q-5.5 -5.5 0 -5.5Q5.5 -5.5 5.5 1Z" fill="${c}"/><path d="M-6.2 0.8H6.2V2.8H-6.2Z" fill="${c}" stroke="#0007" stroke-width=".6"/>`,
+  hood: c => `<path d="${HOOD}" fill="${c}"/><ellipse cx="0" cy="2" rx="2.4" ry="3" fill="#000a"/>`,
+  coif: c => `<path d="${HOOD}" fill="${c}"/><ellipse cx="0" cy="2" rx="2.4" ry="3" fill="#000a"/><path d="M-4.4 -3H4.4M-5.4 0H-2.8M2.8 0H5.4M-5.2 3.4H-2.8M2.8 3.4H5.2" ${LN}/>`,
+  nasal: c => `<path d="${DOME}" fill="${c}"/><path d="M-5.3 0H5.3V2H-5.3Z" fill="${c}" stroke="#0007" stroke-width=".6"/><path d="M-0.8 1.5H0.8V6H-0.8Z" fill="${c}" stroke="#0007" stroke-width=".5"/>`,
+  crested: c => `<path d="M-0.6 -5.6Q1 -9 6.5 -7.2Q3 -6.6 1.6 -4.8Z" fill="#c0392b"/>${ARMOUR_ICON.nasal(c)}`,
+  kettle: c => `<path d="M-3.8 0.5Q-3.8 -5.5 0 -5.5Q3.8 -5.5 3.8 0.5Z" fill="${c}"/><path d="M-6.8 0Q0 3 6.8 0L6 2Q0 4.6 -6 2Z" fill="${c}" stroke="#0007" stroke-width=".6"/>`,
+  greathelm: c => `<path d="M-5 -4.6Q-5 -6.6 0 -6.6Q5 -6.6 5 -4.6V4.8Q5 6.6 0 6.6Q-5 6.6 -5 4.8Z" fill="${c}"/><path d="M-3.9 -1.4H3.9V0.2H-3.9Z" fill="#111"/><path d="M0 -6.4V-1.4M-1.6 2.2V4.6M0 2.2V4.6M1.6 2.2V4.6" ${LN}/>`,
+  robe: c => `<path d="M-2.4 -6.2Q0 -4.8 2.4 -6.2L6.5 -4L5.2 -0.5L3.6 -1.4L5 6.4H-5L-3.6 -1.4L-5.2 -0.5L-6.5 -4Z" fill="${c}"/><path d="M-3.4 0.6H3.4" stroke="#d9a521" stroke-width="1"/>`,
+  jerkin: c => `<path d="M-2 -6.2L0 -4.4L2 -6.2L5 -4.8V5.8H-5V-4.8Z" fill="${c}"/><path d="M0 -4.4V5.8" ${LN}/><g fill="#0006"><circle cx="-2.6" cy="-1" r=".55"/><circle cx="2.6" cy="-1" r=".55"/><circle cx="-2.6" cy="2.4" r=".55"/><circle cx="2.6" cy="2.4" r=".55"/></g>`,
+  padded: c => `<path d="${TUNIC}" fill="${c}"/><path d="M-3.8 -2.2H3.8M-3.8 0.6H3.8M-3.8 3.4H3.8M0 -4.6V6" ${LN}/>`,
+  mail: c => `<path d="${TUNIC}" fill="${c}"/><path d="M-3.4 -3H3.4M-3.6 -0.6H3.6M-3.6 1.8H3.6M-3.6 4.2H3.6" stroke="#0007" stroke-width="1" stroke-dasharray=".8 .8"/>`,
+  lamellar: c => `<path d="${TUNIC}" fill="${c}"/><path d="M-3.8 -2.4H3.8M-3.8 0.4H3.8M-3.8 3.2H3.8" ${LN}/><path d="M-2.2 -2.4V6M0 -2.4V6M2.2 -2.4V6" stroke="#0005" stroke-width=".5"/>`,
+  plate: c => `<circle cx="-4.6" cy="-4.4" r="2.2" fill="${c}" stroke="#0007" stroke-width=".5"/><circle cx="4.6" cy="-4.4" r="2.2" fill="${c}" stroke="#0007" stroke-width=".5"/><path d="${CUIRASS}" fill="${c}" stroke="#0007" stroke-width=".5"/><path d="M0 -4.8V5.6M-3.4 2.6Q0 3.8 3.4 2.6" ${LN}/>`,
+  scale: c => `<path d="${CUIRASS}" fill="${c}"/><path d="M-4 -2.6Q-3 -1.4 -2 -2.6Q-1 -1.4 0 -2.6Q1 -1.4 2 -2.6Q3 -1.4 4 -2.6M-4 0.4Q-3 1.6 -2 0.4Q-1 1.6 0 0.4Q1 1.6 2 0.4Q3 1.6 4 0.4M-3.6 3.4Q-2.6 4.6 -1.6 3.4Q-0.6 4.6 0.4 3.4Q1.4 4.6 2.4 3.4Q3.2 4.4 3.8 3.6" ${LN}/>`
+};
+function itemIcon(k, cls = '') {
+  const w = D.weapons[k], a = D.armour.pieces[k];
+  const g = w ? (w.offHand ? `<g transform="scale(1.15)">${SHIELD_ICON}</g>` : ICON[k] || '')
+    : a ? (ARMOUR_ICON[a.icon] || ARMOUR_ICON.padded)(a.tint || ARM_COLOUR[a.class] || '#aaa') : '';
+  return `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="-8 -8 16 16" aria-hidden="true">${g}</svg>`;
+}
+const slotOf = k => { const a = D.armour.pieces[k]; return a ? (a.slot === 'head' ? 'helmet' : 'armour') : D.weapons[k]?.offHand ? 'offHand' : 'weapon'; };
+// Gear after putting an item in a slot: a two-handed weapon frees the off hand.
+const withItem = (h, slot, k) => ({ ...h.gear, [slot]: k, ...(slot === 'weapon' && k && D.weapons[k].hands === 2 ? { offHand: null } : {}) });
+function canEquip(h, k) {
+  const slot = slotOf(k);
+  if (K.slotOptions(D, camp, h, slot).includes(k)) return { ok: true, slot };
+  if (D.weapons[k]?.magic && !K.baseOf(D, h).caster) return { ok: false, slot, why: 'Needs a spellcaster' };
+  if (slot === 'offHand') return { ok: false, slot, why: 'Main hand is two-handed' };
+  return { ok: false, slot, why: "Can't use this" };
+}
+// The numbers that gear changes, for the stats column and the compare arrows.
+function gearStats(h, gear) {
+  const t = { ...K.heroTemplate(D, camp, h), ...gear }, tr = { traits: t.traits || [] }, T = k => G.trait(D, tr, k);
+  const ar = D.armour.pieces[t.armour], hl = t.helmet ? D.armour.pieces[t.helmet] : null, off = t.offHand ? D.weapons[t.offHand] : null;
+  const wt = (ar?.weight || 0) + (hl?.weight || 0);
+  return {
+    head: hl ? hl.head : 0, body: ar?.body || 0, hp: Math.round(t.hp * (1 + T('hpPct') / 100)),
+    maxFatigue: t.maxFatigue + T('maxFatigue') - wt, initiative: t.initiative + T('initiative') - wt,
+    melee: t.melee + T('melee'), ranged: t.ranged + T('ranged'),
+    meleeDef: t.meleeDef + T('meleeDef') + (off?.meleeDefence || 0), rangedDef: t.rangedDef + T('rangedDef') + (off?.rangedDefence || 0),
+    resolve: t.resolve + T('resolve'), weight: wt, cls: ar?.class
+  };
+}
+const STAT_ROWS = [['head', 'Head armour'], ['body', 'Body armour'], ['hp', 'Hit points'], ['maxFatigue', 'Max fatigue'], ['initiative', 'Initiative'],
+  ['melee', 'Melee skill'], ['ranged', 'Ranged skill'], ['meleeDef', 'Melee defence'], ['rangedDef', 'Ranged defence'], ['resolve', 'Resolve'], ['weight', 'Weight']];
+
+let inv = null; // { hero, pick: { stash: index } | { slot } | null }
+function spriteSvg(t, cls = '') {
+  const c = t.cell || 48;
+  return `<svg class="${cls}" viewBox="0 0 ${c} ${c}" aria-hidden="true">${t.sprite ? `<image href="${esc(t.sprite)}" width="${c * 8}" height="${c}"${t.standIn ? ' class="standin"' : ''}/>` : ''}</svg>`;
+}
+function openInv(heroId) {
+  if (!camp) return;
+  inv = { hero: heroId || K.active(camp)[0]?.id || K.living(camp)[0]?.id, pick: null };
+  drawInv();
+  $('inv').hidden = false; $('inv').scrollTop = 0;
+  $('invClose').focus({ preventScroll: true });
+}
+function closeInv() { $('inv').hidden = true; inv = null; if (!$('camp').hidden) drawCamp(); }
+function itemCard(h, k, pick, live) {
+  const w = D.weapons[k], a = D.armour.pieces[k], slot = slotOf(k), worth = K.sellPrice(D, k);
+  const kind = a ? `${a.slot === 'head' ? 'Helmet' : 'Body armour'}, ${D.armour.classes[a.class].name.toLowerCase()}`
+    : w.offHand ? 'Shield, off hand' : `${w.hands === 2 ? 'Two-handed' : 'One-handed'} ${w.magic ? 'magic' : w.ranged ? 'ranged weapon' : 'weapon'}`;
+  const lines = [];
+  if (w?.damage) lines.push(`Damage <b>${w.damage[0]}–${w.damage[1]}</b>`, `<b>${Math.round(w.armourDamage * 100)}%</b> against armour`, `<b>${Math.round(w.pierce * 100)}%</b> ignores armour`, w.range > 1 ? `Range <b>${w.range}</b>` : '');
+  if (w?.offHand) lines.push(`Melee defence <b>+${w.meleeDefence}</b>`, `Ranged defence <b>+${w.rangedDefence}</b>`);
+  if (a) lines.push(a.slot === 'head' ? `Head armour <b>${a.head}</b>` : `Body armour <b>${a.body}</b>`, `Weight <b>${a.weight}</b>${a.weight ? `: −${a.weight} Max fatigue and Initiative` : ''}`);
+  if (a?.slot === 'body') lines.push(esc(D.armour.classes[a.class].text));
+  const skills = w?.skills?.length ? `<ul class="iskills">${w.skills.map(s => `<li><b>${esc(s.name)}</b> ${s.ap} AP: ${esc(s.text)}</li>`).join('')}</ul>` : '';
+  let acts = '';
+  if (pick.stash !== undefined) {
+    const c = canEquip(h, k), worn = h.gear[slot], frees = slot === 'weapon' && w?.hands === 2 && h.gear.offHand;
+    const note = c.ok && (worn || frees) ? `<p class="ihint">${worn ? `Replaces ${esc(K.itemName(D, worn))}` : ''}${worn && frees ? ', and the' : frees ? 'The' : ''}${frees ? ` ${esc(K.itemName(D, h.gear.offHand)).toLowerCase()} goes to the stash` : ''}.</p>` : '';
+    acts = `${note}<div class="iacts"><button type="button" class="primary" data-iact="equip"${live || !c.ok ? ' disabled' : ''}>${live ? 'After the battle' : c.ok ? 'Equip' : esc(c.why)}</button>
+      <button type="button" data-iact="sell"${live || !canTrade() ? ' disabled' : ''}>${canTrade() ? `Sell ${worth}g` : 'Sell in a town'}</button></div>`;
+  } else {
+    acts = slot === 'helmet' || slot === 'offHand'
+      ? `<div class="iacts"><button type="button" data-iact="off"${live ? ' disabled' : ''}>${live ? 'After the battle' : 'Take off'}</button></div>`
+      : `<p class="ihint">Pick ${slot === 'weapon' ? 'a weapon' : 'body armour'} in the stash to swap it.</p>`;
+  }
+  return `<div class="ihead2">${itemIcon(k, 'big')}<div><h4>${esc(K.itemName(D, k))}</h4><p>${kind} · worth ${worth}g${pick.slot ? ' · worn' : ''}</p></div></div>
+    <p class="ilines">${lines.filter(Boolean).map(x => `<span>${x}</span>`).join('')}</p>${skills}${acts}`;
+}
+function drawInv() {
+  const live = campBattleLive(), list = [...K.active(camp), ...K.benched(camp)];
+  const h = list.find(x => x.id === inv.hero) || list[0];
+  if (!h) { closeInv(); return; }
+  inv.hero = h.id;
+  const t = K.heroTemplate(D, camp, h), pick = inv.pick;
+  const pickKey = pick?.stash !== undefined ? camp.stash[pick.stash] : pick?.slot ? h.gear[pick.slot] : null;
+  const pickSlot = pick?.slot || (pickKey ? slotOf(pickKey) : null);
+  const preview = pick?.stash !== undefined && pickKey && canEquip(h, pickKey).ok ? withItem(h, pickSlot, pickKey) : null;
+  const now = gearStats(h, h.gear), next = preview ? gearStats(h, preview) : null;
+  $('invHeroes').innerHTML = list.map(x => {
+    const b = K.heroTemplate(D, camp, x);
+    return `<button type="button" role="tab" aria-selected="${x === h}" class="ihero${x.bench ? ' bench' : ''}" data-ihero="${x.id}">${spriteSvg(b)}<span>${esc(b.name.split(' ')[0])}</span></button>`;
+  }).join('');
+  $('invWho').innerHTML = `<h3>${esc(t.name)}</h3><p>Level ${h.level}${h.base ? ' ' + esc(h.base.background.toLowerCase()) : ''} · ${h.bench ? 'on the bench' : 'in the squad'}${live ? ' · gear is locked until the battle ends' : ''}</p>`;
+  const slotBtn = ([slot, label]) => {
+    const k = h.gear[slot], twoH = slot === 'offHand' && D.weapons[h.gear.weapon]?.hands === 2;
+    const cls = `islot s-${slot}${pick?.slot === slot ? ' on' : ''}${preview && pickSlot === slot ? ' target' : ''}`;
+    const body = k ? itemIcon(k) : twoH ? `<span class="ghost">${itemIcon(h.gear.weapon)}</span>` : `<span class="empty">${label}</span>`;
+    return `<button type="button" class="${cls}" data-islot="${slot}" aria-label="${label}: ${k ? esc(K.itemName(D, k)) : twoH ? 'both hands on the weapon' : 'empty'}">${body}<small>${k ? esc(K.itemName(D, k)) : twoH ? 'Two-handed' : label}</small></button>`;
+  };
+  $('invDoll').innerHTML = `<div class="ifig">${spriteSvg(t, 'pt')}</div>${SLOTS.map(slotBtn).join('')}
+    <div class="iweight"><b>${esc(D.armour.classes[now.cls]?.name || '')} armour</b><span>Weight ${now.weight}${next && next.weight !== now.weight ? ` → ${next.weight}` : ''}</span></div>`;
+  $('invStats').innerHTML = STAT_ROWS.map(([k, label]) => {
+    const v = now[k], d = next ? next[k] - v : 0, good = k === 'weight' ? d < 0 : d > 0;
+    return `<div><dt>${label}</dt><dd>${v}${d ? `<em class="${good ? 'dup' : 'ddown'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</em>` : ''}</dd></div>`;
+  }).join('');
+  // Stash: weapons, shields, helmets, then body armour. Picking a slot outlines what fits it.
+  const order = { weapon: 0, offHand: 1, helmet: 2, armour: 3 };
+  const idx = camp.stash.map((k, i) => i).sort((a, b) => order[slotOf(camp.stash[a])] - order[slotOf(camp.stash[b])] || K.itemName(D, camp.stash[a]).localeCompare(K.itemName(D, camp.stash[b])));
+  const tiles = idx.map(i => {
+    const k = camp.stash[i], c = canEquip(h, k), fit = pick?.slot && c.ok && c.slot === pick.slot;
+    return `<button type="button" class="itile${pick?.stash === i ? ' on' : ''}${c.ok ? '' : ' no'}${fit ? ' fit' : ''}" data-istash="${i}" title="${esc(itemLabel(k))}" aria-label="${esc(itemLabel(k))}">${itemIcon(k)}</button>`;
+  });
+  const blanks = Math.max(0, 18 - tiles.length);
+  $('invStash').innerHTML = tiles.join('') + '<span class="itile blank"></span>'.repeat(blanks);
+  $('invCount').textContent = `${camp.stash.length} item${camp.stash.length === 1 ? '' : 's'} · ${camp.gold ?? 0} gold`;
+  $('invCard').innerHTML = pickKey ? itemCard(h, pickKey, pick, live)
+    : pick?.slot ? `<p class="ihint">Nothing worn here. What fits is outlined in green in the stash.</p>`
+    : `<p class="ihint">Tap an item in the stash to compare it with what ${esc(t.name.split(' ')[0])} wears, then equip it. Tap a slot to see the item worn there.</p>`;
+}
+$('inv').addEventListener('click', e => {
+  if (e.target.id === 'inv') { closeInv(); return; }
+  const hb = e.target.closest('[data-ihero]'), sl = e.target.closest('[data-islot]'), st = e.target.closest('[data-istash]'), act = e.target.closest('[data-iact]');
+  if (hb) { inv.hero = hb.dataset.ihero; inv.pick = null; }
+  else if (sl) { const k = sl.dataset.islot; inv.pick = inv.pick?.slot === k ? null : { slot: k }; }
+  else if (st) { const i = +st.dataset.istash; inv.pick = inv.pick?.stash === i ? null : { stash: i }; }
+  else if (act && !campBattleLive()) {
+    const h = camp.roster.find(x => x.id === inv.hero), a = act.dataset.iact;
+    if (a === 'equip') { const k = camp.stash[inv.pick.stash], slot = slotOf(k); K.equip(D, camp, h.id, slot, k); inv.pick = { slot }; }
+    else if (a === 'sell' && canTrade()) { K.sell(D, camp, camp.stash[inv.pick.stash]); inv.pick = null; }
+    else if (a === 'off') { K.equip(D, camp, h.id, inv.pick.slot, null); inv.pick = null; }
+    saveCamp();
+  } else return;
+  drawInv();
+});
+$('invClose').onclick = closeInv;
 
 function drawCamp() {
   const live = campBattleLive();
@@ -695,10 +840,10 @@ function drawCamp() {
       (o.bonus ? `, +${o.bonus} skill` : '') + `. Record ${camp.wins} won, ${camp.losses} lost.` + (live ? ' Gear changes wait until it ends.' : '');
   }
   const stash = camp.stash.length
-    ? camp.stash.map(k => `<li>${esc(itemLabel(k))}<button type="button" class="sell" data-sell="${k}"${live || !trade ? ' disabled' : ''}>${trade ? `Sell ${K.sellPrice(D, k)}g` : 'Sell in a town'}</button></li>`).join('')
+    ? camp.stash.map(k => `<li>${itemIcon(k)}${esc(itemLabel(k))}<button type="button" class="sell" data-sell="${k}"${live || !trade ? ' disabled' : ''}>${trade ? `Sell ${K.sellPrice(D, k)}g` : 'Sell in a town'}</button></li>`).join('')
     : '<li class="none">Nothing yet. Wins drop enemy gear.</li>';
   const G$ = D.campaign.gold, sq = K.active(camp), bn = K.benched(camp);
-  $('campBody').innerHTML = `<p class="gold">Gold: <b>${camp.gold ?? 0}</b> · Squad ${sq.length} of ${G$.squadMax} · Bench ${bn.length} of ${G$.rosterMax - G$.squadMax}</p>
+  $('campBody').innerHTML = `<p class="gold">Gold: <b>${camp.gold ?? 0}</b> · Squad ${sq.length} of ${G$.squadMax} · Bench ${bn.length} of ${G$.rosterMax - G$.squadMax} <button type="button" class="invAll" data-inv="">Inventory</button></p>
     <h3 class="rhead">Squad <span>fights the next battle</span></h3>
     <div class="roster">${sq.map(h => heroCard(h, live)).join('') || '<p class="none">Nobody. Bring someone in from the bench.</p>'}</div>
     ${bn.length ? `<h3 class="rhead">Bench <span>rests: injuries heal, no XP</span></h3><div class="roster bench">${bn.map(h => heroCard(h, live)).join('')}</div>` : ''}
@@ -714,14 +859,14 @@ function marketHtml(live) {
   const full = K.rosterFull(D, camp), list = camp.market || [];
   if (!list.length) return '';
   const cards = list.map(h => {
-    const b = h.base, ar = D.armour.pieces[b.armour], w = D.weapons[b.weapon], off = b.offHand ? ' + ' + D.weapons[b.offHand].name : '';
+    const b = h.base, ar = D.armour.pieces[b.armour], hl = b.helmet ? D.armour.pieces[b.helmet] : null, w = D.weapons[b.weapon], off = b.offHand ? ' + ' + D.weapons[b.offHand].name : '';
     const why = live ? 'After the battle' : !canTrade() ? 'Hire in a town' : full ? `Roster is full (${D.campaign.gold.rosterMax})` : camp.gold < b.cost ? `Need ${b.cost - camp.gold} more gold` : '';
     const tr = b.traits.map(id => `<span class="trait" title="${esc(D.traits[id].text)}">${esc(D.traits[id].name)}</span>`).join('');
     return `<article class="recruit">
       <svg class="pt" viewBox="0 0 48 48" aria-hidden="true"><image href="${esc(b.sprite)}" width="384" height="48" class="standin"/></svg>
       <div><h4>${esc(b.name)} <span>${esc(b.background)}</span></h4>
-        <p class="cstats"><span>HP <b>${b.hp}</b></span><span>Melee <b>${b.melee}</b></span><span>Ranged <b>${b.ranged}</b></span><span>Def <b>${b.meleeDef}/${b.rangedDef}</b></span><span>Init <b>${b.initiative - (ar.weight || 0)}</b></span><span>Resolve <b>${b.resolve}</b></span></p>
-        <p class="rgear">${esc(w.name)}${esc(off)}, ${esc(ar.name.toLowerCase())} ${tr}</p></div>
+        <p class="cstats"><span>HP <b>${b.hp}</b></span><span>Melee <b>${b.melee}</b></span><span>Ranged <b>${b.ranged}</b></span><span>Def <b>${b.meleeDef}/${b.rangedDef}</b></span><span>Init <b>${b.initiative - (ar.weight || 0) - (hl?.weight || 0)}</b></span><span>Resolve <b>${b.resolve}</b></span></p>
+        <p class="rgear">${esc(w.name)}${esc(off)}, ${hl ? esc(hl.name.toLowerCase()) + ', ' : ''}${esc(ar.name.toLowerCase())} ${tr}</p></div>
       <button type="button" class="hire" data-hire="${h.id}"${why ? ' disabled' : ''}>${why || `Hire, ${b.cost}g`}</button>
     </article>`;
   }).join('');
@@ -739,13 +884,9 @@ function closeCamp() { $('camp').hidden = true; }
 $('campBtn').onclick = () => onMap() ? openWorld() : openCamp();
 $('campClose').onclick = closeCamp;
 $('camp').onclick = e => { if (e.target.id === 'camp') closeCamp(); };
-$('campBody').addEventListener('change', e => {
-  const el = e.target.closest('select[data-slot]');
-  if (!el || campBattleLive()) return;
-  K.equip(D, camp, el.dataset.hero, el.dataset.slot, el.value || null);
-  saveCamp(); drawCamp();
-});
 $('campBody').addEventListener('click', e => {
+  const ib = e.target.closest('button[data-inv]');
+  if (ib) { openInv(ib.dataset.inv); return; }
   const sell = e.target.closest('button[data-sell]'), hire = e.target.closest('button[data-hire]');
   if (sell && !campBattleLive() && canTrade()) { K.sell(D, camp, sell.dataset.sell); saveCamp(); drawCamp(); return; }
   if (hire && !campBattleLive() && canTrade()) { K.hire(D, camp, hire.dataset.hire); saveCamp(); drawCamp(); return; }
@@ -991,6 +1132,7 @@ $('help').onclick = e => { if (e.target.id === 'help') $('helpClose').click(); }
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('help').hidden) $('helpClose').click();
+  else if (!$('inv').hidden) closeInv();
   else if (!$('camp').hidden) closeCamp();
   else if (!$('world').hidden && $('worldPrompt').hidden) closeWorld();
 });

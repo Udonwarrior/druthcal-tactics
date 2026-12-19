@@ -22,17 +22,19 @@ export function newMatch(D, seed, opts = {}) {
   const pSpots = place(map.rand, map.deploy.player, squad.length, distance);
   const eSpots = place(map.rand, map.deploy.enemy, foes.length, distance);
   let uid = 0;
-  const mk = (tpl, side, [c, r], ar = D.armour.pieces[tpl.armour], tr = { traits: tpl.traits || [] }) => ({
+  // Body armour sets the armour class and body points; the helmet sets head points. Beasts' hides cover both.
+  const mk = (tpl, side, [c, r], ar = D.armour.pieces[tpl.armour], hl = tpl.helmet ? D.armour.pieces[tpl.helmet] : null,
+    wt = (ar.weight || 0) + (hl?.weight || 0), tr = { traits: tpl.traits || [] }) => ({
     uid: uid++, side, id: tpl.id, name: tpl.name,
     short: tpl.short || tpl.name.slice(0, 2), leader: !!tpl.leader,
     weapon: tpl.weapon, offHand: tpl.offHand || null,
     maxHp: Math.round(tpl.hp * (1 + trait(D, tr, 'hpPct') / 100)), hp: Math.round(tpl.hp * (1 + trait(D, tr, 'hpPct') / 100)),
-    armour: tpl.armour, armourClass: ar.class,
-    maxHead: ar.head, head: ar.head, maxBody: ar.body, body: ar.body,
+    armour: tpl.armour, helmet: tpl.helmet || null, armourClass: ar.class,
+    maxHead: hl ? hl.head : (ar.head || 0), head: hl ? hl.head : (ar.head || 0), maxBody: ar.body, body: ar.body,
     melee: tpl.melee + trait(D, tr, 'melee'), ranged: tpl.ranged + trait(D, tr, 'ranged'),
     meleeDef: tpl.meleeDef + trait(D, tr, 'meleeDef'), rangedDef: tpl.rangedDef + trait(D, tr, 'rangedDef'),
-    traits: tr.traits, weight: ar.weight || 0,
-    initiative: tpl.initiative + trait(D, tr, 'initiative'), maxFatigue: tpl.maxFatigue + trait(D, tr, 'maxFatigue') - (ar.weight || 0), fatigue: 0,
+    traits: tr.traits, weight: wt,
+    initiative: tpl.initiative + trait(D, tr, 'initiative'), maxFatigue: tpl.maxFatigue + trait(D, tr, 'maxFatigue') - wt, fatigue: 0,
     resolve: tpl.resolve + trait(D, tr, 'resolve'), morale: D.rules.morale.start,
     ap: 0, c, r, alive: true, startedRound: 0, waited: false, fx: {},
     // Art travels with the unit, so fighters that aren't in characters.json (campaign recruits) can be drawn.

@@ -6,6 +6,7 @@
       "race": "dragonborn",
       "weapon": "hammer",
       "armour": "dragonscalePlate",
+      "helmet": "dragonscaleHelm",
       "traits": [
         "commander",
         "ironLungs"
@@ -29,6 +30,7 @@
       "race": "human",
       "weapon": "bow",
       "armour": "studdedLeather",
+      "helmet": "leatherCap",
       "traits": [
         "pathfinder",
         "hawkeye"
@@ -51,6 +53,7 @@
       "weapon": "spear",
       "offHand": "shield",
       "armour": "monkWraps",
+      "helmet": "headwrap",
       "traits": [
         "footwork",
         "ironLungs"
@@ -73,6 +76,7 @@
       "weapon": "sword",
       "offHand": "shield",
       "armour": "buletteSplint",
+      "helmet": "buletteHelm",
       "traits": [
         "towering",
         "hardened"
@@ -95,6 +99,7 @@
       "race": "aasimar",
       "weapon": "lightMagic",
       "armour": "robes",
+      "helmet": "hood",
       "traits": [
         "quick"
       ],
@@ -121,6 +126,7 @@
       "weapon": "sword",
       "offHand": "shield",
       "armour": "ornateLamellar",
+      "helmet": "crestedHelm",
       "traits": [
         "commander"
       ],
@@ -142,6 +148,7 @@
       "weapon": "spear",
       "offHand": "shield",
       "armour": "lamellar",
+      "helmet": "ironHelm",
       "traits": [
         "drilled"
       ],
@@ -163,6 +170,7 @@
       "weapon": "spear",
       "offHand": "shield",
       "armour": "lamellar",
+      "helmet": "ironHelm",
       "traits": [
         "drilled"
       ],
@@ -183,6 +191,7 @@
       "short": "Ax",
       "weapon": "axe",
       "armour": "heavyLamellar",
+      "helmet": "visoredHelm",
       "traits": [
         "hardened"
       ],
@@ -204,6 +213,7 @@
       "weapon": "mace",
       "offHand": "shield",
       "armour": "heavyLamellar",
+      "helmet": "visoredHelm",
       "traits": [
         "hardened"
       ],
@@ -224,6 +234,7 @@
       "short": "Ar",
       "weapon": "bow",
       "armour": "leatherJerkin",
+      "helmet": "leatherCap",
       "traits": [
         "quick"
       ],
@@ -244,6 +255,7 @@
       "short": "Pk",
       "weapon": "polearm",
       "armour": "lamellar",
+      "helmet": "ironHelm",
       "traits": [
         "drilled"
       ],
@@ -265,6 +277,7 @@
       "weapon": "sword",
       "offHand": "shield",
       "armour": "lamellar",
+      "helmet": "ironHelm",
       "traits": [
         "drilled"
       ],
@@ -287,6 +300,7 @@
       "weapon": "sword",
       "offHand": "shield",
       "armour": "brigandine",
+      "helmet": "kettleHat",
       "traits": [
         "commander",
         "dauntless"
@@ -309,6 +323,7 @@
       "weapon": "mace",
       "offHand": "shield",
       "armour": "mailShirt",
+      "helmet": "mailCoif",
       "traits": [
         "shieldExpert"
       ],
@@ -330,6 +345,7 @@
       "short": "Vt",
       "weapon": "polearm",
       "armour": "brigandine",
+      "helmet": "kettleHat",
       "traits": [
         "hardened"
       ],
@@ -351,6 +367,7 @@
       "short": "Xb",
       "weapon": "crossbow",
       "armour": "gambeson",
+      "helmet": "paddedCoif",
       "traits": [],
       "hp": 55,
       "melee": 48,

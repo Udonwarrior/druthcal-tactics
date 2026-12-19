@@ -32,6 +32,15 @@
   <div class="campBtns"><button id="campFight" class="primary" type="button">Fight</button><button id="campClose" type="button">Close</button></div>
   <p class="campFoot"><button id="campAbandon" class="link" type="button">Abandon campaign</button></p>
 </div></div>
+<div id="inv" hidden role="dialog" aria-modal="true" aria-labelledby="invTitle"><div class="card icard">
+  <div class="ihead"><h2 id="invTitle">Inventory</h2><button id="invClose" type="button">Done</button></div>
+  <div id="invHeroes" class="istrip" role="tablist" aria-label="Choose a character"></div>
+  <div class="ibody">
+    <section class="ileft"><div id="invWho" class="iwho"></div><div id="invDoll" class="doll"></div><dl id="invStats" class="istats"></dl></section>
+    <section class="iright"><h3>Stash <span id="invCount"></span></h3><div id="invStash" class="igrid"></div></section>
+  </div>
+  <div id="invCard" class="itip" aria-live="polite"></div>
+</div></div>
 <div id="world" hidden role="dialog" aria-modal="true" aria-labelledby="worldTitle"><div class="wcard">
   <div class="whead"><div><h2 id="worldTitle">The road</h2><p id="worldInfo"></p></div>
     <div class="wbtns"><button id="wWait" type="button" title="Let six hours pass">Wait 6 h</button><button id="wRest" type="button" title="Rest a day in town: injuries heal as if a battle had passed">Rest a day</button><button id="wCompany" type="button" title="Roster, gear, hiring and selling">Company</button><button id="wClose" type="button">Close</button></div></div>
@@ -49,14 +58,14 @@
       <p><b>Fight:</b> tap a skill and every target shows its hit chance: green from 70%, amber from 40%, red below. Tap a target to aim, then tap it again to strike. Every attack, yours or the enemy's, flashes its chance as it lands.</p>
       <p><b>Line of sight:</b> bows, crossbows and magic need a clear line. Forest, rocks and hills in between block the shot unless the shooter or the target stands higher than them, so high ground sees over the trees. Targets out of sight show "No sight": tap one to see what's in the way. Fighters in between don't block, but cost −25 to hit.</p>
       <p><b>Wait</b> moves you to the end of the round. <b>End turn</b> passes. <b>End round</b> passes for every hero still to act this round.</p>
-      <p><b>Armour</b> comes in three weights. Light climbs hills at no extra AP. Medium pays +1 AP per hex in forest and swamp. Heavy pays +1 AP on every hex but soaks the most damage. Every piece also has a weight that lowers Max Fatigue and Initiative.</p>
+      <p><b>Armour</b> comes in three weights. Light climbs hills at no extra AP. Medium pays +1 AP per hex in forest and swamp. Heavy pays +1 AP on every hex but soaks the most damage. Helmets are separate and only add head armour and weight. All weight lowers Max Fatigue and Initiative.</p>
       <p><b>Initiative</b> sets who acts first each round. Armour weight lowers it, and so does fatigue: a tired fighter acts later.</p>
       <p><b>Traits</b> make each character different: Quick, Pathfinder, Footwork, Commander and more. Tap a unit to read theirs.</p>
       <p><b>Brush</b> gives +10 defence against arrows. Some hills have a higher hilltop: climbing costs AP per level, and the higher fighter gets the height bonus.</p>
       <p><b>Enemies</b> come as a hobgoblin band, a sellsword company, a wolf pack or a pack of feral beasts, in a different mix each match. The match log opens with who you face. Sellsword crossbows are slow to load, one heavy shot a turn. Beasts fight with fangs, claws, tusks and antlers: wolves are fast (Swift: +3 AP) and gang up (Pack hunter: +5 to hit for each packmate next to the target). Feral beasts mix bears, boars, badgers and stags. Beasts drop no gear.</p>
       <p>The icon on each name tag shows the weapon in hand, and a small shield means they carry one. It disappears if the shield is split.</p>
       <p><b>World map:</b> in a campaign, Map shows the land around Dunmarrow. Tap a hex to see the route and how long it takes, then tap again to travel. Roads are fastest; forest, hills and fords are slow. Enemy parties roam out of their lairs, and you see them, with their size, within 4 hexes. Parties at least as big as your squad hunt you and attack when they catch you. Smaller ones keep away. Walk into a party to attack it. The battle is fought on the ground where you meet. Towns are safe: hire, sell and rest there.</p>
-      <p><b>Camp</b> runs a campaign: the same five heroes fight battle after battle. They earn XP, and each level-up picks a perk and a stat boost. Win, and a hero who fell survives, maybe injured for two battles. Flee or lose, and the fallen are left on the field for good. Hire recruits with gold: up to 11 in the roster, 5 in each battle, the rest resting on the bench. In a campaign battle the <b>Flee</b> button sends everyone running for the edge, with no XP. Wins drop enemy gear you can equip. <b>New match</b> is a one-off battle that changes nothing.</p>
+      <p><b>Camp</b> runs a campaign: the same five heroes fight battle after battle. They earn XP, and each level-up picks a perk and a stat boost. Win, and a hero who fell survives, maybe injured for two battles. Flee or lose, and the fallen are left on the field for good. Hire recruits with gold: up to 11 in the roster, 5 in each battle, the rest resting on the bench. In a campaign battle the <b>Flee</b> button sends everyone running for the edge, with no XP. Wins drop enemy gear. Each hero's <b>Inventory</b> has four slots, helmet, main hand, body armour and off hand, plus the stash: tap an item to compare it, then equip it. <b>New match</b> is a one-off battle that changes nothing.</p>
       <p>The <b>Figures</b> button next to the clock swaps the heroes between full-body figures and portraits.</p></section>
     <section><h3>What wins fights</h3>
       <p><b>Hit chance</b> is skill minus defence. You get +5 for each ally next to the target, +10 from high ground, and bows lose accuracy at long range or through trees.</p>
