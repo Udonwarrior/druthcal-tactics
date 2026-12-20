@@ -6,12 +6,14 @@ import * as W from './world.js';
 import * as J from './contracts.js';
 import { distance } from './hex.js';
 import { renderBattlefield } from './battlefield-art.js';
+import { createBattlefieldCamera } from './battlefield-camera.js';
 
 const S = 30;                         // hex radius in SVG units
 const $ = id => document.getElementById(id);
 const esc = v => String(v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const TEAM = { player: '#c0392b', enemy: '#2f6aa3' };
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const boardCamera = createBattlefieldCamera($('board'), $('boardWrap'));
 
 // UI state (not saved): planned move, chosen skill, previewed target, inspected unit.
 let artMode = (() => { try { return localStorage.getItem('dt-art') || 'figures'; } catch { return 'figures'; } })();
@@ -110,7 +112,7 @@ function drawBoard() {
   const w = S * 1.5 * s.cols + S * 0.5, h = Math.sqrt(3) * S * (s.rows + 0.5);
   // Pad top and bottom so tall figures in the first row and name tags in the last row aren't clipped.
   const pad = artMode === 'figures' ? 28 : 4;
-  svg.setAttribute('viewBox', `0 ${-pad} ${w} ${h + pad * 2}`);
+  boardCamera.setBounds({ x: 0, y: -pad, w, h: h + pad * 2 }, s);
   const tiles = renderBattlefield(s, S);
   // Token art from data/characters.json: "sprite" is an 8-direction strip (48 px cells, S SE E NE N NW W SW),
   // "token" a square bust. The header toggle picks figures or busts.
@@ -1367,3 +1369,4 @@ setInterval(() => {
 }, 1000);
 
 load().catch(err => log('Could not start: ' + err.message));
+
