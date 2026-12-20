@@ -190,8 +190,9 @@ const isAttack = k => k.range > 0 && k.targets !== 'ally';
 const dealsDamage = k => isAttack(k) && !['knockBack', 'hook', 'splitShield'].includes(k.effect);
 
 // ---------------- Line of sight ----------------
-// A shot needs a clear line. Forest and rock stand one level above their ground, hills are their height; anything on
-// the line that stands higher than both the shooter and the target blocks the shot. So high ground sees over trees.
+// A shot needs a clear line. Forest and rock stand one level above their ground (sightHeight), mountains three, hills
+// are their height; anything on the line that stands higher than both the shooter and the target blocks the shot.
+// So high ground sees over trees.
 // Fighters on the line don't block, they make the shot harder ("Obstructed"). Of the two ways a line along hex edges
 // can run, the clearer one counts.
 export const isRangedAttack = (D, u, k) => !!D.weapons[u.weapon].ranged && k.range > 1 && k.targets !== 'ally';
@@ -199,7 +200,7 @@ export function sightLine(D, s, a, t) {
   const top = Math.max(tileOf(s, a).h, tileOf(s, t).h);
   const tryLine = nudge => {
     const path = line(a.c, a.r, t.c, t.r, nudge);
-    const blockers = path.filter(([c, r]) => { const tl = s.tiles[key(c, r)]; return !tl || tl.h + (D.terrain[tl.t].blocksSight ? 1 : 0) > top; });
+    const blockers = path.filter(([c, r]) => { const tl = s.tiles[key(c, r)]; return !tl || tl.h + (D.terrain[tl.t].sightHeight ?? (D.terrain[tl.t].blocksSight ? 1 : 0)) > top; });
     const people = path.filter(([c, r]) => unitAt(s, c, r)).length;
     return { path, blockers, people };
   };
@@ -255,8 +256,15 @@ export function hitChance(D, s, a, t, k) {
   if (ranged && ter.rangedDefence) parts.push([ter.name + ' cover', -ter.rangedDefence]);
   const drill = trait(D, t, 'formationDef');
   if (!ranged && drill && neighbors(t.c, t.r, s.cols, s.rows).some(([c, r]) => { const o = unitAt(s, c, r); return o && o.side === t.side; })) parts.push(['Drilled', -drill]);
-  const ha = tileOf(s, a).h, ht = tileOf(s, t).h;
-  if (ha > ht) parts.push(['High ground', R.heightBonus]); else if (ha < ht) parts.push(['Low ground', -R.heightBonus]);
+  // Height: melee gets a flat bonus for standing higher; a shot gets it for every level of height, up to a cap.
+  const dh = tileOf(s, a).h - tileOf(s, t).h;
+  if (dh) {
+    const v = ranged ? Math.max(-R.rangedHeightMaxLevels, Math.min(R.rangedHeightMaxLevels, dh)) * R.rangedHeightPerLevel : Math.sign(dh) * R.heightBonus;
+    parts.push([dh > 0 ? 'High ground' : 'Low ground', v]);
+  }
+  // Branches get in the way of a shot from inside a wood.
+  const from = D.terrain[tileOf(s, a).t];
+  if (ranged && from.shootPenalty) parts.push(['Shooting from ' + from.name.toLowerCase(), -from.shootPenalty]);
   if (!ranged) {
     const helpers = neighbors(t.c, t.r, s.cols, s.rows).map(([c, r]) => unitAt(s, c, r)).filter(o => o && o !== a && o.side === a.side).length;
     if (helpers && !trait(D, t, 'noSurround')) {
@@ -599,9 +607,10 @@ export function bestAction(D, s, u) {
 function spotValue(D, s, u, c, r, path) {
   const tile = s.tiles[key(c, r)], ter = D.terrain[tile.t], foes = enemiesOf(s, u).filter(f => f.morale > 0);
   const ranged = isRanged(D, u);
-  let v = tile.h * (ranged ? 6 : 3);
-  if (ter.rangedDefence && foes.some(f => isRanged(D, f))) v += 3;
-  if (ter.meleeDefence < 0 && !ranged) v += ter.meleeDefence / 2;   // swamp
+  let v = tile.h * (ranged ? 8 : 3);
+  if (ter.rangedDefence && foes.some(f => isRanged(D, f))) v += ter.rangedDefence / 5;   // forest, brush
+  if (ter.meleeDefence && !ranged) v += ter.meleeDefence / 2;                            // swamp (bad), forest
+  if (ranged && ter.shootPenalty) v -= ter.shootPenalty / 2;
   const allies = neighbors(c, r, s.cols, s.rows).filter(([nc, nr]) => { const o = unitAt(s, nc, nr); return o && o !== u && o.side === u.side; }).length;
   v += Math.min(2, allies) * (2 + trait(D, u, 'formationDef') * 0.6);
   const adj = foes.filter(f => !isRanged(D, f) && distance(f.c, f.r, c, r) === 1).length;
@@ -614,13 +623,32 @@ function spotValue(D, s, u, c, r, path) {
 }
 
 // Where to stand when nothing is in reach this turn: close on the best target, archers hold at range.
+// Steps on foot from a hex to every other, around mountains and rocks (fighters ignored: they move). Cached for the
+// current turn, so a melee fighter judges how close a foe really is, not how close it looks across a mountain.
+let walkCache = { at: null, maps: new Map() };
+function walkFrom(D, s, f) {
+  const at = `${s.seed}:${s.round}:${s.turn}`;
+  if (walkCache.at !== at) walkCache = { at, maps: new Map() };
+  const id = `${f.c},${f.r}`;
+  if (walkCache.maps.has(id)) return walkCache.maps.get(id);
+  const dist = new Map([[id, 0]]), q = [[f.c, f.r]];
+  while (q.length) {
+    const [c, r] = q.shift(), d = dist.get(key(c, r));
+    for (const [nc, nr] of neighbors(c, r, s.cols, s.rows)) {
+      const k = key(nc, nr);
+      if (!dist.has(k) && D.terrain[s.tiles[k].t].passable) { dist.set(k, d + 1); q.push([nc, nr]); }
+    }
+  }
+  walkCache.maps.set(id, dist);
+  return dist;
+}
 function approachValue(D, s, u, c, r) {
   const foes = enemiesOf(s, u).filter(f => f.morale > 0);
   if (!foes.length) return 0;
   const ranged = isRanged(D, u);
   let best = -Infinity;
   for (const f of foes) {
-    const d = distance(c, r, f.c, f.r);
+    const d = ranged ? distance(c, r, f.c, f.r) : (walkFrom(D, s, f).get(key(c, r)) ?? 99);
     const engaged = neighbors(f.c, f.r, s.cols, s.rows).filter(([nc, nr]) => { const o = unitAt(s, nc, nr); return o && o !== u && o.side === u.side; }).length;
     const want = (1 + 0.6 * (1 - f.hp / f.maxHp)) * (isRanged(D, f) ? 1.35 : 1) * (f.body + f.head < 120 ? 1.1 : 1) * (1 + 0.2 * Math.min(2, engaged));
     const v = ranged ? -Math.abs(d - 5) * 3 * want : -d * 4 * want;

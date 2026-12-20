@@ -471,7 +471,7 @@
    ],
    "hillBlobs": [
     1,
-    2
+    3
    ],
    "swampBlobs": [
     0,
@@ -480,6 +480,10 @@
    "brushBlobs": [
     2,
     4
+   ],
+   "mountainBlobs": [
+    0,
+    0
    ]
   },
   "forest": {
@@ -496,8 +500,12 @@
     3
    ],
    "hillBlobs": [
-    0,
+    1,
     2
+   ],
+   "mountainBlobs": [
+    0,
+    0
    ]
   },
   "hills": {
@@ -510,13 +518,23 @@
     7
    ],
    "peakChance": 1,
+   "summitChance": 1,
+   "summitRing": 4,
    "rocks": [
-    3,
-    6
+    2,
+    4
    ],
    "forestBlobs": [
     1,
     2
+   ],
+   "mountainBlobs": [
+    1,
+    2
+   ],
+   "mountainBlobSize": [
+    2,
+    4
    ]
   },
   "jungle": {
@@ -535,6 +553,10 @@
    "brushBlobs": [
     3,
     5
+   ],
+   "mountainBlobs": [
+    0,
+    0
    ]
   },
   "river": {
@@ -549,6 +571,10 @@
    "forestBlobs": [
     1,
     3
+   ],
+   "mountainBlobs": [
+    0,
+    0
    ]
   }
  },

@@ -22,8 +22,11 @@
     "fatigue": 3,
     "passable": true,
     "blocksSight": true,
-    "meleeDefence": 0,
-    "rough": true
+    "meleeDefence": 5,
+    "rough": true,
+    "rangedDefence": 15,
+    "shootPenalty": 10,
+    "sightHeight": 1
   },
   "swamp": {
     "name": "Swamp",
@@ -40,6 +43,16 @@
     "fatigue": 0,
     "passable": false,
     "blocksSight": true,
+    "meleeDefence": 0,
+    "sightHeight": 1
+  },
+  "mountain": {
+    "name": "Mountain",
+    "ap": 0,
+    "fatigue": 0,
+    "passable": false,
+    "blocksSight": true,
+    "sightHeight": 3,
     "meleeDefence": 0
   },
   "climbExtraAp": 1

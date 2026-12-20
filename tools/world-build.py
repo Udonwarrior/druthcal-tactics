@@ -122,11 +122,11 @@ world = {
     {"id": "seluva", "name": "Seluva edge", "band": "beasts", "c": 9, "r": 10, "radius": 3, "max": 1, "respawnDays": 12, "size": [5, 7], "text": "Where the forest turns to jungle."}
   ],
   "biomes": {
-    "plains": {"forestBlobs": [1, 2], "hillBlobs": [1, 2], "swampBlobs": [0, 1], "brushBlobs": [2, 4]},
-    "forest": {"forestBlobs": [5, 7], "forestBlobSize": [4, 7], "brushBlobs": [2, 3], "hillBlobs": [0, 2]},
-    "hills": {"hillBlobs": [3, 5], "hillBlobSize": [4, 7], "peakChance": 1, "rocks": [3, 6], "forestBlobs": [1, 2]},
-    "jungle": {"forestBlobs": [5, 8], "forestBlobSize": [3, 6], "swampBlobs": [2, 4], "brushBlobs": [3, 5]},
-    "river": {"swampBlobs": [2, 4], "swampBlobSize": [3, 5], "forestBlobs": [1, 3]}
+    "plains": {"forestBlobs": [1, 2], "hillBlobs": [1, 3], "swampBlobs": [0, 1], "brushBlobs": [2, 4], "mountainBlobs": [0, 0]},
+    "forest": {"forestBlobs": [5, 7], "forestBlobSize": [4, 7], "brushBlobs": [2, 3], "hillBlobs": [1, 2], "mountainBlobs": [0, 0]},
+    "hills": {"hillBlobs": [3, 5], "hillBlobSize": [4, 7], "peakChance": 1, "summitChance": 1, "summitRing": 4, "rocks": [2, 4], "forestBlobs": [1, 2], "mountainBlobs": [1, 2], "mountainBlobSize": [2, 4]},
+    "jungle": {"forestBlobs": [5, 8], "forestBlobSize": [3, 6], "swampBlobs": [2, 4], "brushBlobs": [3, 5], "mountainBlobs": [0, 0]},
+    "river": {"swampBlobs": [2, 4], "swampBlobSize": [3, 5], "forestBlobs": [1, 3], "mountainBlobs": [0, 0]}
   }
 }
 TOWNS.update({t['id']: (t['c'], t['r']) for t in world['towns']})

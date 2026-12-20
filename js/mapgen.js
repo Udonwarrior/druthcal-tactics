@@ -17,9 +17,9 @@ export function generateMap(seed, rules, terrain, biome) {
     const inDeploy = c => c < m.deployCols || c >= cols - m.deployCols;
     const middle = () => [m.deployCols + Math.floor(rand() * (cols - 2 * m.deployCols)), Math.floor(rand() * rows)];
 
-    const blob = (count, size, paint) => {
-      for (let b = between(rand, count); b > 0; b--) {
-        let cells = [middle()];
+    const blob = (count, size, paint, anchor = middle) => {
+      for (let b = between(rand, count || [0, 0]); b > 0; b--) {
+        let cells = [anchor()];
         const n = between(rand, size);
         while (cells.length < n) {
           const [c, r] = cells[Math.floor(rand() * cells.length)];
@@ -31,16 +31,21 @@ export function generateMap(seed, rules, terrain, biome) {
         cells.forEach(([c, r]) => paint(tiles[key(c, r)]));
       }
     };
+    // Height: hills are level 1. Hill hexes ringed mostly by hill rise to 2 (a crown), and the middle of a big
+    // crown to 3 (a summit), so ground climbs in steps rather than cliffs.
     blob(m.hillBlobs, m.hillBlobSize, t => { t.h = 1; });
-    // Some hills get a higher crown: hill hexes ringed mostly by hill become level 2.
-    if (rand() < (m.peakChance ?? 0)) {
-      const crown = Object.keys(tiles).filter(k => { const [c, r] = k.split(',').map(Number); return tiles[k].h === 1 && neighbors(c, r, cols, rows).filter(([nc, nr]) => tiles[key(nc, nr)].h >= 1).length >= 4; });
-      crown.forEach(k => { tiles[k].h = 2; });
-    }
-    blob(m.forestBlobs, m.forestBlobSize, t => { t.t = 'forest'; });
+    const raise = (lv, minRing) => Object.keys(tiles)
+      .filter(k => { const [c, r] = k.split(',').map(Number); return tiles[k].h === lv && neighbors(c, r, cols, rows).filter(([nc, nr]) => tiles[key(nc, nr)].h >= lv).length >= minRing; })
+      .forEach(k => { tiles[k].h = lv + 1; });
+    if (rand() < (m.peakChance ?? 0)) raise(1, m.crownRing ?? 4);
+    if (rand() < (m.summitChance ?? 0)) raise(2, m.summitRing ?? 3);
+    // Mountains: impassable crags that block sight, rising from the hills where there are any.
+    const hills = Object.keys(tiles).filter(k => tiles[k].h >= 1 && !inDeploy(+k.split(',')[0])).map(k => k.split(',').map(Number));
+    blob(m.mountainBlobs, m.mountainBlobSize, t => { t.t = 'mountain'; }, () => hills.length ? hills[Math.floor(rand() * hills.length)] : middle());
+    blob(m.forestBlobs, m.forestBlobSize, t => { if (t.t === 'grass') t.t = 'forest'; });
     blob(m.swampBlobs, m.swampBlobSize, t => { if (!t.h) t.t = 'swamp'; });
     if (m.brushBlobs) blob(m.brushBlobs, m.brushBlobSize, t => { if (t.t === 'grass') t.t = 'brush'; });
-    for (let i = between(rand, m.rocks); i > 0; i--) { const [c, r] = middle(); tiles[key(c, r)].t = 'rock'; }
+    for (let i = between(rand, m.rocks); i > 0; i--) { const [c, r] = middle(); if (tiles[key(c, r)].t !== 'mountain') tiles[key(c, r)].t = 'rock'; }
 
     // Deployment hexes: one strip on each edge.
     const player = [], enemy = [];

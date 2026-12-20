@@ -50,7 +50,7 @@ Turn order uses effective Initiative: base − armour weight − current fatigue
 
 `node tools/sim.mjs 300` runs AI-vs-AI matches to check balance after changing numbers. `AI_PLAYER=basic` or `AI_ENEMY=basic` swaps a side to the original simple AI, to measure AI changes.
 
-The enemy AI (`aiStep` in `js/game.js`) scores every reachable hex by the best action from there (strikes counted with follow-ups, or a stance) plus the spot itself: height, brush cover, allies beside, danger, and free hits taken on the way.
+The enemy AI (`aiStep` in `js/game.js`) scores every reachable hex by the best action from there (strikes counted with follow-ups, or a stance) plus the spot itself: height, brush and forest cover, allies beside, danger, and free hits taken on the way.
 
 ## World map
 
@@ -58,7 +58,13 @@ A campaign plays out on Tim's regional map (`assets/world/region.jpg`) with a 30
 
 ## Line of sight
 
-Ranged attacks (`isRangedAttack`: a ranged weapon's skill with range over 1) need a clear line (`sightLine` in `js/game.js`). Forest and rock (`blocksSight` in `terrain.json`) count one level above their ground, hills count their height; a hex on the line that stands higher than both the shooter's and the target's hex blocks the shot. Lines that run along hex edges are tried both ways and the clearer one counts. Fighters on the line don't block, they give "Obstructed" (−25). With a skill picked, the board shows each target's hit chance (green 70%+, amber 40%+, red below) and greys out enemies in range but out of sight; tapping one shows the line and what blocks it. Sim after the change: classic 69%, hobgoblins 69%, sellswords 65%.
+Ranged attacks (`isRangedAttack`: a ranged weapon's skill with range over 1) need a clear line (`sightLine` in `js/game.js`). Each hex on the line counts its ground height plus the terrain's `sightHeight` (forest and rock 1, mountain 3; other `blocksSight` terrain 1); a hex on the line that stands higher than both the shooter's and the target's hex blocks the shot. Lines that run along hex edges are tried both ways and the clearer one counts. Fighters on the line don't block, they give "Obstructed" (−25). With a skill picked, the board shows each target's hit chance (green 70%+, amber 40%+, red below) and greys out enemies in range but out of sight; tapping one shows the line and what blocks it. Sim after the change: classic 69%, hobgoblins 69%, sellswords 65%.
+
+## Height, mountains and cover
+
+Battle ground has heights 0 to 3 (`tile.h`). `generateMap` in `js/mapgen.js` paints hill blobs at height 1, raises a crown ring to 2 (`peakChance`, `crownRing`) and sometimes a summit to 3 (`summitChance`, `summitRing`), then anchors mountain blobs (`mountainBlobs`, `mountainBlobSize`) on hill hexes. World biomes override these (hills biome: more height, 1–2 mountain ridges; plains, forest, jungle, river: none). Mountains (`passable: false`, `sightHeight` 3) are walls. Climbing costs `climbExtraAp` per level.
+
+Hit chance (`hitChance`): a shot gets `rangedHeightPerLevel` (10) per level of height difference, capped at `rangedHeightMaxLevels` (3), and loses the same shooting uphill; melee keeps the flat `heightBonus` (±10). Forest gives `rangedDefence` 15 and `meleeDefence` 5 to the fighter inside, and `shootPenalty` 10 to anyone shooting out of it. The board draws height as paler hexes with contour rings and cliff shadows on south-facing drops. The AI's spot value weighs height (8 per level for shooters, 3 for fighters) and cover, and melee fighters measure distance to a foe by walking steps around mountains, so they don't park behind a ridge. Sim after the change (300 AI matches each): classic 70%, sellswords 64%, wolves 73%, beasts 75%; 0–1 stalled matches.
 
 ## Campaign
 
