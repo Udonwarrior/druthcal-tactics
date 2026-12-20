@@ -13,12 +13,12 @@
 <body>
 <div id="game">
 <header id="top">
-  <h1><span class="orn" aria-hidden="true">?</span> Druthcal Tactics</h1>
+  <h1><span class="orn" aria-hidden="true">✦</span> Druthcal Tactics</h1>
   <ol id="order" aria-label="Turn order"></ol>
   <div class="meta"><span id="round">Round 1</span><span id="clock">0:00</span></div>
   <div class="hbtns"><button id="helpBtn" type="button" aria-label="How to play" title="How to play"><span class="lbl">How to play</span><span class="q" aria-hidden="true">?</span></button><button id="campBtn" type="button" title="Campaign: your roster, gear and next battle">Camp</button><button id="newMatch" type="button">New match</button></div>
 </header>
-<p id="log" aria-live="polite">Loading the battlefield.</p>
+<p id="log" aria-live="polite">Loading the battlefield…</p>
 <main>
   <div id="boardWrap"><svg id="board" role="img" aria-label="Hex battlefield"></svg></div>
   <section id="hud" aria-label="Active character"></section>
@@ -59,7 +59,7 @@
   <div class="hhead">
     <div><h2 id="helpTitle">How to play</h2>
     <p class="lead">Lead Dunmarrow's Best against hobgoblins, sellswords or beasts. Kill or rout every enemy. A match takes about 5 minutes.</p></div>
-    <button id="helpX" class="hx" type="button" aria-label="Close">x</button>
+    <button id="helpX" class="hx" type="button" aria-label="Close">×</button>
   </div>
   <div class="htabs" role="tablist" aria-label="Help topics">
     <button role="tab" id="ht-basics" aria-controls="hp-basics" aria-selected="true">Basics</button>
@@ -84,14 +84,14 @@
       <h3>Reading the board</h3>
       <ul class="keys">
         <li><span class="swatch ring m4"></span><span class="kt">Outline shows morale: <span class="m4">gold confident</span>, black steady, <span class="m2">orange wavering</span>, <span class="m1">red breaking</span>, dashed fleeing.</span></li>
-        <li><span class="swatch star">?</span><span class="kt">Each side's leader. If a leader falls, their whole side checks morale.</span></li>
+        <li><span class="swatch star">★</span><span class="kt">Each side's leader. If a leader falls, their whole side checks morale.</span></li>
         <li><span class="swatch tag">B D R</span><span class="kt">Badges: <b>B</b> blinded, <b>D</b> dazed, <b>R</b> riposte, <b>W</b> spearwall, <b>S</b> shieldwall, <b>+</b> warded.</span></li>
-        <li><span class="swatch tag">?</span><span class="kt">The name tag shows the weapon in hand, plus a small shield if they carry one.</span></li>
+        <li><span class="swatch tag">⚔</span><span class="kt">The name tag shows the weapon in hand, plus a small shield if they carry one.</span></li>
       </ul>
       <p class="hint">Tap any unit to read its stats and traits. <b>Figures</b> swaps heroes between full figures and portraits.</p>
     </section>
     <section role="tabpanel" id="hp-combat" aria-labelledby="ht-combat" hidden>
-      <p class="rule"><b>Hit chance = skill - defence</b>, then:</p>
+      <p class="rule"><b>Hit chance = skill − defence</b>, then:</p>
       <div class="mods">
         <table><caption>Helps</caption>
           <tr><th>Each ally next to the target</th><td class="up">+5</td></tr>
@@ -99,12 +99,12 @@
           <tr><th>Shot from higher ground</th><td class="up">+10 a level<small>max +30</small></td></tr>
         </table>
         <table><caption>Hurts</caption>
-          <tr><th>Shooting uphill</th><td class="dn">-10 a level</td></tr>
-          <tr><th>Target in forest</th><td class="dn">-15 shot<small>-5 melee</small></td></tr>
-          <tr><th>Target in brush</th><td class="dn">-10 shot</td></tr>
-          <tr><th>Shooting out of a forest</th><td class="dn">-10</td></tr>
-          <tr><th>Someone in the line of fire</th><td class="dn">-25</td></tr>
-          <tr><th>Bow range past 2 hexes</th><td class="dn">-2 a hex</td></tr>
+          <tr><th>Shooting uphill</th><td class="dn">−10 a level</td></tr>
+          <tr><th>Target in forest</th><td class="dn">−15 shot<small>−5 melee</small></td></tr>
+          <tr><th>Target in brush</th><td class="dn">−10 shot</td></tr>
+          <tr><th>Shooting out of a forest</th><td class="dn">−10</td></tr>
+          <tr><th>Someone in the line of fire</th><td class="dn">−25</td></tr>
+          <tr><th>Bow range past 2 hexes</th><td class="dn">−2 a hex</td></tr>
         </table>
       </div>
       <div class="facts two">
@@ -118,11 +118,11 @@
       <table class="terr">
         <thead><tr><th>Ground</th><th>AP</th><th>Effect</th></tr></thead>
         <tr><th><span class="tsw" style="background:#6b8a3e"></span>Grass</th><td>2</td><td>None</td></tr>
-        <tr><th><span class="tsw" style="background:#7d8a3a"></span>Brush</th><td>2</td><td>-10 to shots at you</td></tr>
-        <tr><th><span class="tsw" style="background:#3d6332"></span>Forest</th><td>3</td><td>-15 to shots at you, -5 melee. -10 to shoot out. Blocks sight.</td></tr>
-        <tr><th><span class="tsw" style="background:#56614a"></span>Swamp</th><td>4</td><td>Your melee defence -25</td></tr>
-        <tr><th><span class="tsw hill"></span>Hill</th><td>+1</td><td>Per level climbed. Heights run 0-3; paler, ringed hexes are higher.</td></tr>
-        <tr><th><span class="tsw" style="background:#6e675d"></span>Mountain, rock</th><td>-</td><td>Can't be crossed. Blocks sight.</td></tr>
+        <tr><th><span class="tsw" style="background:#7d8a3a"></span>Brush</th><td>2</td><td>−10 to shots at you</td></tr>
+        <tr><th><span class="tsw" style="background:#3d6332"></span>Forest</th><td>3</td><td>−15 to shots at you, −5 melee. −10 to shoot out. Blocks sight.</td></tr>
+        <tr><th><span class="tsw" style="background:#56614a"></span>Swamp</th><td>4</td><td>Your melee defence −25</td></tr>
+        <tr><th><span class="tsw hill"></span>Hill</th><td>+1</td><td>Per level climbed. Heights run 0–3; paler, ringed hexes are higher.</td></tr>
+        <tr><th><span class="tsw" style="background:#6e675d"></span>Mountain, rock</th><td>—</td><td>Can't be crossed. Blocks sight.</td></tr>
       </table>
       <h3>Armour weight</h3>
       <div class="facts three">
@@ -148,7 +148,7 @@
         <p><b>World map</b><span>Tap a hex to see the route and travel time, tap again to go. Parties your size or bigger hunt you; smaller ones run. The river can only be crossed at Dunmarrow's bridge.</span></p>
         <p><b>Towns</b><span>Safe. Hire recruits, sell loot, buy food, rest and take contracts there.</span></p>
         <p><b>Wages and food</b><span>Every midnight each hero is paid (named heroes 5g, recruits a tenth of their price, more per level) and eats a ration. Unpaid or hungry, they start battles Wavering; after 3 days recruits walk out.</span></p>
-        <p><b>Contracts</b><span>The real money. Bounties on a nearby party and wagon escorts, 130-320g. Choose how much is paid up front: it's yours even if the job fails, but the total is lower.</span></p>
+        <p><b>Contracts</b><span>The real money. Bounties on a nearby party and wagon escorts, 130–320g. Choose how much is paid up front: it's yours even if the job fails, but the total is lower.</span></p>
         <p><b>Death</b><span>Win, and the fallen live, maybe injured. Flee or lose, and they're gone for good.</span></p>
         <p><b>Roster</b><span>Up to 11 hired, 5 fight. The bench rests and heals.</span></p>
         <p><b>Inventory</b><span>Helmet, main hand, body armour, off hand. Tap an item to compare it, then equip.</span></p>
@@ -161,3 +161,4 @@
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
+

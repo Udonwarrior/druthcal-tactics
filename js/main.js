@@ -109,7 +109,7 @@ function drawBoard() {
     if (u.face === undefined) u.face = u.side === 'player' ? 2 : 6;
     const tag = useSprite ? nameTag(u, 0, S * 0.62) : nameTag(u, 0, R * 0.42), side = tag.w / 2;
     const common = `
-      ${u.leader ? `<text x="${useSprite ? -side - 7 : -S * 0.55}" y="${useSprite ? S * 0.62 + 11 : -11}" text-anchor="middle" font-size="14" fill="#d9a521" stroke="#111" stroke-width="2.5" paint-order="stroke">?</text>` : ''}
+      ${u.leader ? `<text x="${useSprite ? -side - 7 : -S * 0.55}" y="${useSprite ? S * 0.62 + 11 : -11}" text-anchor="middle" font-size="14" fill="#d9a521" stroke="#111" stroke-width="2.5" paint-order="stroke">★</text>` : ''}
       <g class="badge" display="none"><circle cx="${useSprite ? side + 8 : S * 0.5}" cy="${useSprite ? S * 0.62 + 6 : -15}" r="8" fill="#d9a521" stroke="#111"/><text x="${useSprite ? side + 8 : S * 0.5}" y="${useSprite ? S * 0.62 + 10 : -11}" text-anchor="middle" font-size="11" font-weight="700" fill="#111"></text></g>`;
     if (useSprite) {
       // PixelLab fills the canvas whatever the race. A sprite drawn on a bigger canvas (56, 64 px) stands taller at the
@@ -380,7 +380,7 @@ function hudNote(a, u) {
   if (skill && aim !== null) {
     const t = s.units[aim], p = G.preview(D, s, a, t, skill);
     return `<strong>${esc(skill.name)} on ${esc(t.name)}: ${p.chance}% to hit.</strong> Tap the target again to strike.
-      <span>${p.parts.map(([l, v]) => `${esc(l)} ${v > 0 ? '+' : ''}${v}`).join(' � ')}${p.hpMin !== undefined ? ` � body hit ${p.hpMin}-${p.hpMax} HP, ${p.armMin}-${p.armMax} armour` : ''}</span>`;
+      <span>${p.parts.map(([l, v]) => `${esc(l)} ${v > 0 ? '+' : ''}${v}`).join(' · ')}${p.hpMin !== undefined ? ` · body hit ${p.hpMin}–${p.hpMax} HP, ${p.armMin}–${p.armMax} armour` : ''}</span>`;
   }
   if (skill && u === a) return `<strong>${esc(skill.name)}</strong> (${skill.ap} AP, ${skill.fatigue} fatigue): ${esc(skill.text)}`;
   if (inspect && inspect !== a) return 'Tap an empty hex to return to the active character.';
@@ -399,7 +399,7 @@ function drawHud() {
     ${note ? `<p class="hnote" aria-live="polite">${note}</p>` : ''}
     <div class="hpor">${portrait(u)}</div>
     <div class="hvit">
-      <div class="hname"><h2>${u.leader ? '<span class="lead" title="Leader">?</span> ' : ''}${esc(u.name)}</h2><span class="hap" title="Action points left this turn"><b>${ap}</b> / ${max} AP</span><span class="morale m${u.morale}">${D.rules.morale.states[u.morale]}</span></div>
+      <div class="hname"><h2>${u.leader ? '<span class="lead" title="Leader">★</span> ' : ''}${esc(u.name)}</h2><span class="hap" title="Action points left this turn"><b>${ap}</b> / ${max} AP</span><span class="morale m${u.morale}">${D.rules.morale.states[u.morale]}</span></div>
       ${hbar('Armour', u.head + u.body, u.maxHead + u.maxBody, 'arm')}
       ${hbar('HP', u.hp, u.maxHp, 'hp')}
       ${hbar('Fatigue', u.fatigue, u.maxFatigue, 'fat')}
@@ -435,18 +435,18 @@ function drawPanel() {
   $('panel').innerHTML = `
     ${note ? `<p class="pnote">${note}</p>` : ''}
     <div class="who">
-      <h2>${u.leader ? '? ' : ''}${esc(u.name)}</h2>
-      <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} � ${helm ? esc(helm.name) + ', ' : ''}${esc(helm ? arm.name.toLowerCase() : arm.name)} � ${u.side === 'player' ? "Dunmarrow's Best" : esc(B.bandOf(D, s.band).name)}${u.leader ? ' � leader' : ''}</p>
-      <p class="morale m${u.morale}">${st}${u.morale === 2 ? ': -10 to hit and defence' : u.morale === 1 ? ': -20 to hit and defence' : u.morale === 0 ? ': runs for the map edge on its own' : ''}</p>
+      <h2>${u.leader ? '★ ' : ''}${esc(u.name)}</h2>
+      <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${helm ? esc(helm.name) + ', ' : ''}${esc(helm ? arm.name.toLowerCase() : arm.name)} · ${u.side === 'player' ? "Dunmarrow's Best" : esc(B.bandOf(D, s.band).name)}${u.leader ? ' · leader' : ''}</p>
+      <p class="morale m${u.morale}">${st}${u.morale === 2 ? ': −10 to hit and defence' : u.morale === 1 ? ': −20 to hit and defence' : u.morale === 0 ? ': runs for the map edge on its own' : ''}</p>
       ${traitsHtml(u)}
     </div>
     <div class="stats">
       ${bar('Head', u.head, u.maxHead, '#9a9a9a')}
       ${bar('Body', u.body, u.maxBody, '#7a7a7a')}
       <p class="hint"><b class="arm a-${u.armourClass}">${ac.name} armour</b> (weight ${u.weight}): ${esc(ac.text)} Weight lowers Max Fatigue and Initiative.</p>
-      <p class="hint">Melee ${u.melee} � Ranged ${u.ranged} � Def ${u.meleeDef}/${u.rangedDef} � Resolve ${u.resolve}</p>
-      <p class="hint">Initiative <b>${G.initiativeOf(D, u)}</b> = ${u.initiative} - ${u.weight} armour${u.fatigue ? ` - ${u.fatigue} tired` : ''}</p>
-      <p class="hint">On ${ter.name.toLowerCase()}${tile.h ? `, height ${tile.h}` : ''}${ter.rangedDefence ? ` (-${ter.rangedDefence} to be shot${ter.meleeDefence > 0 ? `, -${ter.meleeDefence} in melee` : ''}${ter.shootPenalty ? `, -${ter.shootPenalty} to shoot out` : ''})` : ''}${status.length ? ' � ' + status.join(' � ') : ''}</p>
+      <p class="hint">Melee ${u.melee} · Ranged ${u.ranged} · Def ${u.meleeDef}/${u.rangedDef} · Resolve ${u.resolve}</p>
+      <p class="hint">Initiative <b>${G.initiativeOf(D, u)}</b> = ${u.initiative} − ${u.weight} armour${u.fatigue ? ` − ${u.fatigue} tired` : ''}</p>
+      <p class="hint">On ${ter.name.toLowerCase()}${tile.h ? `, height ${tile.h}` : ''}${ter.rangedDefence ? ` (−${ter.rangedDefence} to be shot${ter.meleeDefence > 0 ? `, −${ter.meleeDefence} in melee` : ''}${ter.shootPenalty ? `, −${ter.shootPenalty} to shoot out` : ''})` : ''}${status.length ? ' · ' + status.join(' · ') : ''}</p>
     </div>`;
 }
 
@@ -582,7 +582,7 @@ function onBoardClick(e) {
       if (aim === who.uid) { const sk = skill; rec(`${a.name} uses ${sk.name}.`); act(G.useSkill(D, s, a, sk, who)); return; }
       aim = who.uid; blockedAim = null; inspect = null; render();
       const p = G.preview(D, s, a, who, skill);
-      log(`${skill.name} on ${who.name}: ${p.chance}% to hit${p.hpMin !== undefined ? `, ${p.hpMin}-${p.hpMax} HP on a body hit` : ''}. Tap again to strike.`);
+      log(`${skill.name} on ${who.name}: ${p.chance}% to hit${p.hpMin !== undefined ? `, ${p.hpMin}–${p.hpMax} HP on a body hit` : ''}. Tap again to strike.`);
       return;
     }
     if (who && G.blockedFor(D, s, a, skill).includes(who)) {
@@ -600,7 +600,7 @@ function onBoardClick(e) {
     plan = k; render();
     const th = G.threatsOnPath(D, s, a, G.pathTo(reach, c, r));
     const warn = th.map(x => `${x.o.name} (${x.kind === 'spearwall' ? 'spearwall, ' : ''}${x.chance}% to hit)`).join(', ');
-    log(`Move costs ${reach.get(k).ap} AP and ${reach.get(k).fat} fatigue.${th.length ? ` ? ${th.length === 1 ? 'An attack' : th.length + ' attacks'} of opportunity: ${warn}.` : ''} Tap again to march.`);
+    log(`Move costs ${reach.get(k).ap} AP and ${reach.get(k).fat} fatigue.${th.length ? ` ⚠ ${th.length === 1 ? 'An attack' : th.length + ' attacks'} of opportunity: ${warn}.` : ''} Tap again to march.`);
     return;
   }
   const path = G.pathTo(reach, c, r);
@@ -665,7 +665,7 @@ function headerBtns() {
 
 function itemLabel(k) {
   const w = D.weapons[k], a = D.armour.pieces[k];
-  if (w) return w.damage ? `${w.name} (${w.damage[0]}-${w.damage[1]})` : w.name;
+  if (w) return w.damage ? `${w.name} (${w.damage[0]}–${w.damage[1]})` : w.name;
   if (a) return a.slot === 'head' ? `${a.name} (${a.class} helmet, ${a.head})` : `${a.name} (${a.class}, ${a.body})`;
   return k;
 }
@@ -695,7 +695,7 @@ function heroCard(h, locked) {
     .map(([id, perk]) => { const d = D.traits[id], off = perk && !K.perkFits(D, h, id); return `<span class="trait${perk ? ' perk' : ''}${off ? ' off' : ''}" title="${esc(d.text)}${off ? ' (not with this gear)' : ''}">${esc(d.name)}</span>`; }).join('');
   return `<article class="hero${h.pending.length ? ' levelling' : ''}">
     <div class="top">${t.sprite ? `<svg class="pt" viewBox="0 0 ${cell} ${cell}" aria-hidden="true"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"${t.standIn ? ' class="standin"' : ''}/></svg>` : ''}
-      <div><h3>${esc(t.name)}</h3><p class="lv">Level ${h.level}${h.base ? ` ${esc(h.base.background.toLowerCase())}` : ''} � ${h.kills} kill${h.kills === 1 ? '' : 's'} � ${h.battles} battle${h.battles === 1 ? '' : 's'}${onMap() ? ` � ${K.wageOf(D, h)}g a day` : ''}</p>
+      <div><h3>${esc(t.name)}</h3><p class="lv">Level ${h.level}${h.base ? ` ${esc(h.base.background.toLowerCase())}` : ''} · ${h.kills} kill${h.kills === 1 ? '' : 's'} · ${h.battles} battle${h.battles === 1 ? '' : 's'}${onMap() ? ` · ${K.wageOf(D, h)}g a day` : ''}</p>
       <div class="xp" title="${h.xp} XP"><i style="width:${pct}%"></i></div><p class="xpn">${next ? `${h.xp} / ${next} XP` : `${h.xp} XP, top level`}</p></div></div>
     <p class="cstats">${stats}</p>
     <p class="traits">${chips}</p>
@@ -785,9 +785,9 @@ function itemCard(h, k, pick, live) {
   const kind = a ? `${a.slot === 'head' ? 'Helmet' : 'Body armour'}, ${D.armour.classes[a.class].name.toLowerCase()}`
     : w.offHand ? 'Shield, off hand' : `${w.hands === 2 ? 'Two-handed' : 'One-handed'} ${w.magic ? 'magic' : w.ranged ? 'ranged weapon' : 'weapon'}`;
   const lines = [];
-  if (w?.damage) lines.push(`Damage <b>${w.damage[0]}-${w.damage[1]}</b>`, `<b>${Math.round(w.armourDamage * 100)}%</b> against armour`, `<b>${Math.round(w.pierce * 100)}%</b> ignores armour`, w.range > 1 ? `Range <b>${w.range}</b>` : '');
+  if (w?.damage) lines.push(`Damage <b>${w.damage[0]}–${w.damage[1]}</b>`, `<b>${Math.round(w.armourDamage * 100)}%</b> against armour`, `<b>${Math.round(w.pierce * 100)}%</b> ignores armour`, w.range > 1 ? `Range <b>${w.range}</b>` : '');
   if (w?.offHand) lines.push(`Melee defence <b>+${w.meleeDefence}</b>`, `Ranged defence <b>+${w.rangedDefence}</b>`);
-  if (a) lines.push(a.slot === 'head' ? `Head armour <b>${a.head}</b>` : `Body armour <b>${a.body}</b>`, `Weight <b>${a.weight}</b>${a.weight ? `: -${a.weight} Max fatigue and Initiative` : ''}`);
+  if (a) lines.push(a.slot === 'head' ? `Head armour <b>${a.head}</b>` : `Body armour <b>${a.body}</b>`, `Weight <b>${a.weight}</b>${a.weight ? `: −${a.weight} Max fatigue and Initiative` : ''}`);
   if (a?.slot === 'body') lines.push(esc(D.armour.classes[a.class].text));
   const skills = w?.skills?.length ? `<ul class="iskills">${w.skills.map(s => `<li><b>${esc(s.name)}</b> ${s.ap} AP: ${esc(s.text)}</li>`).join('')}</ul>` : '';
   let acts = '';
@@ -801,7 +801,7 @@ function itemCard(h, k, pick, live) {
       ? `<div class="iacts"><button type="button" data-iact="off"${live ? ' disabled' : ''}>${live ? 'After the battle' : 'Take off'}</button></div>`
       : `<p class="ihint">Pick ${slot === 'weapon' ? 'a weapon' : 'body armour'} in the stash to swap it.</p>`;
   }
-  return `<div class="ihead2">${itemIcon(k, 'big')}<div><h4>${esc(K.itemName(D, k))}</h4><p>${kind} � worth ${worth}g${pick.slot ? ' � worn' : ''}</p></div></div>
+  return `<div class="ihead2">${itemIcon(k, 'big')}<div><h4>${esc(K.itemName(D, k))}</h4><p>${kind} · worth ${worth}g${pick.slot ? ' · worn' : ''}</p></div></div>
     <p class="ilines">${lines.filter(Boolean).map(x => `<span>${x}</span>`).join('')}</p>${skills}${acts}`;
 }
 function drawInv() {
@@ -818,7 +818,7 @@ function drawInv() {
     const b = K.heroTemplate(D, camp, x);
     return `<button type="button" role="tab" aria-selected="${x === h}" class="ihero${x.bench ? ' bench' : ''}" data-ihero="${x.id}">${spriteSvg(b)}<span>${esc(b.name.split(' ')[0])}</span></button>`;
   }).join('');
-  $('invWho').innerHTML = `<h3>${esc(t.name)}</h3><p>Level ${h.level}${h.base ? ' ' + esc(h.base.background.toLowerCase()) : ''} � ${h.bench ? 'on the bench' : 'in the squad'}${live ? ' � gear is locked until the battle ends' : ''}</p>`;
+  $('invWho').innerHTML = `<h3>${esc(t.name)}</h3><p>Level ${h.level}${h.base ? ' ' + esc(h.base.background.toLowerCase()) : ''} · ${h.bench ? 'on the bench' : 'in the squad'}${live ? ' · gear is locked until the battle ends' : ''}</p>`;
   const slotBtn = ([slot, label]) => {
     const k = h.gear[slot], twoH = slot === 'offHand' && D.weapons[h.gear.weapon]?.hands === 2;
     const cls = `islot s-${slot}${pick?.slot === slot ? ' on' : ''}${preview && pickSlot === slot ? ' target' : ''}`;
@@ -826,10 +826,10 @@ function drawInv() {
     return `<button type="button" class="${cls}" data-islot="${slot}" aria-label="${label}: ${k ? esc(K.itemName(D, k)) : twoH ? 'both hands on the weapon' : 'empty'}">${body}<small>${k ? esc(K.itemName(D, k)) : twoH ? 'Two-handed' : label}</small></button>`;
   };
   $('invDoll').innerHTML = `<div class="ifig">${spriteSvg(t, 'pt')}</div>${SLOTS.map(slotBtn).join('')}
-    <div class="iweight"><b>${esc(D.armour.classes[now.cls]?.name || '')} armour</b><span>Weight ${now.weight}${next && next.weight !== now.weight ? `  ${next.weight}` : ''}</span></div>`;
+    <div class="iweight"><b>${esc(D.armour.classes[now.cls]?.name || '')} armour</b><span>Weight ${now.weight}${next && next.weight !== now.weight ? ` → ${next.weight}` : ''}</span></div>`;
   $('invStats').innerHTML = STAT_ROWS.map(([k, label]) => {
     const v = now[k], d = next ? next[k] - v : 0, good = k === 'weight' ? d < 0 : d > 0;
-    return `<div><dt>${label}</dt><dd>${v}${d ? `<em class="${good ? 'dup' : 'ddown'}">${d > 0 ? '+' : '-'}${Math.abs(d)}</em>` : ''}</dd></div>`;
+    return `<div><dt>${label}</dt><dd>${v}${d ? `<em class="${good ? 'dup' : 'ddown'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</em>` : ''}</dd></div>`;
   }).join('');
   // Stash: weapons, shields, helmets, then body armour. Picking a slot outlines what fits it.
   const order = { weapon: 0, offHand: 1, helmet: 2, armour: 3 };
@@ -840,7 +840,7 @@ function drawInv() {
   });
   const blanks = Math.max(0, 18 - tiles.length);
   $('invStash').innerHTML = tiles.join('') + '<span class="itile blank"></span>'.repeat(blanks);
-  $('invCount').textContent = `${camp.stash.length} item${camp.stash.length === 1 ? '' : 's'} � ${camp.gold ?? 0} gold`;
+  $('invCount').textContent = `${camp.stash.length} item${camp.stash.length === 1 ? '' : 's'} · ${camp.gold ?? 0} gold`;
   $('invCard').innerHTML = pickKey ? itemCard(h, pickKey, pick, live)
     : pick?.slot ? `<p class="ihint">Nothing worn here. What fits is outlined in green in the stash.</p>`
     : `<p class="ihint">Tap an item in the stash to compare it with what ${esc(t.name.split(' ')[0])} wears, then equip it. Tap a slot to see the item worn there.</p>`;
@@ -901,7 +901,7 @@ function drawCamp() {
     ? camp.stash.map(k => `<li>${itemIcon(k)}${esc(itemLabel(k))}<button type="button" class="sell" data-sell="${k}"${live || !trade ? ' disabled' : ''}>${trade ? `Sell ${K.sellPrice(D, k)}g` : 'Sell in a town'}</button></li>`).join('')
     : '<li class="none">Nothing yet. Wins drop enemy gear.</li>';
   const G$ = D.campaign.gold, sq = K.active(camp), bn = K.benched(camp);
-  $('campBody').innerHTML = `<p class="gold">Gold: <b>${camp.gold ?? 0}</b>${onMap() ? ` � Wages <b>${K.wagesPerDay(D, camp)}g</b> a day � Food <b>${camp.food}</b> (${K.foodDays(D, camp)} days)` : ''} � Squad ${sq.length} of ${G$.squadMax} � Bench ${bn.length} of ${G$.rosterMax - G$.squadMax} <button type="button" class="invAll" data-inv="">Inventory</button></p>${onMap() && K.troubled(camp) ? `<p class="warn">${camp.unpaid ? `Unpaid for ${camp.unpaid} day${camp.unpaid > 1 ? 's' : ''}` : ''}${camp.unpaid && camp.hungry ? ' and ' : ''}${camp.hungry ? `${camp.unpaid ? 'h' : 'H'}ungry for ${camp.hungry} day${camp.hungry > 1 ? 's' : ''}` : ''}: everyone starts the next battle Wavering. After ${D.campaign.upkeep.desertAfter} days, recruits start to walk out.</p>` : ''}
+  $('campBody').innerHTML = `<p class="gold">Gold: <b>${camp.gold ?? 0}</b>${onMap() ? ` · Wages <b>${K.wagesPerDay(D, camp)}g</b> a day · Food <b>${camp.food}</b> (${K.foodDays(D, camp)} days)` : ''} · Squad ${sq.length} of ${G$.squadMax} · Bench ${bn.length} of ${G$.rosterMax - G$.squadMax} <button type="button" class="invAll" data-inv="">Inventory</button></p>${onMap() && K.troubled(camp) ? `<p class="warn">${camp.unpaid ? `Unpaid for ${camp.unpaid} day${camp.unpaid > 1 ? 's' : ''}` : ''}${camp.unpaid && camp.hungry ? ' and ' : ''}${camp.hungry ? `${camp.unpaid ? 'h' : 'H'}ungry for ${camp.hungry} day${camp.hungry > 1 ? 's' : ''}` : ''}: everyone starts the next battle Wavering. After ${D.campaign.upkeep.desertAfter} days, recruits start to walk out.</p>` : ''}
     <h3 class="rhead">Squad <span>fights the next battle</span></h3>
     <div class="roster">${sq.map(h => heroCard(h, live)).join('') || '<p class="none">Nobody. Bring someone in from the bench.</p>'}</div>
     ${bn.length ? `<h3 class="rhead">Bench <span>rests: injuries heal, no XP</span></h3><div class="roster bench">${bn.map(h => heroCard(h, live)).join('')}</div>` : ''}
@@ -1012,9 +1012,9 @@ const closeWorld = () => { $('world').hidden = true; };
 function drawWorld() {
   const w = camp.world, Wd = D.world, sz = WS(), live = campBattleLive();
   const town = W.townAt(D, ...w.pos);
-  $('worldInfo').innerHTML = `${W.clock(w)} � ${esc(town ? town.name : W.terrainName(D, ...w.pos))} � Gold ${camp.gold ?? 0} � Wages ${K.wagesPerDay(D, camp)}g a day � ` +
-    `<span${K.foodDays(D, camp) < 2 ? ' class="low"' : ''}>Food ${K.foodDays(D, camp)} day${K.foodDays(D, camp) === 1 ? '' : 's'}</span> � Squad ${K.active(camp).length}` +
-    (K.troubled(camp) ? ` � <span class="low">${camp.unpaid ? 'Unpaid' : 'Hungry'}</span>` : '');
+  $('worldInfo').innerHTML = `${W.clock(w)} · ${esc(town ? town.name : W.terrainName(D, ...w.pos))} · Gold ${camp.gold ?? 0} · Wages ${K.wagesPerDay(D, camp)}g a day · ` +
+    `<span${K.foodDays(D, camp) < 2 ? ' class="low"' : ''}>Food ${K.foodDays(D, camp)} day${K.foodDays(D, camp) === 1 ? '' : 's'}</span> · Squad ${K.active(camp).length}` +
+    (K.troubled(camp) ? ` · <span class="low">${camp.unpaid ? 'Unpaid' : 'Hungry'}</span>` : '');
   $('wRest').hidden = $('wJobs').hidden = $('wFood').hidden = !town;
   $('wWait').disabled = $('wRest').disabled = $('wJobs').disabled = $('wFood').disabled = wBusy || live;
   const job = J.active(camp);
@@ -1314,3 +1314,4 @@ setInterval(() => {
 }, 1000);
 
 load().catch(err => log('Could not start: ' + err.message));
+

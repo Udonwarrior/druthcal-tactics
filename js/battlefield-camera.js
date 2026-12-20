@@ -17,13 +17,13 @@ export function createBattlefieldCamera(svg, wrap) {
   controls.className = 'battle-camera';
   controls.setAttribute('role', 'group');
   controls.setAttribute('aria-label', 'Battlefield camera');
-  controls.innerHTML = '<button type="button" data-camera="out" aria-label="Zoom out" title="Zoom out (minus)">-</button>' +
+  controls.innerHTML = '<button type="button" data-camera="out" aria-label="Zoom out" title="Zoom out (minus)">−</button>' +
     '<output aria-label="Battlefield zoom">100%</output>' +
     '<button type="button" data-camera="in" aria-label="Zoom in" title="Zoom in (plus)">+</button>' +
     '<button type="button" data-camera="fit" title="Show the whole battlefield (0)">Fit</button>';
   const help = document.createElement('p');
   help.className = 'battle-camera-help';
-  help.textContent = 'Scroll or pinch to zoom � drag to pan � tap a hex to play';
+  help.textContent = 'Scroll or pinch to zoom · drag to pan · tap a hex to play';
   wrap.append(controls, help);
   svg.setAttribute('tabindex', '0');
   svg.setAttribute('aria-label', 'Hex battlefield. Scroll or pinch to zoom, drag to pan. Plus and minus zoom; 0 fits the map.');
