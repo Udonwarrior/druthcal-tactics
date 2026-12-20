@@ -169,8 +169,8 @@ function drawBoard() {
       ${common}
     </g></g>`;
   }).join('');
-  svg.innerHTML = `<g id="tiles">${tiles}</g><g id="overlay" pointer-events="none"></g><g id="units">${toks}</g><g id="labels">${labels.join('')}</g><g id="aimfx" pointer-events="none"></g><g id="fx" pointer-events="none"></g>`;
-  s.units.forEach(u => placeToken(u));
+  svg.innerHTML = `<g id="tiles">${tiles}</g><g id="overlay" pointer-events="none"></g><g id="units">${toks}${labels.join('')}</g><g id="aimfx" pointer-events="none"></g><g id="fx" pointer-events="none"></g>`;
+  placeAll();
   svg.onclick = onBoardClick;
 }
 
@@ -185,6 +185,7 @@ function placeToken(u, c = u.c, r = u.r) {
     el.style.display = u.alive ? '' : 'none';
   }
   g.dataset.at = c + ',' + r;
+  depthSort(u);
   lab.querySelector('.hpbar').setAttribute('width', Math.max(0, 30 * u.hp / u.maxHp));
   const ring = g.querySelector('.mring');
   ring.setAttribute('stroke', MORALE_STROKE[u.morale]);
@@ -203,10 +204,22 @@ function face(u, c1, r1, c2, r2) {
   const spr = $('u' + u.uid)?.querySelector('.spr');
   if (spr) { const c = +spr.dataset.cell; spr.setAttribute('viewBox', `${u.face * c} 0 ${c} ${c}`); }
 }
-// Lower rows draw over upper ones so tall figures overlap naturally.
-function depthSort() {
-  const g = $('units');
-  [...s.units].sort((a, b) => toPixel(a.c, a.r, S)[1] - toPixel(b.c, b.r, S)[1]).forEach(u => { const el = $('u' + u.uid); if (el) g.appendChild(el); });
+// Figures further south (lower on screen) draw over those to the north, so a tall figure stands in front of whoever
+// is behind it. Each name tag sits right after its own figure in the same layer, so a figure in front also covers the
+// tags behind it. Sorted by where each token stands on screen right now (mid-walk too), on every placement. A walking
+// token is never moved in the DOM itself (that would cut its slide short): the others are re-slotted around it.
+const depthKey = u => { const [c, r] = ($('u' + u.uid)?.dataset.at || `${u.c},${u.r}`).split(',').map(Number), [x, y] = toPixel(c, r, S); return y * 4096 + x; };
+const stackOf = u => [$('u' + u.uid), $('l' + u.uid)].filter(Boolean);
+function depthSort(keep) {
+  const g = $('units'); if (!g) return;
+  const want = [...s.units].sort((a, b) => depthKey(a) - depthKey(b)).flatMap(stackOf);
+  if (want.every((el, i) => g.children[i] === el)) return;
+  const mine = keep ? stackOf(keep) : [];
+  if (!mine.length || mine.some((el, i) => i && el.previousElementSibling !== mine[i - 1])) { want.forEach(el => g.appendChild(el)); return; }
+  const first = want.indexOf(mine[0]), last = want.indexOf(mine[mine.length - 1]);
+  want.slice(0, first).forEach(el => g.insertBefore(el, mine[0]));
+  let ref = mine[mine.length - 1];
+  for (const el of want.slice(last + 1)) { ref.after(el); ref = el; }
 }
 const placeAll = () => { s.units.forEach(u => placeToken(u)); depthSort(); };
 // Token outline shows morale: white dashed fleeing, red breaking, orange wavering, black steady, gold confident.
