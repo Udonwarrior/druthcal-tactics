@@ -26,11 +26,46 @@ function definitions() {
     <radialGradient id="bf-canopy" cx=".3" cy=".2" r=".9"><stop stop-color="#91a454"/><stop offset=".4" stop-color="#617f3f"/><stop offset="1" stop-color="#263f2b"/></radialGradient>
     <radialGradient id="bf-shadow"><stop stop-color="#17251b" stop-opacity=".5"/><stop offset="1" stop-color="#17251b" stop-opacity="0"/></radialGradient>
     <g id="bf-tuft" fill="none" stroke-linecap="square"><path d="M-2 1l-2-4M0 2l1-7M2 1l3-3" stroke="#354e2c" stroke-width="1.5"/><path d="M-2 0l-1-3M0 0l1-5M2 0l2-2" stroke="#bac16c" stroke-width=".7"/></g>
+    <g id="bf-bloom">
+      <use href="#bf-tuft"/>
+      <path d="M-4-3h1.7M0-5h1.7M3-2h1.7M-1-1h1.5" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M-4-4h1M0-6h1M3-3h1" stroke="#fff2be"/>
+    </g>
+    <g id="bf-gravel">
+      <use href="#bf-boulder" transform="translate(-1 0) scale(.34)"/>
+      <use href="#bf-boulder" transform="translate(3 2) scale(.16)"/>
+      <path d="M2-3h2M-4 3h1" stroke="#e2ce99" stroke-width="1.3"/>
+    </g>
     <g id="bf-boulder"><ellipse cy="4" rx="10" ry="5" fill="url(#bf-shadow)"/><path d="M-8 2l2-8 6-3 7 5 2 7-6 3-9-1Z" fill="url(#bf-stone)" stroke="#394438" stroke-width=".7"/><path d="M-6-6L0-9l-1 9-7 3M-1 0L7-4" fill="none" stroke="#c4bda0" stroke-width="1"/><path d="M-6 4l4-1 4 2" fill="none" stroke="#6e8145" stroke-width="2"/></g>
   </defs>`;
 }
 
 const sprite = (id, x, y, width, height = width) => `<use class="terrain-sprite" href="#bf-art-${id}" x="${x}" y="${y}" width="${width}" height="${height}" style="image-rendering:pixelated"/>`;
+
+// Work in the hex's own 30-unit coordinates, before the desktop sprite
+// correction. A random starting edge and winding vary the entire arrangement.
+function floorDetails(t, rand) {
+  const brush = t === 'brush';
+  const count = brush ? 6 : 1 + Number(rand() < .38);
+  const start = Math.floor(rand() * 6), step = rand() < .5 ? -1 : 1;
+  let out = '';
+  for (let i = 0; i < count; i++) {
+    const edge = start + step * (brush ? i : i * 2);
+    const angle = (edge + .5) * Math.PI / 3;
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    const inset = 19 + rand() * 1.8, along = (rand() - .5) * 14;
+    const x = n(inset * dx - along * dy), y = n(inset * dy + along * dx);
+    const pick = rand();
+    const art = brush ? (i % 2 ? 'tuft' : 'bloom') :
+      (pick < .24 ? 'gravel' : pick < .52 ? 'bloom' : 'tuft');
+    // Flat stones can turn freely. Keep stems growing upward.
+    const turn = Math.floor(art === 'gravel' ? rand() * 360 : rand() * 71 - 35);
+    const scale = n(.76 + rand() * .24), flip = rand() < .5 ? -1 : 1;
+    const color = rand() < .6 ? '#ffce48' : '#fff9db';
+    out += `<use class="bf-floor" href="#bf-${art}" color="${color}" transform="translate(${x} ${y}) rotate(${turn}) scale(${flip * scale} ${scale})"/>`;
+  }
+  return out;
+}
 
 function features(t, rand) {
   let out = '';
@@ -49,14 +84,6 @@ function features(t, rand) {
     out += '<ellipse cx="7" cy="8" rx="30" ry="13" fill="url(#bf-shadow)"/>';
     out += sprite(pine ? 'pine' : 'oak', -29, n(10 - tall), tall);
     out += sprite(pine ? 'oak' : 'pine', -1, -19, 34);
-  } else {
-    const count = t === 'brush' ? 9 : Math.floor(rand() * 2);
-    for (let i = 0; i < count; i++) {
-      const x = n((rand() - .5) * 36), y = n((rand() - .5) * 30);
-      out += `<use href="#bf-tuft" transform="translate(${x} ${y}) scale(${n(.65 + rand() * .55)})"/>`;
-      if (t === 'brush' && i % 2 === 0) out += `<path d="M${x - 3} ${y - 3}h1m2-2h1m2 3h1" stroke="${i % 4 ? '#e3ce7a' : '#c4c6a1'}" stroke-width="1.4"/>`;
-    }
-    if (rand() > .7) out += `<use href="#bf-boulder" transform="translate(13 10) scale(.25)"/>`;
   }
   return out;
 }
@@ -169,7 +196,9 @@ export function renderBattlefield(state, size) {
     grid += `<polygon class="hex" data-k="${c},${r}" points="${points}" fill="transparent" style="stroke-width:.72;stroke-opacity:.44"/>`;
     if (tile.t !== 'grass') base += `<polygon points="${points}" fill="url(#bf-${tile.t})" opacity="${tile.t === 'brush' ? '.4' : '.62'}"/>`;
     if (tile.h) base += `<polygon points="${corners(x, y, size - 1)}" fill="#e9d08c" opacity="${n(tile.h * .055)}"/><path d="M${n(x - 11)} ${n(y + 19)}h${tile.h * 5}" stroke="#e7d9a3" stroke-width="1.4" opacity=".7"/>`;
-    details.push({ y, svg: `<g transform="translate(${n(x)} ${n(y)}) scale(${size / 30})" pointer-events="none"><g style="transform:scaleX(var(--actor-x,1))">${features(tile.t, rand)}</g></g>` });
+    const art = tile.t === 'grass' || tile.t === 'brush' ? floorDetails(tile.t, rand)
+      : `<g style="transform:scaleX(var(--actor-x,1))">${features(tile.t, rand)}</g>`;
+    details.push({ y, svg: `<g transform="translate(${n(x)} ${n(y)}) scale(${size / 30})" pointer-events="none">${art}</g>` });
   }
   const road = `<defs>
     <linearGradient id="bf-wear" x2="0" y2="1"><stop/><stop offset=".1" stop-color="white"/>
