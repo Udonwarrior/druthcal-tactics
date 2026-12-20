@@ -5,16 +5,11 @@ import * as B from './bands.js';
 import * as W from './world.js';
 import * as J from './contracts.js';
 import { distance } from './hex.js';
+import { renderBattlefield } from './battlefield-art.js';
 
 const S = 30;                         // hex radius in SVG units
 const $ = id => document.getElementById(id);
 const esc = v => String(v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
-const TERRAIN_FILL = { grass: '#6b8a3e', brush: '#7d8a3a', forest: '#3d6332', swamp: '#56614a', rock: '#8a8378', mountain: '#6e675d' };
-// Neighbour across each edge of a flat-top hex, edges in corner order (0 = lower right, going clockwise on screen).
-const EDGE_NB = (c, r) => (c & 1)
-  ? [[c + 1, r + 1], [c, r + 1], [c - 1, r + 1], [c - 1, r], [c, r - 1], [c + 1, r]]
-  : [[c + 1, r], [c, r + 1], [c - 1, r], [c - 1, r - 1], [c, r - 1], [c + 1, r - 1]];
-const corner = (x, y, s, i) => [x + s * Math.cos(Math.PI / 3 * i), y + s * Math.sin(Math.PI / 3 * i)];
 const TEAM = { player: '#c0392b', enemy: '#2f6aa3' };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -103,35 +98,7 @@ function drawBoard() {
   // Pad top and bottom so tall figures in the first row and name tags in the last row aren't clipped.
   const pad = artMode === 'figures' ? 28 : 4;
   svg.setAttribute('viewBox', `0 ${-pad} ${w} ${h + pad * 2}`);
-  let tiles = '';
-  for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
-    const t = s.tiles[key(c, r)], [x, y] = toPixel(c, r, S);
-    tiles += `<polygon class="hex" data-k="${c},${r}" points="${corners(x, y, S)}" fill="${TERRAIN_FILL[t.t]}"/>`;
-    // Height: each level lightens the ground and adds a contour ring, like a relief map.
-    if (t.h) tiles += `<polygon points="${corners(x, y, S)}" fill="#fff4d6" fill-opacity="${(0.1 * t.h).toFixed(2)}" pointer-events="none"/>` +
-      Array.from({ length: t.h }, (_, i) => `<polygon points="${corners(x, y, S * (0.84 - 0.2 * i))}" fill="none" stroke="#f6ebc8" stroke-opacity=".42" stroke-width="1.3" pointer-events="none"/>`).join('');
-    if (t.t === 'brush') tiles += [[-10, 6], [0, -6], [9, 5]].map(([dx, dy]) => `<path d="M${x + dx - 4} ${y + dy + 3} l2 -7 M${x + dx} ${y + dy + 3} v-8 M${x + dx + 4} ${y + dy + 3} l-2 -7" stroke="#c9c46a" stroke-opacity=".75" stroke-width="1.5" stroke-linecap="round" fill="none" pointer-events="none"/>`).join('');
-    if (t.t === 'forest') tiles += [[-10, -4], [7, -9], [10, 6], [-3, 9], [0, -1]].map(([dx, dy], i) => `<circle cx="${x + dx}" cy="${y + dy}" r="${i === 4 ? 6 : 7}" fill="${i % 2 ? '#2a4f23' : '#21421c'}" stroke="#16300f" stroke-width="1" pointer-events="none"/>`).join('');
-    if (t.t === 'mountain') tiles += `<path d="M${x - 22} ${y + 14} L${x - 9} ${y - 12} L${x - 2} ${y - 2} L${x + 7} ${y - 19} L${x + 22} ${y + 14} Z" fill="#544e46" stroke="#2c2823" stroke-width="1.5" pointer-events="none"/><path d="M${x + 7} ${y - 19} L${x + 2} ${y - 9} L${x + 6} ${y - 11} L${x + 9} ${y - 8} L${x + 12} ${y - 10} Z M${x - 9} ${y - 12} L${x - 12} ${y - 5} L${x - 9} ${y - 7} L${x - 6} ${y - 5} Z" fill="#e9e4da" pointer-events="none"/>`;
-    if (t.t === 'swamp') tiles += [-8, 0, 8].map(dy => `<path d="M${x - 12} ${y + dy} q4 -4 8 0 t8 0 t8 0" fill="none" stroke="#9fb3a0" stroke-opacity=".6" stroke-width="1.6" pointer-events="none"/>`).join('');
-    if (t.t === 'rock') tiles += `<polygon points="${x - 13},${y + 9} ${x - 5},${y - 11} ${x + 6},${y - 6} ${x + 14},${y + 9}" fill="#5f5950" pointer-events="none"/>`;
-  }
-  // Relief: a raised hex casts a cliff shadow onto lower ground below it and catches light on its upper edges.
-  for (let c = 0; c < s.cols; c++) for (let r = 0; r < s.rows; r++) {
-    const t = s.tiles[key(c, r)], [x, y] = toPixel(c, r, S);
-    const hgt = t.h + (t.t === 'mountain' ? 2 : 0);
-    if (!hgt) continue;
-    EDGE_NB(c, r).forEach(([nc, nr], i) => {
-      const n = s.tiles[key(nc, nr)];
-      if (!n) return;
-      const d = hgt - (n.h + (n.t === 'mountain' ? 2 : 0));
-      if (d <= 0) return;
-      const [x1, y1] = corner(x, y, S, i), [x2, y2] = corner(x, y, S, i + 1);
-      tiles += i <= 2
-        ? `<polygon points="${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)} ${x2.toFixed(1)},${(y2 + 6 * d).toFixed(1)} ${x1.toFixed(1)},${(y1 + 6 * d).toFixed(1)}" fill="#1b150c" fill-opacity=".55" pointer-events="none"/>`
-        : `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#fff6dc" stroke-opacity=".55" stroke-width="2" stroke-linecap="round" pointer-events="none"/>`;
-    });
-  }
+  const tiles = renderBattlefield(s, S);
   // Token art from data/characters.json: "sprite" is an 8-direction strip (48 px cells, S SE E NE N NW W SW),
   // "token" a square bust. The header toggle picks figures or busts.
   const R = S * 0.7, labels = [];
