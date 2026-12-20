@@ -659,6 +659,61 @@
       "resolve": 55,
       "cell": 60,
       "sprite": "assets/sprites/drogan.webp"
+    },
+    {
+      "id": "rankor",
+      "name": "Rankor",
+      "race": "dragonborn",
+      "role": "White dragonborn · Berserker, Path of the Wild Heart",
+      "weapon": "wildClaws",
+      "armour": "bearHide",
+      "traits": [
+        "swift",
+        "ironLungs",
+        "unshakeable",
+        "executioner"
+      ],
+      "hp": 115,
+      "melee": 83,
+      "ranged": 35,
+      "meleeDef": 15,
+      "rangedDef": 10,
+      "initiative": 112,
+      "maxFatigue": 125,
+      "resolve": 62,
+      "cell": 60,
+      "sprite": "assets/sprites/rankor.webp",
+      "actions": {
+        "move": "assets/sprites/rankor-run.webp",
+        "fall": "assets/sprites/rankor-fall.webp",
+        "fallBack": "assets/sprites/rankor-fall-back.webp"
+      }
+    },
+    {
+      "id": "frekdo",
+      "name": "Frekdo Nar",
+      "race": "dragonborn",
+      "role": "Black dragonborn · Eldritch Knight",
+      "weapon": "arcaneFists",
+      "armour": "heavyLamellar",
+      "traits": [
+        "ironclad",
+        "drilled"
+      ],
+      "hp": 96,
+      "melee": 82,
+      "ranged": 55,
+      "meleeDef": 19,
+      "rangedDef": 16,
+      "initiative": 110,
+      "maxFatigue": 128,
+      "resolve": 60,
+      "cell": 56,
+      "sprite": "assets/sprites/frekdo.webp",
+      "actions": {
+        "punch": "assets/sprites/frekdo-punch.webp",
+        "kick": "assets/sprites/frekdo-kick.webp"
+      }
     }
   ]
 }

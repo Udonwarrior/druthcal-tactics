@@ -144,7 +144,7 @@ function drawBoard() {
       <g class="badge" display="none"><circle cx="${useSprite ? side + 8 : S * 0.5}" cy="${useSprite ? S * 0.62 + 6 : -15}" r="8" fill="#d9a521" stroke="#111"/><text x="${useSprite ? side + 8 : S * 0.5}" y="${useSprite ? S * 0.62 + 10 : -11}" text-anchor="middle" font-size="11" font-weight="700" fill="#111"></text></g>`;
     if (useSprite) {
       // Logical cell size sets height independently of the source resolution.
-      prepareActions(t);
+      prepareActions(tpl(u.id));
       const cell = t.cell || 48, H = S * 2.48 * (t.height ?? (cell / 48) * 0.77);
       labels.push(`<g class="tok" id="l${u.uid}" pointer-events="none"><g class="unit-tag">
         ${tag.svg}
@@ -262,15 +262,17 @@ function prepareActions(t) {
 
 // Overlay a strip inside the existing clipped viewport. The original facing stays
 // underneath, ready for the next event even if the board is rebuilt mid-action.
-function playStrip(u, action, ms, mirror = false) {
+function playStrip(u, action, ms, mirror = false, row = 0, rows = 1) {
   const spr = figOf(u)?.querySelector('.spr');
   const src = tpl(u.id).actions?.[action], img = actionImages.get(src);
   if (calm || !spr || !spr.animate || !img?.naturalWidth) return false;
   const base = spr.firstElementChild, strip = base.cloneNode(false);
-  const c = +spr.dataset.cell, count = img.naturalWidth / img.naturalHeight;
+  const c = +spr.dataset.cell, count = img.naturalWidth * rows / img.naturalHeight;
   strip.style.visibility = '';
   strip.setAttribute('href', src);
   strip.setAttribute('width', c * count);
+  strip.setAttribute('height', c * rows);
+  strip.setAttribute('y', -row * c);
   const frame = i => ({ transform: `translateX(${(u.face + (mirror ? i + 1 : -i)) * c}px) scaleX(${mirror ? -1 : 1})` });
   spr.append(strip);
   base.style.visibility = 'hidden';
@@ -290,11 +292,14 @@ function dir(a, b) {
 }
 const at = (x, y, extra = '') => ({ transform: `translate(${x}px, ${y}px)${extra}` });
 // The attacker's half of a strike. Resolves at the moment of impact; the recovery plays on.
-async function strike(a, t) {
+async function strike(a, t, action) {
   if (!a || !t || a === t || calm) return;
   const w = D.weapons[a.weapon], v = dir(a, t);
   if (!w.ranged) {
-    if (a.face === 0) playStrip(a, 'strike', 390);
+    // Kicks have eight views. Punches have S through N, mirrored for the west.
+    if (action === 'kick') playStrip(a, action, 350, false, a.face, 8);
+    else if (action === 'punch') playStrip(a, action, 260, a.face > 4, Math.min(a.face, 8 - a.face), 5);
+    else if (a.face === 0) playStrip(a, 'strike', 390);
     const k = S * 0.38;
     anim(figOf(a), [at(0, 0), { ...at(v.ux * k, v.uy * k), offset: 0.4 }, at(0, 0)], 300);
     await wait(120);
@@ -326,7 +331,8 @@ function fade(u, fall) {
   if (calm) return wait(400);
   const lab = $('l' + u.uid);
   if (lab) anim(lab, [{ opacity: 1 }, { opacity: 0 }], 420);
-  if (fall && playStrip(u, 'fall', 450, u.face > 4)) {
+  const rear = u.face >= 3 && u.face <= 5 && tpl(u.id).actions?.fallBack;
+  if (fall && playStrip(u, rear ? 'fallBack' : 'fall', 450, u.face > 4)) {
     return anim(figOf(u), [{ opacity: 1, offset: 0.8 }, { opacity: 0 }], 450);
   }
   return anim(figOf(u), [{ opacity: 1, transform: 'translate(0px, 0px) rotate(0deg)' },
@@ -512,7 +518,7 @@ function drawHud() {
 }
 
 // Side panel: the full sheet of whoever the bottom bar shows.
-const companyName = () => s.quickSide === 'lead' ? 'Unyielding' : "Dunmarrow's Best";
+const companyName = () => s.quickSide === 'lead' ? B.bandOf(D, s.quickBand || 'unyielding').name : "Dunmarrow's Best";
 function drawPanel() {
   const a = G.active(s), u = inspect ?? a, W = D.weapons;
   const weapon = W[u.weapon], off = u.offHand ? W[u.offHand] : null;
@@ -574,10 +580,10 @@ async function play(events) {
       }
       await wait(140);
     }
-    else if (e.type === 'miss') { showOdds(u, e.chance); await strike(s.units[e.from], u); dodge(u, s.units[e.from]); floatText(u, 'Miss', '#e8e2d0'); rec(`${s.units[e.from].name} misses ${u.name} (${e.chance}%).`); await wait(470); }
+    else if (e.type === 'miss') { showOdds(u, e.chance); await strike(s.units[e.from], u, e.animation); dodge(u, s.units[e.from]); floatText(u, 'Miss', '#e8e2d0'); rec(`${s.units[e.from].name} misses ${u.name} (${e.chance}%).`); await wait(470); }
     else if (e.type === 'hit') {
       showOdds(u, e.chance);
-      await strike(s.units[e.from], u);
+      await strike(s.units[e.from], u, e.animation);
       if (e.hp || e.armour) flash(u);
       floatText(u, e.hp ? '-' + e.hp : (e.text || 'Hit'), '#ff6b5b');
       rec(e.hp !== undefined && e.hp + e.armour > 0
@@ -1120,7 +1126,7 @@ function drawWorld() {
     (K.troubled(camp) ? ` · <span class="low">${camp.unpaid ? 'Unpaid' : 'Hungry'}</span>` : '');
   $('wTown').hidden = !town; if (town) $('wTown').textContent = `Enter ${town.name}`;
   $('wBattle').hidden = !(live || (s && !s.result)); // a quick battle can be left on the map and picked up again
-  $('wWait').disabled = $('wTown').disabled = $('wQuick').disabled = $('wTrio').disabled = wBusy || live;
+  $('wWait').disabled = $('wTown').disabled = $('wQuick').disabled = $('wTrio').disabled = $('wDragons').disabled = wBusy || live;
   const job = J.active(camp);
   $('worldJob').hidden = !job; $('worldJob').textContent = job ? J.status(D, camp) : '';
   const sight = W.sight(D, w), rt = !live && !wBusy ? W.routes(D, w) : new Map();
@@ -1255,24 +1261,36 @@ $('wWait').onclick = () => { if (!wBusy && !campBattleLive()) passHours(D.world.
 $('wCompany').onclick = () => { closeWorld(); openCamp(); };
 $('wTown').onclick = () => openTown();
 $('wBattle').onclick = closeWorld;
-$('wTrio').onclick = () => {
+const originalNote = $('squadNote').textContent;
+function openSquad(id) {
   if (wBusy || campBattleLive()) return;
-  $('trioCards').innerHTML = D.bands.bands.unyielding.fixed.map(id => {
+  const band = B.bandOf(D, id), dragons = id === 'dragonborn';
+  $('trio').dataset.band = id;
+  $('trioTitle').textContent = band.name;
+  $('trio').querySelector('.oath').hidden = dragons;
+  $('leadTrio').textContent = dragons ? 'Lead the dragonborn' : 'Lead Unyielding';
+  $('squadNote').textContent = dragons
+    ? 'Rankor hits harder against enemies below half health. Frekdo can ward an adjacent ally. Quick battles leave your campaign unchanged.'
+    : originalNote;
+  $('trioCards').innerHTML = band.fixed.map(id => {
     const t = tpl(id), f = t.sheet;
+    const stats = f ? `AC ${f.ac} · HP ${f.hp}` : `HP ${t.hp} · Melee ${t.melee}`;
     return `<article>${spriteSvg(t)}<div><b>${esc(t.name)}</b>
-      <small>${esc(f.role)}</small>
-      <small>${esc(D.weapons[t.weapon].name)} · AC ${f.ac} · HP ${f.hp}</small></div></article>`;
+      <small>${esc(f?.role || t.role)}</small>
+      <small>${esc(D.weapons[t.weapon].name)} · ${stats}</small></div></article>`;
   }).join('');
   $('trio').showModal();
-};
-function trioBattle(side) {
+}
+$('wTrio').onclick = () => openSquad('unyielding');
+$('wDragons').onclick = () => openSquad('dragonborn');
+function squadBattle(side) {
   $('trio').close();
   if (wBusy || campBattleLive()) return;
   closeWorld();
-  newMatch(side);
+  newMatch(side, $('trio').dataset.band);
 }
-$('leadTrio').onclick = () => trioBattle('lead');
-$('faceTrio').onclick = () => trioBattle('face');
+$('leadTrio').onclick = () => squadBattle('lead');
+$('faceTrio').onclick = () => squadBattle('face');
 $('wQuick').onclick = () => { if (wBusy || campBattleLive()) return; closeWorld(); newMatch('standard'); };
 $('wHelp').onclick = () => showHelp(true);
 
@@ -1392,15 +1410,16 @@ function startWorldBattle(p, how) {
 }
 
 // Rematches retain the chosen side. The map's regular Quick battle stays random.
-function newMatch(side = s?.quickSide) {
+function newMatch(side = s?.quickSide, selected = s?.quickBand || 'unyielding') {
   busy = false;
-  const band = side === 'face' ? 'unyielding' : B.pickBand(D, Math.random);
-  const trio = D.bands.bands.unyielding;
+  const band = side === 'face' ? selected : B.pickBand(D, Math.random);
+  const roster = B.bandOf(D, selected);
   const [lo, hi] = D.bands.quickCount || [6, 6];
-  const size = side === 'lead' ? trio.opponentCount : lo + Math.floor(Math.random() * (hi - lo + 1));
-  const squad = side === 'lead' ? B.rollLineup(D, 'unyielding', trio.fixed.length, Math.random) : undefined;
+  const size = side === 'lead' ? roster.opponentCount : lo + Math.floor(Math.random() * (hi - lo + 1));
+  const squad = side === 'lead' ? B.rollLineup(D, selected, roster.fixed.length, Math.random) : undefined;
   s = G.newMatch(D, randomSeed(), { band, squad, enemies: B.rollLineup(D, band, size, Math.random) });
   s.quickSide = side;
+  if (side === 'lead' || side === 'face') s.quickBand = selected;
   boot();
 }
 // In a campaign battle the header button is Flee: everyone still standing runs for the edge under their own control,
