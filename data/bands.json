@@ -127,6 +127,18 @@
           "max": 2
         }
       ]
+    },
+    "unyielding": {
+      "name": "Unyielding",
+      "noun": "mercenary trio from Unyielding",
+      "one": "mercenary",
+      "many": "mercenaries",
+      "fixed": [
+        "kargan",
+        "vesha",
+        "drogan"
+      ],
+      "opponentCount": 4
     }
   },
   "quickCount": [

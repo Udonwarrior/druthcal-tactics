@@ -1,4 +1,5 @@
 {
+  "relentless": { "name": "Relentless Endurance", "text": "Once per battle, survive a lethal blow at 1 HP.", "survive": true },
   "quick":      { "name": "Quick",           "text": "+15 initiative: acts earlier in the round.", "initiative": 15, "perk": true },
   "towering":   { "name": "Towering",        "text": "+15% damage, but −5 melee defence: a big target.", "damagePct": 15, "meleeDef": -5 },
   "pathfinder": { "name": "Pathfinder",      "text": "Forest and swamp cost 1 AP less per hex, and climbing is free.", "roughAp": -1, "freeClimb": true, "perk": true },

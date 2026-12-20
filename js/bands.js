@@ -23,6 +23,7 @@ export const bandNoun = (D, id) => bandOf(D, id).noun || bandOf(D, id).name.toLo
 // pool runs out). "sizeAdjust" shifts the count for bands whose fighters are much weaker or stronger than a hobgoblin.
 export function rollLineup(D, bandId, size, rand) {
   const b = bandOf(D, bandId), out = b.leader ? [{ ...tplOf(D, b.leader) }] : [], count = {};
+  if (b.fixed) return b.fixed.map(id => ({ ...tplOf(D, id) }));
   size = Math.max(3, size + (b.sizeAdjust || 0));
   while (out.length < size) {
     const open = b.pool.filter(p => (count[p.id] || 0) < p.max);
@@ -38,6 +39,7 @@ export const classicLineup = D => D.bands.bands.hobgoblins.classic.map(id => ({ 
 
 // "captain, 3 spearmen, 2 crossbows": a scout's summary of a lineup, without the band's own name in front.
 export function lineupSummary(D, bandId, lineup) {
+  if (bandOf(D, bandId).fixed) return lineup.map(e => e.name).join(", ");
   const one = bandOf(D, bandId).one, n = new Map();
   for (const e of lineup) {
     const name = e.name.toLowerCase().startsWith(one + ' ') ? e.name.slice(one.length + 1) : e.name.toLowerCase();
