@@ -5,6 +5,11 @@ import { renderBattlefield } from '../js/battlefield-art.js';
 const names = ['grass', 'brush', 'forest', 'swamp', 'rock', 'mountain'];
 const state = { cols: 6, rows: 1, seed: 12345, tiles: Object.fromEntries(names.map((t, c) => [`${c},0`, { t, h: c % 3 }])) };
 const before = JSON.stringify(state), markup = renderBattlefield(state, 30);
+assert.equal((markup.match(/dunmarrow\.png/g) || []).length, 1);
+assert.ok(markup.indexOf('wagon-track') < markup.indexOf('class="hex"'));
+assert.ok(!/NaN|Infinity|undefined/.test(markup));
+assert.equal((markup.match(/class="bf-leaf"/g) || []).length, 12);
+assert.notEqual(markup, renderBattlefield({ ...state, seed: 12346 }, 30));
 assert.equal(markup, renderBattlefield(state, 30), 'Decoration must be repeatable');
 assert.equal(JSON.stringify(state), before, 'Drawing must not change the match');
 assert.equal((markup.match(/class="hex"/g) || []).length, 6, 'Every hex remains clickable');
@@ -16,6 +21,7 @@ assert.equal(files.length, 3);
 for (const f of files) {
   const bytes = readFileSync(new URL('../' + f, import.meta.url));
   assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
-  assert.equal(bytes.readUInt32BE(16), 1254); assert.equal(bytes.readUInt32BE(20), 1254);
+  const dims = f.endsWith('dunmarrow.png') ? [1672, 941] : [1254, 1254];
+  assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], dims);
 }
 console.log('PASS: six terrain types, deterministic art, unchanged state, clickable hexes, valid references and three PNG assets.');

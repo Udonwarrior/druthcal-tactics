@@ -14,7 +14,7 @@ function random(seed, c, r) {
 
 function definitions() {
   return `<defs>
-    <pattern id="bf-meadow" width="180" height="180" patternUnits="userSpaceOnUse"><image href="assets/terrain/meadow-ground.png" width="180" height="180" preserveAspectRatio="none"/></pattern>
+    <radialGradient id="bf-light"><stop stop-color="#ffe6a4" stop-opacity=".08"/><stop offset=".63" stop-color="#514129" stop-opacity=".12"/><stop offset="1" stop-color="#141e16" stop-opacity=".48"/></radialGradient>
     <symbol id="bf-art-oak" viewBox="0 0 627 627"><image href="assets/terrain/woodland-atlas.png" width="1254" height="1254"/></symbol>
     <symbol id="bf-art-pine" viewBox="627 0 627 627"><image href="assets/terrain/woodland-atlas.png" width="1254" height="1254"/></symbol>
     <symbol id="bf-art-rock" viewBox="0 627 627 627"><image href="assets/terrain/woodland-atlas.png" width="1254" height="1254"/></symbol>
@@ -45,10 +45,12 @@ function features(t, rand) {
   } else if (t === 'forest') {
     // Two atlas variations, with their bases inside the forest hex.
     const pine = rand() > .5;
-    out += sprite(pine ? 'pine' : 'oak', -28, -43, 54);
-    out += sprite(pine ? 'oak' : 'pine', -1, -26, 33);
+    const tall = n(48 + rand() * 12);
+    out += '<ellipse cx="7" cy="8" rx="30" ry="13" fill="url(#bf-shadow)"/>';
+    out += sprite(pine ? 'pine' : 'oak', -29, n(10 - tall), tall);
+    out += sprite(pine ? 'oak' : 'pine', -1, -19, 34);
   } else {
-    const count = t === 'brush' ? 9 : 3;
+    const count = t === 'brush' ? 9 : Math.floor(rand() * 2);
     for (let i = 0; i < count; i++) {
       const x = n((rand() - .5) * 36), y = n((rand() - .5) * 30);
       out += `<use href="#bf-tuft" transform="translate(${x} ${y}) scale(${n(.65 + rand() * .55)})"/>`;
@@ -63,6 +65,37 @@ function features(t, rand) {
 const edgeNeighbours = (c, r) => (c & 1)
   ? [[c+1,r+1],[c,r+1],[c-1,r+1],[c-1,r],[c,r-1],[c+1,r]]
   : [[c+1,r],[c,r+1],[c-1,r],[c-1,r-1],[c,r-1],[c+1,r-1]];
+
+// Parallel ruts in world coordinates. A cosmetic track never changes movement costs.
+function wagonTrack(state, w, h, size) {
+  const rand = random(state.seed, -2, -3);
+  const start = .09 + rand() * .18, end = .72 + rand() * .16;
+  const bend = .045 + rand() * .05;
+  const ruts = [[], []], gravel = [];
+  const steps = Math.ceil(h / size * 7);
+  for (let i = -12; i <= steps + 8; i++) {
+    const t = i / steps, a = 2 * Math.PI * t;
+    const x = w * (start + t * (end - start) + bend * Math.sin(a));
+    const y = h * (1 - t);
+    const slope = w / h * (end - start + 2 * Math.PI * bend * Math.cos(a));
+    const normal = 1 / Math.hypot(1, slope);
+    for (let j = 0; j < 2; j++) {
+      const offset = size * ((j ? .19 : -.19) + (rand() - .5) * .055) * normal;
+      const px = n(x + offset), py = n(y + offset * slope);
+      ruts[j].push(`${px} ${py}`);
+      if (rand() < .55) gravel.push(`M${n(px + rand() * 7 - 3.5)} ${py}h${n(.5 + rand() * 1.6)}`);
+    }
+  }
+  const d = ruts.map(points => 'M' + points.join('L')).join('');
+  return `<g class="wagon-track" fill="none" stroke-linejoin="round" opacity=".72">
+    <path d="${d}" stroke="#75512c" stroke-width="13" opacity=".32"/>
+    <path d="${d}" stroke="#b78b54" stroke-width="9"/>
+    <path d="${d}" stroke="#dbb378" stroke-width="6"/>
+    <path d="${d}" stroke="#ffe09e" stroke-width="3" stroke-dasharray="3 5 12 3 2 9" opacity=".58"/>
+    <path d="${gravel.join('')}" stroke="#704931" stroke-width="1.3"/>
+    <path d="${gravel.join('')}" stroke="#fff2bd" transform="translate(-.4 -.8)"/>
+  </g>`;
+}
 
 function relief(state, size) {
   let out = '';
@@ -79,7 +112,17 @@ function relief(state, size) {
       const [ax, ay] = point(i), [bx, by] = point(i + 1), drop = Math.min(6 * d, 18);
       if (i <= 2) {
         out += `<path d="M${n(ax)} ${n(ay)}L${n(bx)} ${n(by)}v${drop}L${n(ax)} ${n(ay + drop)}Z" fill="url(#bf-cliff)" stroke="#343524" stroke-width=".5"/>`;
-        for (let j = 3; j < drop; j += 4) out += `<path d="M${n(ax)} ${n(ay + j)}L${n(bx)} ${n(by + j)}" stroke="#af9463" stroke-opacity=".4" stroke-width=".65"/>`;
+        const stone = random(state.seed + i, c, r);
+        const blocks = [];
+        for (let j = 1; j < drop - 1; j += 4) {
+          for (let k = 0; k < size;) {
+            const len = Math.min(size - k, 3 + stone() * 8);
+            const dx = (bx - ax) / size, dy = (by - ay) / size;
+            blocks.push(`M${n(ax + dx * k)} ${n(ay + dy * k + j)}l${n(dx * (len - .45))} ${n(dy * (len - .45))}v${n(1 + stone() * 1.6)}l${n(-dx * (len - .45))} ${n(-dy * (len - .45))}Z`);
+            k += len;
+          }
+        }
+        out += `<path d="${blocks.join('')}" fill="#cf9763" opacity=".55"/>`;
         for (const f of [.23, .62, .84]) { const xx = ax + (bx - ax) * f, yy = ay + (by - ay) * f; out += `<path d="M${n(xx)} ${n(yy + 1)}l-1 ${n(drop * .45)} 2 ${n(drop * .4)}" stroke="#302e24" stroke-width=".8" fill="none"/>`; }
         out += `<path d="M${n(ax)} ${n(ay)}L${n(bx)} ${n(by)}" stroke="#b1b96b" stroke-width="1.8"/>`;
       } else out += `<path d="M${n(ax)} ${n(ay)}L${n(bx)} ${n(by)}" stroke="#d0c18a" stroke-opacity=".65" stroke-width="1.3"/>`;
@@ -88,17 +131,55 @@ function relief(state, size) {
   return out;
 }
 
+function leafDrift(seed, w, h) {
+  const rand = random(seed, -8, -9);
+  return Array.from({ length: 12 }, (_, i) => {
+    const x = (i % 2 ? w - 32 : -45) + rand() * 64;
+    return `<g transform="translate(${n(x)} ${n(rand() * h - 35)})">
+      <path class="bf-leaf" d="M0 0l2 -2h3l-2 2Z" fill="${i % 3 ? '#ffd465' : '#a6ba43'}"
+        style="animation-duration:${n(7 + rand() * 6)}s;animation-delay:-${n(rand() * 10)}s"/></g>`;
+  }).join('');
+}
+
+function woodlandEdge(seed, w, h, size) {
+  const rand = random(seed, -4, -5);
+  let trees = '';
+  for (const side of [-1, 1]) {
+    for (let y = size; y < h + size; y += size * (1 + rand())) {
+      const span = size * (2.4 + rand() * .85);
+      const x = (side < 0 ? 0 : w) + side * (span * .47 + size * rand());
+      trees += `<ellipse cx="${n(x + 10)}" cy="${n(y + 6)}" rx="44" ry="17" fill="url(#bf-shadow)"/>`;
+      trees += sprite(rand() < .55 ? 'oak' : 'pine', n(x - span / 2), n(y - span * .82), n(span));
+    }
+  }
+  return `<g pointer-events="none" clip-path="url(#bf-frame)">${trees}${leafDrift(seed, w, h)}</g>`;
+}
+
 export function renderBattlefield(state, size) {
-  let base = ''; const details = [];
+  const w = size * (1.5 * state.cols + .5), h = Math.sqrt(3) * size * (state.rows + .5);
+  const frame = `x="${-w * .18}" y="${-size * 1.25}" width="${w * 1.36}" height="${h + size * 3.55}"`;
+  const ground = `<clipPath id="bf-frame"><rect ${frame}/></clipPath><g pointer-events="none"><rect ${frame} fill="#828849"/>
+    <image ${frame} href="assets/terrain/dunmarrow.png" preserveAspectRatio="none"/>
+    <rect ${frame} fill="url(#bf-light)"/></g>`;
+  let base = '', grid = '', obstructions = ''; const details = [];
   for (let c = 0; c < state.cols; c++) for (let r = 0; r < state.rows; r++) {
     const tile = state.tiles[key(c, r)], [x, y] = toPixel(c, r, size), rand = random(state.seed, c, r);
-    base += `<polygon class="hex" data-k="${c},${r}" points="${corners(x, y, size)}" fill="url(#bf-${tile.t})" style="stroke-width:.65;stroke-opacity:.55"/>`;
-    base += `<g pointer-events="none"><polygon points="${corners(x, y, size)}" fill="url(#bf-meadow)" opacity="${tile.t === 'grass' || tile.t === 'brush' ? '.86' : '.24'}"/>`;
-    // Height and terrain retain a colour tint above a shared continuous ground texture.
-    if (tile.t !== 'grass' && tile.t !== 'brush') base += `<polygon points="${corners(x, y, size)}" fill="url(#bf-${tile.t})" opacity=".22"/>`;
+    const points = corners(x, y, size);
+    if (tile.t !== 'grass' && tile.t !== 'brush') obstructions += `<polygon points="${points}" fill="black"/>`;
+    grid += `<polygon class="hex" data-k="${c},${r}" points="${points}" fill="transparent" style="stroke-width:.72;stroke-opacity:.44"/>`;
+    if (tile.t !== 'grass') base += `<polygon points="${points}" fill="url(#bf-${tile.t})" opacity="${tile.t === 'brush' ? '.4' : '.62'}"/>`;
     if (tile.h) base += `<polygon points="${corners(x, y, size - 1)}" fill="#e9d08c" opacity="${n(tile.h * .055)}"/><path d="M${n(x - 11)} ${n(y + 19)}h${tile.h * 5}" stroke="#e7d9a3" stroke-width="1.4" opacity=".7"/>`;
-    base += '</g>';
-    details.push({ y, svg: `<g transform="translate(${n(x)} ${n(y)}) scale(${size / 30})" pointer-events="none">${features(tile.t, rand)}</g>` });
+    details.push({ y, svg: `<g transform="translate(${n(x)} ${n(y)}) scale(${size / 30})" pointer-events="none"><g style="transform:scaleX(var(--actor-x,1))">${features(tile.t, rand)}</g></g>` });
   }
-  return definitions() + base + `<g pointer-events="none">${relief(state, size)}</g>` + details.sort((a, b) => a.y - b.y).map(d => d.svg).join('');
+  const road = `<defs>
+    <linearGradient id="bf-wear" x2="0" y2="1"><stop/><stop offset=".1" stop-color="white"/>
+      <stop offset=".84" stop-color="white"/><stop offset=".96"/></linearGradient>
+    <filter id="bf-soft"><feGaussianBlur stdDeviation="4"/></filter>
+    <mask id="bf-open" maskUnits="userSpaceOnUse" ${frame}>
+      <rect ${frame} fill="url(#bf-wear)"/>
+      <g filter="url(#bf-soft)">${obstructions}</g>
+    </mask></defs>
+    <g mask="url(#bf-open)">${wagonTrack(state, w, h, size)}</g>`;
+  return definitions() + ground + `<g pointer-events="none">${road}${base}${relief(state, size)}</g>` +
+    woodlandEdge(state.seed, w, h, size) + grid + details.sort((a, b) => a.y - b.y).map(d => d.svg).join('');
 }
