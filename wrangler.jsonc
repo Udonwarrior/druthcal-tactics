@@ -1,5 +1,7 @@
 {
   "name": "druthcal-tactics",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./" }
+  "assets": { "directory": "./" },
+  // Pull request previews (npx wrangler preview) need this block; the game has no bindings.
+  "previews": {}
 }
