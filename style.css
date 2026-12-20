@@ -303,10 +303,47 @@ img.ico{display:block;object-fit:contain}
 @media(max-width:860px){.trait i{display:none}}
 
 /* World map */
-#world{place-items:start center;padding:10px}
-.wcard{background:var(--panel);border-radius:14px;padding:14px;width:100%;max-width:1400px;position:relative}
-.whead{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 16px;margin-bottom:8px}
-.whead h2{font:700 28px/1.05 Cinzel,serif;margin:0}
+/* The world map is the home screen: a full page in the same dark wood frame as the battle. */
+#world{place-items:start center;padding:0;background:#15110c;z-index:4}
+.wcard,#town .tcard{--panel:#2a2119;--ink:#f1e4c3;--mute:#b9a888;--line:#4d3d28;--bg:#1b150f;--rim:#7a5c33;--brass:#c9a25a;color-scheme:dark;color:var(--ink)}
+.wcard{width:100%;max-width:1400px;position:relative;padding:0 12px 12px}
+.whead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:0 0 8px;padding:8px 14px;background:linear-gradient(#3b2d1f,#231a11);border:2px solid var(--rim);border-top:0;border-radius:0 0 10px 10px;box-shadow:inset 0 0 0 1px #c9a25a33}
+.whead h2{font:700 22px/1.1 Cinzel,serif;letter-spacing:.05em;margin:0;color:#ead4a0}
+.whead h2 .orn{color:var(--brass);font-size:.7em;vertical-align:.15em}
+.wcard button,#town button{background:linear-gradient(#3f3020,#2a2016);border:1px solid var(--rim);color:var(--ink);box-shadow:inset 0 0 0 1px #c9a25a22}
+.wcard button:hover:not(:disabled),#town button:hover:not(:disabled){border-color:var(--brass)}
+.wcard button.primary,#town button.primary{background:linear-gradient(#b13a2a,#7e2116);border-color:#d0884a;color:#fff6e4}
+#wHelp{width:44px;padding:0;font-size:19px}
+#worldWrap{border:2px solid var(--rim)}
+/* Town screen */
+#town{position:fixed;inset:0;z-index:6;background:#000b;display:grid;place-items:start center;padding:16px;overflow-y:auto}
+#town[hidden]{display:none}
+#town .tcard{width:min(1180px,100%);background:#1f1812;border:2px solid var(--rim);border-radius:12px;box-shadow:0 12px 40px #000a;overflow:hidden}
+.thead{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;padding:14px 18px 10px;background:linear-gradient(#3b2d1f,#231a11);border-bottom:1px solid var(--rim)}
+.thead h2{font:700 30px/1.05 Cinzel,serif;margin:0;color:#f3e3bd}
+#townText{margin:4px 0 0;color:var(--mute);max-width:70ch}
+#townInfo{margin:0;padding:8px 18px;border-bottom:1px solid var(--line);font-weight:600}
+#townInfo .low{color:#ff7a66}
+#townMsg{margin:0;padding:0 18px;min-height:0;font-weight:600;color:#f6d77a}
+#townMsg:not(:empty){padding:8px 18px;border-bottom:1px solid var(--line)}
+#townBody{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;padding:14px 18px 18px;align-items:start}
+.tsec{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:10px;align-content:start}
+.tsec.board{grid-row:span 2}
+.tsec h3{font:700 18px/1.1 Cinzel,serif;margin:0;color:#ead4a0}
+.tsec h4{font:700 14px/1 "Alegreya Sans",sans-serif;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:6px 0 0}
+.tsec .hint{margin:0}
+.trow{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.trow b{display:block}.trow span{color:var(--mute);font-size:14px}
+.trow button{flex:none}
+.tstash{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.tstash li{display:flex;align-items:center;gap:8px;font-size:15px}
+.tstash li span{flex:1}
+.tstash .ico{width:30px;height:30px;flex:none;background:#120d09;border-radius:5px;padding:2px}
+.tstash button{min-height:36px;padding:0 12px;font-size:14px}
+.tsec .market h3{font:700 18px/1.1 Cinzel,serif}
+.tsec .market{margin:0}
+.tfoot{grid-column:1/-1;margin:0;display:flex;justify-content:flex-end}
+.rbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 #worldInfo{margin:2px 0 0;color:var(--mute);font-weight:600}
 .wbtns{display:flex;flex-wrap:wrap;gap:8px}
 #worldWrap{overflow-x:auto;border-radius:10px;background:#123}
@@ -335,12 +372,7 @@ img.ico{display:block;object-fit:contain}
 #worldJob{margin:0 0 8px;padding:6px 10px;border-radius:8px;background:light-dark(#f6e7b8,#3a3220);border:1px solid var(--gold);font-weight:600;font-size:15px}
 #worldMap .wgoal{fill:none;stroke:#f6d77a;stroke-width:5;stroke-dasharray:10 6}
 #worldMap .wbounty{fill:#f6d77a;stroke:#111;stroke-width:4;paint-order:stroke;font:800 15px "Alegreya Sans",sans-serif;text-anchor:middle}
-#worldBoard{position:absolute;inset:0;background:#000a;display:grid;place-items:center;border-radius:14px;padding:12px;overflow-y:auto}
-#worldBoard[hidden]{display:none}
-#worldBoard .card{max-width:520px;width:100%;text-align:left;display:grid;gap:10px}
-#worldBoard h2{font:700 24px/1.1 Cinzel,serif;margin:0}
-#wbBody{display:grid;gap:10px}
-#wbBody p{margin:0}
+.tsec p{margin:0}
 .adv{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:700}
 .segs{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .segs .seg{border:0;border-radius:0;min-height:38px;padding:0 14px;background:none;color:var(--mute)}
@@ -356,4 +388,5 @@ p.warn{margin:0 0 10px;padding:6px 10px;border-radius:8px;background:light-dark(
 #worldPrompt h2{font:700 32px/1.05 Cinzel,serif;margin:0 0 8px}
 #worldPrompt button{width:100%}
 @media(prefers-reduced-motion:reduce){#worldMap .party.chase>circle{animation:none}}
-@media(max-width:860px){.wcard{padding:10px}.whead h2{font-size:22px}.wbtns button{padding:0 12px}}
+@media(max-width:860px){.wcard{padding:0 0 10px}.whead{border-radius:0;border-width:0 0 2px;padding:8px 10px}.whead h2{font-size:17px}.wbtns{gap:6px}.wbtns button{padding:0 10px;min-height:40px;font-size:15px}#worldWrap{border-width:2px 0}#worldLog,#worldJob{margin-left:10px;margin-right:10px}
+  #town{padding:0}#town .tcard{border-radius:0;border-width:0;min-height:100%}.thead{padding:12px 12px 8px}.thead h2{font-size:24px}#townText{font-size:15px}#townInfo{padding:8px 12px;font-size:15px}#townBody{grid-template-columns:minmax(0,1fr);padding:10px 10px 16px;gap:10px}.tsec.board{grid-row:auto}.trow{flex-wrap:wrap}}

@@ -43,10 +43,23 @@ async function load() {
   camp = camp?.v === 1 ? K.migrate(camp, D) : null;
   const hot = window.claude?.hot;
   hot?.snapshot(() => ({ s }));
-  const start = d => { s = usable(d?.s) || usable(store.get(MATCH_KEY)) || quickMatch(); boot(); };
+  // A campaign battle still being fought picks up where it was; everything else starts on the world map.
+  const start = d => {
+    const m = usable(d?.s) || usable(store.get(MATCH_KEY));
+    if (m?.mode === 'campaign' && !m.result) { s = m; boot(); } else home();
+  };
   hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 }
 const randomSeed = () => 1 + Math.floor(Math.random() * 99999);
+
+// The home screen is the world map (Tim, 2026-12-20): battles start there, when the company meets a party. With no
+// campaign yet one starts at once in Dunmarrow; a campaign that's over shows its fallen in camp, with a fresh start.
+function home() {
+  if (camp?.over) { headerBtns(); openCamp(); return; }
+  if (!camp) { camp = K.startCampaign(D); saveCamp(); wMsg = "Dunmarrow's Best are ready in Dunmarrow. Enter the town for contracts and supplies, or tap a hex to see a route, then tap it again to travel."; }
+  headerBtns();
+  openWorld();
+}
 
 function boot() {
   gen++;
@@ -630,7 +643,8 @@ function showResult() {
     (lost.length ? ` ${rep?.lost.length ? 'Left on the field' : 'Fallen'}: ${lost.join(', ')}.` : s.result === 'win' ? ' None of yours fell.' : '');
   $('resultReport').innerHTML = rep ? reportHtml(rep) : '';
   $('result').classList.toggle('wide', !!rep);
-  $('again').textContent = rep ? (onMap() ? 'To the map' : camp?.over ? 'To camp' : 'To camp') : 'New match';
+  $('again').textContent = rep ? (onMap() ? 'To the map' : 'To camp') : 'New match';
+  $('toMap').hidden = !!rep || !onMap();
   headerBtns();
   saveMatch();
   $('result').hidden = false;
@@ -862,7 +876,7 @@ $('invClose').onclick = closeInv;
 
 function drawCamp() {
   const live = campBattleLive();
-  $('campAbandon').hidden = !camp;
+  $('campAbandon').hidden = !camp; $('campClose').hidden = false;
   $('campAbandon').textContent = 'Abandon campaign';
   if (!camp) {
     $('campLead').textContent = "Take Dunmarrow's Best through a run of battles that get harder each time.";
@@ -884,6 +898,7 @@ function drawCamp() {
     $('campBody').innerHTML = memorial;
     $('campFight').textContent = 'Start a new campaign';
     $('campAbandon').hidden = true;
+    $('campClose').hidden = !s; // nothing behind the camp but the last battle
     return;
   }
   const town = onMap() ? W.townAt(D, ...camp.world.pos) : null, trade = canTrade();
@@ -935,8 +950,11 @@ function openCamp() {
   $('camp').hidden = false; $('camp').scrollTop = 0;
   $('campFight').focus({ preventScroll: true });
 }
-// Closing the camp after a finished battle leaves the board and header free (Camp, New match) rather than the result card.
-function closeCamp() { $('camp').hidden = true; }
+// With a campaign on the map the camp is opened from the map, so closing it goes back there.
+function closeCamp() {
+  $('camp').hidden = true;
+  if (onMap()) openWorld();
+}
 $('campBtn').onclick = () => onMap() ? openWorld() : openCamp();
 $('campClose').onclick = closeCamp;
 $('camp').onclick = e => { if (e.target.id === 'camp') closeCamp(); };
@@ -954,8 +972,8 @@ $('campBody').addEventListener('click', e => {
   saveCamp(); drawCamp();
 });
 $('campFight').onclick = () => {
-  if (!camp || camp.over) { camp = K.startCampaign(D); saveCamp(); headerBtns(); if (onMap()) { closeCamp(); openWorld(); } else drawCamp(); return; }
-  if (campBattleLive()) { closeCamp(); return; }
+  if (!camp || camp.over) { camp = null; $('camp').hidden = true; home(); return; }
+  if (campBattleLive()) { $('camp').hidden = true; return; }
   if (onMap()) { closeCamp(); openWorld(); return; }
   if (!K.active(camp).length) return;
   $('camp').hidden = true;
@@ -968,10 +986,10 @@ let abandonArmed = false;
 $('campAbandon').onclick = () => {
   if (!abandonArmed) { abandonArmed = true; $('campAbandon').textContent = 'Tap again to delete this campaign'; setTimeout(() => { abandonArmed = false; if (camp) $('campAbandon').textContent = 'Abandon campaign'; }, 3000); return; }
   abandonArmed = false;
-  const wasLive = campBattleLive();
+  if (s?.mode === 'campaign') { gen++; s = null; store.set(MATCH_KEY, null); }
   camp = null; saveCamp();
-  if (wasLive || s?.mode === 'campaign') { $('camp').hidden = true; newMatch(); return; }
-  headerBtns(); drawCamp();
+  $('camp').hidden = true;
+  home();
 };
 
 // ---------- world map ----------
@@ -995,7 +1013,7 @@ function wFigure(spr, cell, x, y, h) {
 
 function openWorld() {
   if (!onMap()) { openCamp(); return; }
-  $('result').hidden = true; $('camp').hidden = true;
+  $('result').hidden = true; $('camp').hidden = true; $('town').hidden = true;
   wPlan = null;
   $('world').hidden = false;
   drawWorld();
@@ -1013,8 +1031,9 @@ function drawWorld() {
   $('worldInfo').innerHTML = `${W.clock(w)} · ${esc(town ? town.name : W.terrainName(D, ...w.pos))} · Gold ${camp.gold ?? 0} · Wages ${K.wagesPerDay(D, camp)}g a day · ` +
     `<span${K.foodDays(D, camp) < 2 ? ' class="low"' : ''}>Food ${K.foodDays(D, camp)} day${K.foodDays(D, camp) === 1 ? '' : 's'}</span> · Squad ${K.active(camp).length}` +
     (K.troubled(camp) ? ` · <span class="low">${camp.unpaid ? 'Unpaid' : 'Hungry'}</span>` : '');
-  $('wRest').hidden = $('wJobs').hidden = $('wFood').hidden = !town;
-  $('wWait').disabled = $('wRest').disabled = $('wJobs').disabled = $('wFood').disabled = wBusy || live;
+  $('wTown').hidden = !town; if (town) $('wTown').textContent = `Enter ${town.name}`;
+  $('wBattle').hidden = !(live || (s && !s.result)); // a quick battle can be left on the map and picked up again
+  $('wWait').disabled = $('wTown').disabled = $('wQuick').disabled = wBusy || live;
   const job = J.active(camp);
   $('worldJob').hidden = !job; $('worldJob').textContent = job ? J.status(D, camp) : '';
   const sight = W.sight(D, w), rt = !live && !wBusy ? W.routes(D, w) : new Map();
@@ -1061,7 +1080,7 @@ $('worldMap').addEventListener('click', e => {
   const [c, r] = hx.dataset.k.split(',').map(Number), w = camp.world, k = key(c, r);
   const job = J.active(camp), p = W.partyAt(w, c, r), seen = p && (W.sees(D, w, p) || (job?.type === 'hunt' && job.party === p.id)), town = W.townAt(D, c, r), lair = W.lairAt(D, c, r), mark = W.landmarkAt(D, c, r);
   if (mark) { wPlan = null; drawWorld(); wSay(`${mark.name}: ${mark.text}`); return; }
-  if (c === w.pos[0] && r === w.pos[1]) { wPlan = null; drawWorld(); wSay(town ? `${town.name}: ${town.text} Open Company to hire, sell and change gear.` : `You are ${W.placePhrase(D, c, r)}.`); return; }
+  if (c === w.pos[0] && r === w.pos[1]) { wPlan = null; drawWorld(); if (town) openTown(); else wSay(`You are ${W.placePhrase(D, c, r)}.`); return; }
   const rt = W.routes(D, w), n = rt.get(k);
   if (!n) { wSay('No way through to there.'); return; }
   if (wPlan === k) { wPlan = null; travel(k, seen ? p.id : null); return; }
@@ -1079,7 +1098,7 @@ $('worldMap').addEventListener('click', e => {
 // catches the company (ambush), or when the party being chased is reached (attack).
 async function travel(destKey, targetId) {
   const w = camp.world, squad = () => K.active(camp).length;
-  let dest = destKey.split(',').map(Number);
+  let dest = destKey.split(',').map(Number), arrived = false;
   wBusy = true; wNotes = [];
   for (let guard = 0; guard < 80; guard++) {
     if (targetId != null) {
@@ -1102,9 +1121,10 @@ async function travel(destKey, targetId) {
     if (hit) { wBusy = false; ambush(hit.party); return; }
     const seen = ev.filter(e => e.type === 'seen');
     if (seen.length && targetId == null) { wSay(`${seen.map(e => `A ${partyName(e.party).toLowerCase()}`).join(' and ')} come${seen.length > 1 ? '' : 's'} into view. You stop to look.` + notes()); break; }
-    if (targetId == null && c === dest[0] && r === dest[1]) { arrive(); break; }
+    if (targetId == null && c === dest[0] && r === dest[1]) { arrived = arrive(); break; }
   }
   wBusy = false; saveCamp(); drawWorld();
+  if (arrived) openTown(wMsg);   // arriving in a town opens its screen
 }
 // Pay days and contract news collected while time passes, added to whatever the log says next.
 let wNotes = [];
@@ -1124,12 +1144,13 @@ const notes = () => { const t = wNotes.length ? ' ' + wNotes.join(' ') : ''; wNo
 
 function arrive() {
   const w = camp.world, town = W.townAt(D, ...w.pos);
-  if (!town) { wSay(`${W.clock(w)}. You make camp ${W.placePhrase(D, ...w.pos)}.` + notes()); return; }
+  if (!town) { wSay(`${W.clock(w)}. You make camp ${W.placePhrase(D, ...w.pos)}.` + notes()); return false; }
   // Fresh recruits wait in a town if a day has passed since the last batch.
   if (W.day(w) > (w.restockDay || 1)) { K.restock(D, camp); w.restockDay = W.day(w); }
   if (!w.visited.includes(town.id)) w.visited.push(town.id);
   const o = J.active(camp) ? [] : J.offers(D, camp, town);
-  wSay(`${W.clock(w)}. You reach ${town.name}: ${town.text}` + notes() + (o.length ? ` ${o.length} contract${o.length > 1 ? 's' : ''} on offer.` : '') + (K.foodDays(D, camp) < 4 ? ' Food is low: buy some here.' : ''));
+  wSay(`${W.clock(w)}. You reach ${town.name}.` + notes() + (o.length ? ` ${o.length} contract${o.length > 1 ? 's' : ''} on offer.` : '') + (K.foodDays(D, camp) < 4 ? ' Food is low: buy some here.' : ''));
+  return true;
 }
 
 function passHours(h, label) {
@@ -1144,42 +1165,57 @@ function passHours(h, label) {
   return true;
 }
 $('wWait').onclick = () => { if (!wBusy && !campBattleLive()) passHours(D.world.waitHours || 6, `You wait ${hrs(D.world.waitHours || 6)}. It is now`); };
-$('wRest').onclick = () => {
-  if (wBusy || campBattleLive() || !W.inTown(D, camp.world)) return;
-  const healed = K.restDay(camp);
-  if (W.day(camp.world) + 1 > (camp.world.restockDay || 1)) { K.restock(D, camp); camp.world.restockDay = W.day(camp.world) + 1; }
-  passHours(24, `You rest a day${healed.length ? ', and wounds mend' : ''}. It is now`);
-};
 $('wCompany').onclick = () => { closeWorld(); openCamp(); };
-$('wFood').onclick = () => {
-  if (wBusy || campBattleLive() || !W.inTown(D, camp.world)) return;
-  const n = K.buyFood(D, camp), P = D.campaign.upkeep.foodPrice;
-  saveCamp(); drawWorld();
-  wSay(n ? `You buy ${n} rations for ${n * P}g. Food for ${K.foodDays(D, camp)} days.` : K.foodToBuy(D, camp) === 0 && camp.gold >= P ? `The wagons are full: food for ${K.foodDays(D, camp)} days.` : 'You can\'t afford any food.');
-};
+$('wTown').onclick = () => openTown();
+$('wBattle').onclick = closeWorld;
+$('wQuick').onclick = () => { if (wBusy || campBattleLive()) return; closeWorld(); newMatch(); };
+$('wHelp').onclick = () => showHelp(true);
 
-// ---------- contracts board ----------
+// ---------- town screen ----------
+// Arriving in a town (or tapping it while there) opens its screen: the notice board with its contracts, the market
+// (food, selling spare gear, a day's rest) and recruits for hire. Contracts are only taken here.
 let wbPct = 25;
-function openBoard() {
-  if (wBusy || campBattleLive() || !W.inTown(D, camp.world)) return;
-  drawBoard2();
-  $('worldBoard').hidden = false;
-  $('wbClose').focus({ preventScroll: true });
+const inTownNow = () => onMap() && !wBusy && !campBattleLive() && !!W.inTown(D, camp.world);
+function openTown(msg = '') {
+  if (!inTownNow()) return;
+  $('townMsg').textContent = msg;
+  drawTown();
+  $('town').hidden = false; $('town').scrollTop = 0;
+  $('townLeave').focus({ preventScroll: true });
 }
-function drawBoard2() {
-  const town = W.townAt(D, ...camp.world.pos), job = J.active(camp), Cn = D.campaign.contracts;
-  $('wbTitle').textContent = `Contracts in ${town.name}`;
+function closeTown() { $('town').hidden = true; drawWorld(); }
+function townSay(t) { $('townMsg').textContent = t; wSay(t); }
+function drawTown() {
+  const w = camp.world, town = W.townAt(D, ...w.pos), P = D.campaign.upkeep.foodPrice, more = K.foodToBuy(D, camp);
+  $('townTitle').textContent = town.name;
+  $('townText').textContent = town.text;
+  $('townInfo').innerHTML = `${W.clock(w)} · Gold <b>${camp.gold ?? 0}</b> · Wages ${K.wagesPerDay(D, camp)}g a day · <span${K.foodDays(D, camp) < 2 ? ' class="low"' : ''}>Food ${K.foodDays(D, camp)} days</span>` +
+    (K.troubled(camp) ? ` · <span class="low">${camp.unpaid ? 'Unpaid' : 'Hungry'}</span>` : '');
+  const stash = camp.stash.length
+    ? `<ul class="tstash">${camp.stash.map(k => `<li>${itemIcon(k)}<span>${esc(itemLabel(k))}</span><button type="button" data-sell="${k}">Sell ${K.sellPrice(D, k)}g</button></li>`).join('')}</ul>`
+    : '<p class="hint">No spare gear to sell. Wins drop enemy gear.</p>';
+  const buy = Math.min(more, Math.floor((camp.gold || 0) / P));
+  $('townBody').innerHTML = `
+    <section class="tsec board"><h3>Notice board</h3>${boardHtml(town)}</section>
+    <section class="tsec"><h3>Market</h3>
+      <div class="trow"><div><b>Rations</b><span>${camp.food} carried, ${K.foodDays(D, camp)} days for ${K.living(camp).length}. ${P}g each.</span></div>
+        <button type="button" id="tFood"${buy ? '' : ' disabled'}>${more === 0 ? 'Wagons full' : buy ? `Buy ${buy} for ${buy * P}g` : 'Can\'t afford food'}</button></div>
+      <div class="trow"><div><b>Rest a day</b><span>Injuries heal as if a battle had passed. Wages and food still run.</span></div><button type="button" id="tRest">Rest</button></div>
+      <h4>Sell spare gear</h4>${stash}
+    </section>
+    <section class="tsec">${marketHtml(false) || '<h3>Recruits</h3><p class="hint">Nobody looking for work today.</p>'}</section>
+    <p class="tfoot"><button type="button" id="tCompany">Company: roster and gear</button></p>`;
+}
+// The notice board: the contract in hand, or this town's offers with the choice of how much to take up front.
+function boardHtml(town) {
+  const job = J.active(camp), Cn = D.campaign.contracts;
   if (job) {
-    $('wbBody').innerHTML = `<p class="wbnow"><b>${esc(J.title(D, job))}</b><br>${esc(J.status(D, camp))}</p>
+    return `<p class="wbnow"><b>${esc(J.title(D, job))}</b><br>${esc(J.status(D, camp))}</p>
       <p class="hint">One contract at a time. Giving up returns the advance, and ${esc(D.world.towns.find(t => t.id === job.town).name)} won't hire you for ${Cn.failCooldownDays} days.</p>
       <button type="button" id="wbQuit">Give up this contract${job.state === 'active' && job.advance ? ` (return ${job.advance}g)` : ''}</button>`;
-    return;
   }
   const list = J.offers(D, camp, town), cool = camp.world.cool?.[town.id];
-  if (!list.length) {
-    $('wbBody').innerHTML = `<p>${cool && cool > W.day(camp.world) ? `${esc(town.name)} has no work for you until day ${cool}, after the last contract went wrong.` : 'No work on offer. Check back in a few days.'}</p>`;
-    return;
-  }
+  if (!list.length) return `<p>${cool && cool > W.day(camp.world) ? `${esc(town.name)} has no work for you until day ${cool}, after the last contract went wrong.` : 'No work on offer. Check back in a few days.'}</p>`;
   const seg = Cn.advance.map(p => `<button type="button" class="seg${p === wbPct ? ' on' : ''}" data-pct="${p}" aria-pressed="${p === wbPct}">${p ? p + '%' : 'None'}</button>`).join('');
   const cards = list.map(o => {
     const total = J.totalFor(D, o.pay, wbPct), adv = J.advanceFor(D, o.pay, wbPct);
@@ -1187,24 +1223,43 @@ function drawBoard2() {
       <p class="jterms"><span><b>${total}g</b>${adv ? `, ${adv}g now` : ''}</span><span>${o.hours >= 24 ? Math.round(o.hours / 24 * 10) / 10 + ' days' : o.hours + ' h'} to do it</span></p>
       <button type="button" class="primary" data-job="${o.id}">Take it</button></article>`;
   }).join('');
-  $('wbBody').innerHTML = `<div class="adv"><span>Paid up front</span><div class="segs">${seg}</div></div>
+  return `<div class="adv"><span>Paid up front</span><div class="segs">${seg}</div></div>
     <p class="hint">Money up front is yours even if the job goes wrong, but the total is a little lower.</p>${cards}`;
 }
-$('wJobs').onclick = openBoard;
-$('wbClose').onclick = () => { $('worldBoard').hidden = true; };
-$('wbBody').addEventListener('click', e => {
-  const seg = e.target.closest('[data-pct]'), take = e.target.closest('[data-job]'), quit = e.target.closest('#wbQuit');
-  const town = W.townAt(D, ...camp.world.pos);
-  if (seg) { wbPct = +seg.dataset.pct; drawBoard2(); return; }
+$('townLeave').onclick = closeTown;
+$('town').onclick = e => { if (e.target.id === 'town') closeTown(); };
+$('townBody').addEventListener('click', e => {
+  if (!inTownNow()) return;
+  const t = e.target, town = W.townAt(D, ...camp.world.pos), P = D.campaign.upkeep.foodPrice;
+  const seg = t.closest('[data-pct]'), take = t.closest('[data-job]'), sell = t.closest('[data-sell]'), hire = t.closest('[data-hire]');
+  if (seg) { wbPct = +seg.dataset.pct; drawTown(); return; }
   if (take) {
     const c = J.accept(D, camp, town, take.dataset.job, wbPct);
-    $('worldBoard').hidden = true; saveCamp(); drawWorld();
-    wSay(c ? `You take the contract: ${J.title(D, c)}.${c.advance ? ` ${c.advance}g up front.` : ''} ${c.type === 'hunt' ? 'Their party is marked on the map.' : 'The town you need is ringed in gold.'}` : 'That job is gone.');
+    saveCamp(); drawTown();
+    townSay(c ? `You take the contract: ${J.title(D, c)}.${c.advance ? ` ${c.advance}g up front.` : ''} ${c.type === 'hunt' ? 'Their party is marked on the map.' : 'The town you need is ringed in gold.'}` : 'That job is gone.');
     return;
   }
-  if (quit) { const back = J.abandon(D, camp); $('worldBoard').hidden = true; saveCamp(); drawWorld(); wSay(`You give up the contract${back ? ` and return ${back}g` : ''}.`); }
+  if (t.closest('#wbQuit')) { const back = J.abandon(D, camp); saveCamp(); drawTown(); townSay(`You give up the contract${back ? ` and return ${back}g` : ''}.`); return; }
+  if (t.closest('#tFood')) {
+    const n = K.buyFood(D, camp); saveCamp(); drawTown();
+    townSay(n ? `You buy ${n} rations for ${n * P}g. Food for ${K.foodDays(D, camp)} days.` : 'You can\'t buy any food.');
+    return;
+  }
+  if (t.closest('#tRest')) {
+    const healed = K.restDay(camp);
+    if (W.day(camp.world) + 1 > (camp.world.restockDay || 1)) { K.restock(D, camp); camp.world.restockDay = W.day(camp.world) + 1; }
+    passHours(24, `You rest a day${healed.length ? ', and wounds mend' : ''}. It is now`);
+    if (!$('worldPrompt').hidden) { $('town').hidden = true; return; }
+    drawTown(); $('townMsg').textContent = wMsg; return;
+  }
+  if (sell) { const k = sell.dataset.sell, g = K.sellPrice(D, k); K.sell(D, camp, k); saveCamp(); drawTown(); townSay(`Sold ${K.itemName(D, k)} for ${g}g.`); return; }
+  if (hire) {
+    const h = camp.market.find(x => x.id === hire.dataset.hire);
+    if (K.hire(D, camp, hire.dataset.hire)) { saveCamp(); drawTown(); townSay(`${h.base.name} the ${h.base.background.toLowerCase()} joins the company${h.bench ? ' on the bench' : ''}.`); }
+    return;
+  }
+  if (t.closest('#tCompany')) { $('town').hidden = true; closeWorld(); openCamp(); }
 });
-$('wClose').onclick = closeWorld;
 
 // Caught: no choice but to fight (Flee is still there once the battle starts).
 function ambush(p) {
@@ -1264,6 +1319,7 @@ $('newMatch').onclick = () => {
   live ? flee() : newMatch();
 };
 $('again').onclick = () => s.mode === 'campaign' && camp ? (onMap() ? openWorld() : openCamp()) : newMatch();
+$('toMap').onclick = () => openWorld();
 const artBtn = () => { $('artMode').textContent = artMode === 'figures' ? 'Figures' : 'Busts'; };
 $('artMode').onclick = () => { artMode = artMode === 'figures' ? 'busts' : 'figures'; try { localStorage.setItem('dt-art', artMode); } catch {} artBtn(); drawBoard(); render(); };
 artBtn();
@@ -1296,8 +1352,7 @@ addEventListener('keydown', e => {
   if (!$('help').hidden) $('helpClose').click();
   else if (!$('inv').hidden) closeInv();
   else if (!$('camp').hidden) closeCamp();
-  else if (!$('worldBoard').hidden) $('worldBoard').hidden = true;
-  else if (!$('world').hidden && $('worldPrompt').hidden) closeWorld();
+  else if (!$('town').hidden) closeTown();
 });
 try { if (!localStorage.getItem('dt-help-seen')) showHelp(true); } catch { showHelp(true); }
 
