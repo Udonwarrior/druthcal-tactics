@@ -9,7 +9,7 @@ Generated in ChatGPT for Tim's Druthcal Tactics, December 2026. Earthy fantasy p
 
 ## Road to Dunmarrow handoff
 
-The first pass covers the meadow, seeded wagon tracks and cliff ledges, woodland margins, painted foreground props, foot-anchored sprites and drifting leaves. The three active PNG files total about 6.8 MB. The next useful art pass would split the wagon and fence into interchangeable props and add alternative clearings.
+The first pass covers the meadow, seeded wagon tracks and cliff ledges, woodland margins, painted foreground props, foot-anchored sprites and drifting leaves. The three active PNG files total about 6.8 MB. The roadside pass uses rows 0–815 of dunmarrow.png for the meadow. The cart and fence are feathered crops of its lower edge. Keep those coordinates in sync with roadside() if the painting changes. Three slots below the playable grid draw from the cart, fence, SVG log and atlas stones. Their order, spacing, scale and facing depend on the match seed.
 
 Keep atlas margins and quadrant positions or update the symbol viewBoxes in `js/battlefield-art.js`. Match the backdrop margins to the camera bounds in `drawBoard`. Only hexes receive clicks. Movement, cover and sight still come from the map and `data/terrain.json`. The tracks grant no movement bonus.
 

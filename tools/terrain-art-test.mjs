@@ -14,6 +14,24 @@ assert.equal(markup, renderBattlefield(state, 30), 'Decoration must be repeatabl
 assert.equal(JSON.stringify(state), before, 'Drawing must not change the match');
 assert.equal((markup.match(/class="hex"/g) || []).length, 6, 'Every hex remains clickable');
 for (let c = 0; c < 6; c++) assert.ok(markup.includes(`data-k="${c},0"`));
+const arrangements = new Set();
+for (let seed = 0; seed < 96; seed++) {
+  const svg = renderBattlefield({ ...state, seed }, 30);
+  const props = [...svg.matchAll(/data-roadside="(\w+)" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)];
+  const kinds = props.map(p => p[1]);
+  assert.equal(props.length, 3);
+  assert.equal(new Set(kinds).size, 3);
+  arrangements.add(kinds.join(','));
+  const bottom = Math.sqrt(3) * 30 * (state.rows + .5);
+  let end = 0;
+  for (const [, , x, y, width, height] of props) {
+    assert.ok(+x >= end && +y > bottom);
+    end = +x + +width;
+    assert.ok(end <= 285.01 && +y + +height <= bottom + 69.01);
+  }
+}
+assert.ok(arrangements.size >= 16);
+console.log('Roadside arrangements over 96 seeds:', arrangements.size);
 const normals = Array.from({ length: 6 }, (_, i) => (i + .5) * Math.PI / 3);
 const edges = new Set(), turns = new Set();
 for (const t of ['grass', 'brush']) {
