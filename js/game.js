@@ -331,9 +331,9 @@ export function useSkill(D, s, a, k, t, rand = Math.random, free = false) {
   const { chance } = hitChance(D, s, a, t, k);
   const hit = rand() * 100 < chance;
   if (!hit) a.misses = (a.misses || 0) + 1; else a.misses = 0;
-  if (!hit) { ev.push({ type: 'miss', from: a.uid, uid: t.uid, chance }); }
+  if (!hit) { ev.push({ type: 'miss', from: a.uid, uid: t.uid, animation: k.animation, chance }); }
   else if (!dealsDamage(k)) {
-    ev.push({ type: 'hit', from: a.uid, uid: t.uid, chance, hp: 0, armour: 0, text: k.name });
+    ev.push({ type: 'hit', from: a.uid, uid: t.uid, animation: k.animation, chance, hp: 0, armour: 0, text: k.name });
     if (k.effect === 'splitShield' && !trait(D, t, 'noSplit')) t.fx.shieldBroken = true;
     if (k.effect === 'knockBack') push(D, s, a, t, ev);
     if (k.effect === 'hook') {
@@ -350,7 +350,7 @@ export function useSkill(D, s, a, k, t, rand = Math.random, free = false) {
     const endure = d.hp >= t.hp && !t.endured && trait(D, t, "survive");
     if (endure) { d.hp = t.hp - 1; t.endured = true; }
     t.hp = Math.max(0, t.hp - d.hp);
-    ev.push({ type: 'hit', from: a.uid, uid: t.uid, chance, hp: d.hp, armour: d.armour, head });
+    ev.push({ type: 'hit', from: a.uid, uid: t.uid, animation: k.animation, chance, hp: d.hp, armour: d.armour, head });
     if (endure) ev.push({ type: 'status', uid: t.uid, text: 'Relentless Endurance' });
     if (t.hp <= 0) { t.alive = false; ev.push({ type: 'death', uid: t.uid }); ev.push(...onDeath(D, s, t, a, rand)); }
     else {

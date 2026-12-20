@@ -139,6 +139,17 @@
         "drogan"
       ],
       "opponentCount": 4
+    },
+    "dragonborn": {
+      "name": "Dragonborn",
+      "noun": "dragonborn duo",
+      "one": "dragonborn",
+      "many": "dragonborn",
+      "fixed": [
+        "rankor",
+        "frekdo"
+      ],
+      "opponentCount": 4
     }
   },
   "quickCount": [
