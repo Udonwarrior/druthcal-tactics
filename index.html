@@ -18,7 +18,7 @@
   <div class="meta"><span id="round">Round 1</span><span id="clock">0:00</span></div>
   <div class="hbtns"><button id="helpBtn" type="button" aria-label="How to play" title="How to play"><span class="lbl">How to play</span><span class="q" aria-hidden="true">?</span></button><button id="campBtn" type="button" title="Campaign: your roster, gear and next battle">Camp</button><button id="newMatch" type="button">New match</button></div>
 </header>
-<p id="log" aria-live="polite">Loading the battlefield…</p>
+<div id="logbar"><p id="log" aria-live="polite">Loading the battlefield…</p><p id="lognote" hidden></p></div>
 <main>
   <div id="boardWrap"><svg id="board" role="img" aria-label="Hex battlefield"></svg></div>
   <section id="hud" aria-label="Active character"></section>
@@ -79,7 +79,7 @@
         <li><b>Move</b><span>Tap a hex to see the path and its AP cost. Tap it again to go.</span></li>
         <li><b>Attack</b><span>Pick a skill. Every target shows its hit chance. Tap one to aim, tap again to strike.</span></li>
         <li><b>Pass</b><span><i>Wait</i> acts later this round. <i>End turn</i> passes. <i>End round</i> passes for every hero left.</span></li>
-        <li><b>View</b><span>Scroll or pinch to zoom. Drag to pan; <i>Fit</i> shows the whole battlefield.</span></li>
+        <li><b>View</b><span>Pinch or scroll to zoom. Drag to pan, flick to glide; <i>Fit</i> shows the whole battlefield. Zoomed in, the view follows whoever's turn it is.</span></li>
       </ol>
       <div class="facts">
         <p><b>9 AP</b><span>for every character, every turn</span></p>
