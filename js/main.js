@@ -361,13 +361,27 @@ function drawOverlay() {
   $('aimfx').innerHTML = top;
 }
 
+// Head-and-shoulders portrait for the turn strip and the hero panel: the painted bust ("token") when there is one,
+// else the top of the sprite's south-facing frame, else initials.
+function portrait(u) {
+  const t = u.sprite || u.token ? u : tpl(u.id);
+  if (t.token) return `<img class="por" src="${esc(t.token)}" alt="">`;
+  if (t.sprite) {
+    const c = t.cell || 48;
+    return `<svg class="por" viewBox="${c * 0.15} ${c * 0.02} ${c * 0.7} ${c * 0.7}" aria-hidden="true"><image href="${esc(t.sprite)}" width="${c * 8}" height="${c}"${t.standIn ? ' class="standin"' : ''}/></svg>`;
+  }
+  return `<span class="por ini">${esc(u.short)}</span>`;
+}
+
 function drawOrder() {
   $('order').innerHTML = s.order.map((uid, i) => {
     const u = s.units[uid];
     if (!u.alive) return '';
     const cls = [u.side, i === s.turn ? 'now' : '', i < s.turn ? 'done' : ''].join(' ');
-    return `<li class="${cls}" title="${esc(u.name)}">${esc(u.short)}</li>`;
+    return `<li class="${cls}" title="${esc(u.name)}">${portrait(u)}<span class="sr">${esc(u.name)}</span></li>`;
   }).join('');
+  const ol = $('order'), now = ol.querySelector('.now');   // keep the acting portrait in view when the strip scrolls
+  if (now) ol.scrollLeft = Math.max(0, now.offsetLeft - (ol.clientWidth - now.offsetWidth) / 2);
   $('round').textContent = 'Round ' + s.round;
 }
 
@@ -381,52 +395,56 @@ function bar(label, v, max, color) {
 
 const FX_TEXT = { blind: 'Blinded', dazed: 'Dazed next turn', riposte: 'Riposte ready', spearwall: 'Spearwall up', shieldwall: 'Shieldwall up', shieldBroken: 'Shield broken', wardBy: 'Warded' };
 
-function drawPanel() {
-  const a = G.active(s), u = inspect ?? a, W = D.weapons;
-  const weapon = W[u.weapon], off = u.offHand ? W[u.offHand] : null;
-  const myTurn = a.side === 'player' && a.morale > 0 && !busy && !s.result && u === a;
-  const tile = s.tiles[key(u.c, u.r)], ter = D.terrain[tile.t];
-  const status = Object.keys(u.fx).map(f => FX_TEXT[f]).filter(Boolean);
-  let previewHtml = '';
+// Skill button art: the weapon's painted icon (Tim's item art), or claw marks for beasts' natural weapons.
+function skillIcon(k) {
+  const img = D.weapons[k.src]?.img;
+  if (img) return `<img src="${esc(img)}" alt="">`;
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 33 L19 7 M19 35 L27 9 M27 34 L33 13" stroke="#e8d3a2" stroke-width="4" stroke-linecap="round" fill="none"/></svg>`;
+}
+function hbar(label, v, max, cls) {
+  return `<div class="hb ${cls}"><span>${label}</span><i><b style="width:${Math.max(0, Math.min(100, 100 * v / Math.max(1, max)))}%"></b></i><em>${v} / ${max}</em></div>`;
+}
+
+// What the player is doing right now: the aimed shot's odds and modifiers, the picked skill's rules, or how to stop
+// inspecting. Shown at the top of the side panel on wide screens and above the bottom bar on phones.
+function hudNote(a, u) {
   if (skill && aim !== null) {
     const t = s.units[aim], p = G.preview(D, s, a, t, skill);
-    previewHtml = `<div class="preview"><strong>${esc(skill.name)} on ${esc(t.name)}: ${p.chance}% to hit</strong>
-      <span>${p.parts.map(([l, v]) => `${esc(l)} ${v > 0 ? '+' : ''}${v}`).join(' · ')}</span>
-      ${p.hpMin !== undefined ? `<span>On a body hit: ${p.hpMin}–${p.hpMax} HP, ${p.armMin}–${p.armMax} armour. Head hits do more.</span>` : ''}
-      <span>Tap the target again to strike.</span></div>`;
+    return `<strong>${esc(skill.name)} on ${esc(t.name)}: ${p.chance}% to hit.</strong> Tap the target again to strike.
+      <span>${p.parts.map(([l, v]) => `${esc(l)} ${v > 0 ? '+' : ''}${v}`).join(' · ')}${p.hpMin !== undefined ? ` · body hit ${p.hpMin}–${p.hpMax} HP, ${p.armMin}–${p.armMax} armour` : ''}</span>`;
   }
-  const st = D.rules.morale.states[u.morale], arm = D.armour.pieces[u.armour], helm = u.helmet ? D.armour.pieces[u.helmet] : null, ac = D.armour.classes[u.armourClass];
-  $('panel').innerHTML = `
-    <div class="who">
-      <h2>${u.leader ? '★ ' : ''}${esc(u.name)}</h2>
-      <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${helm ? esc(helm.name) + ', ' : ''}${esc(helm ? arm.name.toLowerCase() : arm.name)} · ${u.side === 'player' ? "Dunmarrow's Best" : esc(B.bandOf(D, s.band).name)}${u.leader ? ' · leader' : ''}</p>
-      <p class="morale m${u.morale}">${st}${u.morale === 2 ? ': −10 to hit and defence' : u.morale === 1 ? ': −20 to hit and defence' : u.morale === 0 ? ': runs for the map edge on its own' : ''}</p>
-      ${traitsHtml(u)}
-      <p class="mini"><b>AP ${u === a ? u.ap : 0}/${G.maxAp(D, u)}</b> · HP ${u.hp}/${u.maxHp} · <span class="arm a-${u.armourClass}">${ac.name} armour</span> ${u.head}/${u.body} · Fatigue ${u.fatigue}/${u.maxFatigue}</p>
+  if (skill && u === a) return `<strong>${esc(skill.name)}</strong> (${skill.ap} AP, ${skill.fatigue} fatigue): ${esc(skill.text)}`;
+  if (inspect && inspect !== a) return 'Tap an empty hex to return to the active character.';
+  return '';
+}
+
+// Bottom bar, laid out like Tim's mockup: portrait, name and AP, bars, skill buttons, Wait and End turn.
+// Shows whoever is inspected, else the character whose turn it is.
+function drawHud() {
+  const a = G.active(s), u = inspect ?? a;
+  const myTurn = a.side === 'player' && a.morale > 0 && !busy && !s.result && u === a;
+  const note = hudNote(a, u);
+  const ap = u === a ? u.ap : 0, max = G.maxAp(D, u);
+  $('hud').className = u.side;
+  $('hud').innerHTML = `
+    ${note ? `<p class="hnote" aria-live="polite">${note}</p>` : ''}
+    <div class="hpor">${portrait(u)}</div>
+    <div class="hvit">
+      <div class="hname"><h2>${u.leader ? '<span class="lead" title="Leader">★</span> ' : ''}${esc(u.name)}</h2><span class="hap" title="Action points left this turn"><b>${ap}</b> / ${max} AP</span><span class="morale m${u.morale}">${D.rules.morale.states[u.morale]}</span></div>
+      ${hbar('Armour', u.head + u.body, u.maxHead + u.maxBody, 'arm')}
+      ${hbar('HP', u.hp, u.maxHp, 'hp')}
+      ${hbar('Fatigue', u.fatigue, u.maxFatigue, 'fat')}
     </div>
-    <div class="skills">${G.skillsOf(D, u).map((k, i) => {
+    <div class="hskills">${G.skillsOf(D, u).map((k, i) => {
       const ok = myTurn && G.canAfford(a, k);
-      return `<button type="button" class="skill${skill && skill.id === k.id && u === a ? ' on' : ''}" data-i="${i}" ${ok ? '' : 'disabled'}><strong>${esc(k.name)}</strong> <em>${k.ap} AP · ${k.fatigue} fat</em><span>${esc(k.text)}</span></button>`;
+      return `<button type="button" class="sk${skill && skill.id === k.id && u === a ? ' on' : ''}" data-i="${i}" ${ok ? '' : 'disabled'} title="${esc(k.name)}: ${k.ap} AP, ${k.fatigue} fatigue. ${esc(k.text)}" aria-label="${esc(k.name)}, ${k.ap} AP"><span class="ski">${skillIcon(k)}<em>${k.ap}</em></span><span class="skn">${esc(k.name)}</span></button>`;
     }).join('')}</div>
-    ${previewHtml}
-    ${inspect && inspect !== a ? '<p class="hint">Tap an empty hex to return to the active character.</p>' : ''}
-    <div class="actions">
+    <div class="hacts">
       <button id="btnWait" type="button" ${myTurn && !a.waited && s.turn < s.order.length - 1 ? '' : 'disabled'}>Wait</button>
       <button id="btnEnd" class="primary" type="button" ${myTurn ? '' : 'disabled'}>End turn</button>
-      <button id="btnRound" type="button" ${myTurn ? '' : 'disabled'} title="Every hero still to act this round stands by">End round</button>
-    </div>
-    <div class="stats">
-      ${bar('AP', u === a ? u.ap : 0, G.maxAp(D, u), '#d9a521')}
-      ${bar('Fatigue', u.fatigue, u.maxFatigue, '#5b8bd0')}
-      ${bar('HP', u.hp, u.maxHp, '#c0392b')}
-      ${bar('Head', u.head, u.maxHead, '#9a9a9a')}
-      ${bar('Body', u.body, u.maxBody, '#7a7a7a')}
-      <p class="hint"><b>${ac.name} armour</b> (weight ${u.weight}): ${esc(ac.text)} Weight lowers Max Fatigue and Initiative.</p>
-      <p class="hint">Melee ${u.melee} · Ranged ${u.ranged} · Def ${u.meleeDef}/${u.rangedDef} · Resolve ${u.resolve}</p>
-      <p class="hint">Initiative <b>${G.initiativeOf(D, u)}</b> = ${u.initiative} − ${u.weight} armour${u.fatigue ? ` − ${u.fatigue} tired` : ''}</p>
-      <p class="hint">On ${ter.name.toLowerCase()}${tile.h ? `, height ${tile.h}` : ''}${ter.rangedDefence ? ` (−${ter.rangedDefence} to be shot${ter.meleeDefence > 0 ? `, −${ter.meleeDefence} in melee` : ''}${ter.shootPenalty ? `, −${ter.shootPenalty} to shoot out` : ''})` : ''}${status.length ? ' · ' + status.join(' · ') : ''}</p>
+      <button id="btnRound" class="small" type="button" ${myTurn ? '' : 'disabled'} title="Every hero still to act this round stands by">End round</button>
     </div>`;
-  $('panel').querySelectorAll('.skill').forEach(b => b.onclick = () => chooseSkill(G.skillsOf(D, a)[+b.dataset.i]));
+  $('hud').querySelectorAll('.sk').forEach(b => b.onclick = () => chooseSkill(G.skillsOf(D, a)[+b.dataset.i]));
   $('btnWait').onclick = () => { if (G.waitTurn(D, s)) { rec(a.name + ' waits.'); nextTurn(); } };
   $('btnEnd').onclick = () => { G.endTurn(D, s); nextTurn(); };
   $('btnRound').onclick = () => {
@@ -437,7 +455,33 @@ function drawPanel() {
   };
 }
 
-function render() { drawOrder(); drawOverlay(); drawPanel(); }
+// Side panel: the full sheet of whoever the bottom bar shows.
+function drawPanel() {
+  const a = G.active(s), u = inspect ?? a, W = D.weapons;
+  const weapon = W[u.weapon], off = u.offHand ? W[u.offHand] : null;
+  const tile = s.tiles[key(u.c, u.r)], ter = D.terrain[tile.t];
+  const status = Object.keys(u.fx).map(f => FX_TEXT[f]).filter(Boolean);
+  const st = D.rules.morale.states[u.morale], arm = D.armour.pieces[u.armour], helm = u.helmet ? D.armour.pieces[u.helmet] : null, ac = D.armour.classes[u.armourClass];
+  const note = hudNote(a, u);
+  $('panel').innerHTML = `
+    ${note ? `<p class="pnote">${note}</p>` : ''}
+    <div class="who">
+      <h2>${u.leader ? '★ ' : ''}${esc(u.name)}</h2>
+      <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${helm ? esc(helm.name) + ', ' : ''}${esc(helm ? arm.name.toLowerCase() : arm.name)} · ${u.side === 'player' ? "Dunmarrow's Best" : esc(B.bandOf(D, s.band).name)}${u.leader ? ' · leader' : ''}</p>
+      <p class="morale m${u.morale}">${st}${u.morale === 2 ? ': −10 to hit and defence' : u.morale === 1 ? ': −20 to hit and defence' : u.morale === 0 ? ': runs for the map edge on its own' : ''}</p>
+      ${traitsHtml(u)}
+    </div>
+    <div class="stats">
+      ${bar('Head', u.head, u.maxHead, '#9a9a9a')}
+      ${bar('Body', u.body, u.maxBody, '#7a7a7a')}
+      <p class="hint"><b class="arm a-${u.armourClass}">${ac.name} armour</b> (weight ${u.weight}): ${esc(ac.text)} Weight lowers Max Fatigue and Initiative.</p>
+      <p class="hint">Melee ${u.melee} · Ranged ${u.ranged} · Def ${u.meleeDef}/${u.rangedDef} · Resolve ${u.resolve}</p>
+      <p class="hint">Initiative <b>${G.initiativeOf(D, u)}</b> = ${u.initiative} − ${u.weight} armour${u.fatigue ? ` − ${u.fatigue} tired` : ''}</p>
+      <p class="hint">On ${ter.name.toLowerCase()}${tile.h ? `, height ${tile.h}` : ''}${ter.rangedDefence ? ` (−${ter.rangedDefence} to be shot${ter.meleeDefence > 0 ? `, −${ter.meleeDefence} in melee` : ''}${ter.shootPenalty ? `, −${ter.shootPenalty} to shoot out` : ''})` : ''}${status.length ? ' · ' + status.join(' · ') : ''}</p>
+    </div>`;
+}
+
+function render() { drawOrder(); drawOverlay(); drawHud(); drawPanel(); }
 function log(t) { $('log').textContent = t; }
 // rec(): show the line and keep it in the match log.
 function rec(t) {

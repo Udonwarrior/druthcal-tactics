@@ -10,20 +10,24 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>Druthcal Tactics</h1>
-  <div class="meta"><span id="round">Round 1</span><span id="clock">0:00</span><span id="mapno"></span><button id="artMode" type="button" class="chip" title="Switch between full-body figures and portrait busts">Figures</button></div>
-  <div class="hbtns"><button id="helpBtn" type="button" aria-label="How to play"><span class="lbl">How to play</span><span class="q" aria-hidden="true">?</span></button><button id="campBtn" type="button" title="Campaign: your roster, gear and next battle">Camp</button><button id="newMatch" type="button">New match</button></div>
+<div id="game">
+<header id="top">
+  <h1><span class="orn" aria-hidden="true">✦</span> Druthcal Tactics</h1>
+  <ol id="order" aria-label="Turn order"></ol>
+  <div class="meta"><span id="round">Round 1</span><span id="clock">0:00</span></div>
+  <div class="hbtns"><button id="helpBtn" type="button" aria-label="How to play" title="How to play"><span class="lbl">How to play</span><span class="q" aria-hidden="true">?</span></button><button id="campBtn" type="button" title="Campaign: your roster, gear and next battle">Camp</button><button id="newMatch" type="button">New match</button></div>
 </header>
-<ol id="order" aria-label="Turn order"></ol>
 <p id="log" aria-live="polite">Loading the battlefield…</p>
 <main>
   <div id="boardWrap"><svg id="board" role="img" aria-label="Hex battlefield"></svg></div>
+  <section id="hud" aria-label="Active character"></section>
   <aside>
+    <p class="opts"><span id="mapno"></span><button id="artMode" type="button" class="chip" title="Switch between full-body figures and portrait busts">Figures</button></p>
     <div id="panel"></div>
     <details id="history"><summary>Match log <span id="histCount"></span></summary><ol id="hist"></ol></details>
   </aside>
 </main>
+</div>
 <div id="result" hidden><div class="card"><h2 id="resultTitle"></h2><p id="resultText"></p><div id="resultReport"></div><button id="again" class="primary" type="button">New match</button></div></div>
 <div id="camp" hidden role="dialog" aria-modal="true" aria-labelledby="campTitle"><div class="card">
   <h2 id="campTitle">Camp</h2>
