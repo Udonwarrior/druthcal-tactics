@@ -14,6 +14,26 @@ assert.equal(markup, renderBattlefield(state, 30), 'Decoration must be repeatabl
 assert.equal(JSON.stringify(state), before, 'Drawing must not change the match');
 assert.equal((markup.match(/class="hex"/g) || []).length, 6, 'Every hex remains clickable');
 for (let c = 0; c < 6; c++) assert.ok(markup.includes(`data-k="${c},0"`));
+const normals = Array.from({ length: 6 }, (_, i) => (i + .5) * Math.PI / 3);
+const edges = new Set(), turns = new Set();
+for (const t of ['grass', 'brush']) {
+  for (let seed = 0; seed < 48; seed++) {
+    const single = renderBattlefield({ cols: 1, rows: 1, seed, tiles: { '0,0': { t, h: 0 } } }, 30);
+    const props = [...single.matchAll(/class="bf-floor"[^>]+translate\(([-.\d]+) ([-.\d]+)\) rotate\((-?\d+)\)/g)];
+    assert.ok(t === 'brush' ? props.length === 6 : [1, 2].includes(props.length));
+    const used = new Set();
+    for (const [, x, y, turn] of props) {
+      const distances = normals.map(a => x * Math.cos(a) + y * Math.sin(a));
+      const radius = Math.max(...distances), edge = distances.indexOf(radius);
+      assert.ok(radius >= 18.98 && radius <= 20.82, 'Floor detail should sit near a hex edge');
+      assert.ok(!used.has(edge), 'Avoid piling decorations on one side');
+      used.add(edge); edges.add(edge); turns.add(turn);
+    }
+  }
+  assert.equal(edges.size, 6);
+  assert.ok(turns.size > 10);
+  edges.clear(); turns.clear();
+}
 const ids = new Set([...markup.matchAll(/id="([^"]+)"/g)].map(m => m[1]));
 for (const m of markup.matchAll(/(?:url\(#|href="#)([^)"\s]+)/g)) assert.ok(ids.has(m[1]), `Missing SVG reference ${m[1]}`);
 const files = [...new Set([...markup.matchAll(/href="(assets\/[^"]+)"/g)].map(m => m[1]))];
