@@ -15,7 +15,7 @@ if (process.env.WAGES === '0') Object.assign(D.campaign.upkeep, { heroWage: 0, r
 // DEATH=0: a careful player who keeps the roster (no flee order, defeats injure instead of killing), to read the
 // economy apart from combat attrition.
 if (process.env.DEATH === '0') D.campaign.lostOnDefeat = false;
-const N = +process.argv[2] || 30, DAYS = +process.argv[3] || 60, MARKS = [10, 20, 30, 45, 60].filter(d => d <= DAYS);
+const N = +process.argv[2] || 30, DAYS = +process.argv[3] || 60, MARKS = [3, 5, 7, 10, 20, 30, 45, 60].filter(d => d <= DAYS);
 let seed = 5000;
 
 function fight(camp, p, at) {
@@ -40,14 +40,14 @@ function fight(camp, p, at) {
   return { won: rep.won, note };
 }
 
-const T = { over: 0, days: 0, battles: 0, wins: 0, done: 0, failed: 0, left: 0, unpaid: 0, hungry: 0, battleGold: 0, jobGold: 0, roster: 0, troubledFights: 0 };
+const T = { early: 0, over: 0, days: 0, battles: 0, wins: 0, done: 0, failed: 0, left: 0, unpaid: 0, hungry: 0, battleGold: 0, jobGold: 0, roster: 0, troubledFights: 0 };
 const gold = Object.fromEntries(MARKS.map(d => [d, []]));
 for (let n = 0; n < N; n++) {
   const camp = K.startCampaign(D), w = camp.world;
   let it = 0, lastDay = 1;
   const tick = () => {
     const up = K.upkeep(D, camp);
-    if (up) { T.left += up.left.length; if (up.unpaid) T.unpaid += up.days; if (up.hungry) T.hungry += up.days; }
+    if (up) { T.left += up.left.length; if (up.unpaid) { T.unpaid += up.days; if (W.day(w) <= 11) T.early += up.days; } if (up.hungry) T.hungry += up.days; }
     const before = camp.gold, msg = C.check(D, camp);
     if (msg && /void|Time is up/.test(msg)) T.failed++;
     if (msg && /pays|paid/.test(msg)) T.jobGold += camp.gold - before;
@@ -105,5 +105,6 @@ for (let n = 0; n < N; n++) {
 const avg = v => (v / N).toFixed(1), med = a => a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)] : '-';
 console.log(`${N} campaigns, ${DAYS} days. Over (everyone lost): ${T.over}. Avg days survived ${avg(T.days)}.`);
 console.log(`Per campaign: ${avg(T.battles)} battles (${Math.round(100 * T.wins / Math.max(1, T.battles))}% won), ${avg(T.done)} contracts done, ${avg(T.failed)} failed, ${avg(T.left)} recruits deserted, ${avg(T.unpaid)} unpaid days, ${avg(T.hungry)} hungry days, ${avg(T.troubledFights)} fights while troubled, roster at end ${avg(T.roster)}.`);
+console.log(`Unpaid days in the first 10: ${avg(T.early)}.`);
 console.log(`Income per campaign: battles ${avg(T.battleGold)}g, contracts ${avg(T.jobGold)}g (paid on completion; advances not counted).`);
 console.log('Median gold on day ' + MARKS.map(d => `${d}: ${med(gold[d])} (${gold[d].length} alive)`).join(', '));
