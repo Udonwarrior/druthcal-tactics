@@ -110,9 +110,8 @@ function nameTag(u, cx, top) {
 function drawBoard() {
   const svg = $('board');
   const w = S * 1.5 * s.cols + S * 0.5, h = Math.sqrt(3) * S * (s.rows + 0.5);
-  // Pad top and bottom so tall figures in the first row and name tags in the last row aren't clipped.
-  const pad = artMode === 'figures' ? 28 : 4;
-  boardCamera.setBounds({ x: 0, y: -pad, w, h: h + pad * 2 }, s);
+  // Keep the clearing and cart in frame in both art modes.
+  boardCamera.setBounds({ x: -S, y: -1.25 * S, w: w + 2 * S, h: h + 3.55 * S }, s);
   const tiles = renderBattlefield(s, S);
   // Token art from data/characters.json: "sprite" is an 8-direction strip (48 px cells, S SE E NE N NW W SW),
   // "token" a square bust. The header toggle picks figures or busts.
@@ -127,15 +126,16 @@ function drawBoard() {
     if (useSprite) {
       // PixelLab fills the canvas whatever the race. A sprite drawn on a bigger canvas (56, 64 px) stands taller at the
       // same pixel size; "height" overrides that (1 = goliath, ~0.77 human, ~0.45 halfling) for sprites that are all 48 px.
-      const cell = t.cell || 48, H = S * 2.15 * (t.height ?? (cell / 48) * 0.77);
-      labels.push(`<g class="tok" id="l${u.uid}" pointer-events="none">
+      const cell = t.cell || 48, H = S * 2.48 * (t.height ?? (cell / 48) * 0.77);
+      labels.push(`<g class="tok" id="l${u.uid}" pointer-events="none"><g class="unit-tag">
         ${tag.svg}
         <rect x="-15" y="${S * 0.62 + 14}" width="30" height="4" rx="2" fill="#111"/>
         <rect class="hpbar" x="-15" y="${S * 0.62 + 14}" width="30" height="4" rx="2" fill="#8fd16a"/>
         ${common}
-      </g>`);
+      </g></g>`);
       return `<g class="tok" id="u${u.uid}" pointer-events="none">
-        <ellipse class="mring" cx="0" cy="${S * 0.42}" rx="${S * 0.6}" ry="${S * 0.24}" fill="${TEAM[u.side]}" fill-opacity=".85" stroke="#111" stroke-width="2"/>
+        <ellipse cx="7" cy="${S * .46}" rx="${H * .49}" ry="10" fill="url(#bf-shadow)"/>
+        <ellipse class="mring" cx="0" cy="${S * 0.42}" rx="${S * 0.55}" ry="${S * 0.17}" fill="${TEAM[u.side]}" fill-opacity=".74" stroke="#111" stroke-width="2"/>
         <g class="fig"><svg class="spr${t.standIn ? ' standin' : ''}" x="${-H / 2}" y="${S * 0.5 - H}" width="${H}" height="${H}" viewBox="${u.face * cell} 0 ${cell} ${cell}" data-cell="${cell}"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"/></svg></g>
       </g>`;
     }
@@ -164,7 +164,7 @@ function placeToken(u, c = u.c, r = u.r) {
   const [x, y] = toPixel(c, r, S);
   const lab = $('l' + u.uid) || g;
   for (const el of new Set([g, lab])) {
-    el.style.transform = `translate(${x}px, ${y}px)`;
+    el.style.transform = `translate(${x}px, ${y}px) scaleX(var(--actor-x, 1))`;
     el.style.display = u.alive ? '' : 'none';
   }
   g.dataset.at = c + ',' + r;
@@ -195,6 +195,22 @@ const depthKey = u => { const [c, r] = ($('u' + u.uid)?.dataset.at || `${u.c},${
 const stackOf = u => [$('u' + u.uid), $('l' + u.uid)].filter(Boolean);
 function depthSort(keep) {
   const g = $('units'); if (!g) return;
+  // A full-height foreground sprite would cover the health bar one row back.
+  // Use animated positions so tags also clear the figure while walking.
+  const occupied = new Map();
+  for (const u of s.units) {
+    if (u.alive) occupied.set($('u' + u.uid).dataset.at ?? key(u.c, u.r), u);
+  }
+  for (const [pos, u] of occupied) {
+    const [c, r] = pos.split(',').map(Number);
+    const label = $('l' + u.uid);
+    if (!label) continue;
+    label.firstElementChild.setAttribute('transform', occupied.has(key(c, r + 1)) ? 'scale(.7)' : 'scale(1)');
+    const spr = $('u' + u.uid).querySelector('.spr');
+    const height = Number(spr.getAttribute('height'));
+    const scale = occupied.has(key(c, r - 1)) ? Math.min(1, S * 1.33 / height) : 1;
+    spr.setAttribute('transform', `translate(0 ${S * .5 * (1 - scale)}) scale(${scale})`);
+  }
   const want = [...s.units].sort((a, b) => depthKey(a) - depthKey(b)).flatMap(stackOf);
   if (want.every((el, i) => g.children[i] === el)) return;
   const mine = keep ? stackOf(keep) : [];

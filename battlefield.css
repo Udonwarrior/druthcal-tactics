@@ -10,4 +10,20 @@
 .battle-camera output{min-width:43px;text-align:center;font-size:13px;color:#f1e4c3;font-variant-numeric:tabular-nums}
 .battle-camera-help{position:absolute;left:9px;bottom:5px;margin:0;padding:2px 6px;border-radius:3px;background:#172015c9;color:#e5dfbd;font-size:12px;pointer-events:none}
 #board .reach{fill:#f1e7a8;fill-opacity:.12;stroke:#d8d49a;stroke-opacity:.38;stroke-width:.65}
+#board .bf-leaf{opacity:0}
+/* Widen the ground plane on desktop. The camera reads this transform via
+   getScreenCTM. Counter-scale actors around their feet to preserve proportions. */
+@media(min-width:861px){
+  #board{width:66.66667%;transform:scaleX(1.5);--actor-x:.666667}
+}
+@media(prefers-reduced-motion:no-preference){
+  #board .bf-leaf{animation:bf-fall 10s linear infinite}
+  @keyframes bf-fall{
+    0%,90%,100%{opacity:0}
+    18%,65%{opacity:.78}
+    32%{transform:translate(16px,23px) rotate(130deg)}
+    60%{transform:translate(7px,41px) rotate(230deg)}
+    100%{transform:translate(32px,70px) rotate(370deg)}
+  }
+}
 @media(max-width:860px){#boardWrap{padding:56px 2px 20px}#board{max-height:none}.battle-camera{top:3px;right:4px}.battle-camera-help{font-size:11px;bottom:2px;left:4px;max-width:calc(100% - 8px)}}
