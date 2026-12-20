@@ -7,6 +7,7 @@ Rules for every AI agent on this repo (Claude Code, Codex, anyone else). Tim own
 Every push to `main` deploys straight to the public game on Cloudflare, where Tim's playtesters play it.
 
 - Never push to `main`. Work on a branch named `claude/<topic>` or `codex/<topic>` and open a pull request. Tim merges.
+- Every pull request gets a Cloudflare preview link from the Workers Builds check. Play it there before asking Tim to merge.
 - One feature or fix per pull request. Keep it small enough to test in one sitting.
 - Before you start, check the open pull requests. If another one is changing the same file (most often `js/main.js` or `js/game.js`), pick other work or keep your change to that file small and say so in your PR.
 
@@ -19,6 +20,7 @@ Plain HTML, ES modules and SVG. No build step, no framework, no npm packages in 
 - `js/bands.js` enemy lineups. `js/campaign.js` roster, XP, injuries, loot, wages, food (pure). `js/contracts.js` town contracts. `js/world.js` world map travel and parties (pure).
 - `js/main.js` all drawing, input and screens.
 - `data/*.json` every tunable number. Change numbers there, not in code.
+- `wrangler.jsonc` is the Cloudflare config (the whole folder is served as static files). `.assetsignore` keeps repo-only files (`.git`, `tools`, Markdown) off the public site: add any new non-game folder to it.
 - `data/world.json` is generated. Edit `tools/world-build.py` and rerun it (`--preview out.png` checks the overlay); never hand-edit the JSON.
 
 ## Before you open a pull request
