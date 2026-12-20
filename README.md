@@ -21,6 +21,7 @@ python3 -m http.server 8000
 - `js/bands.js` enemy bands: picks the band and rolls its lineup from `data/bands.json`
 - `js/campaign.js` campaign: roster, XP and levels, injuries, loot, equipping, harder battles (pure functions, saved in localStorage)
 - `js/main.js` board drawing, input, match flow and the camp screen
+- `js/battlefield-art.js` battlefield scenery; `js/battlefield-camera.js` zoom and pan: the SVG is drawn at the zoom's size and panned with a composited CSS transform, so drags don't repaint the board (`node tools/camera-test.mjs`). On phones the board takes the screen between the log strip and the HUD (`layoutBoard` in `main.js`).
 
 ## v0.1 stages
 

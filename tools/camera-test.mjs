@@ -1,65 +1,29 @@
 // Run with node tools/camera-test.mjs. No browser or third-party packages needed.
+// The camera's maths: fit, pan limits and zooming around a point. Touch, mouse and layout need a browser; play the
+// battle on a phone-sized screen for those (AGENTS.md).
 import assert from 'node:assert/strict';
-import { cameraView, createBattlefieldCamera } from '../js/battlefield-camera.js';
-const bounds = { x: 0, y: -28, w: 555, h: 600 };
-assert.deepEqual(cameraView(bounds, .1, 100, 100), { ...bounds, zoom: 1 });
-const edge = cameraView(bounds, 10, -999, 9999);
-assert.equal(edge.zoom, 3.5); assert.equal(edge.x, 0);
-assert.equal(edge.y + edge.h, bounds.y + bounds.h);
+import { fitScale, clampPan, zoomPan } from '../js/battlefield-camera.js';
 
-class Element {
-  handlers = {}; attrs = {}; children = []; captured = new Set(); value = '';
-  classList = { add() {}, remove() {}, toggle() {} };
-  addEventListener(type, fn) { (this.handlers[type] ||= []).push(fn); }
-  setAttribute(k, v) { this.attrs[k] = v; }
-  append(...els) { this.children.push(...els); }
-  querySelector(k) { return (this.controls ||= {})[k] ||= new Element(); }
-  hasPointerCapture(id) { return this.captured.has(id); }
-  setPointerCapture(id) { this.captured.add(id); }
-  releasePointerCapture(id) { this.captured.delete(id); }
-  // Simulate a letterboxed SVG: 10px to the right, 20px down, 800x600 rendered area.
-  getScreenCTM() { return { inverse: () => this.attrs.viewBox.split(' ').map(Number) }; }
-  createSVGPoint() { return { x: 0, y: 0, matrixTransform(v) { return { x: v[0] + (this.x - 10) / 800 * v[2], y: v[1] + (this.y - 20) / 600 * v[3] }; } }; }
-  fire(type, extra = {}) {
-    const e = { button: 0, pointerId: 1, clientX: 410, clientY: 320, deltaX: 0, deltaY: 0, deltaMode: 0,
-      preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; }, ...extra };
-    for (const fn of this.handlers[type] || []) { fn(e); if (e.stopped) break; }
-    return e;
-  }
-}
-const savedDocument = globalThis.document;
-globalThis.document = { createElement: () => new Element() };
-try {
-  const svg = new Element(), wrap = new Element();
-  const camera = createBattlefieldCamera(svg, wrap), state = {};
-  camera.setBounds(bounds, state);
-  const view = () => svg.attrs.viewBox.split(' ').map(Number);
-  const clickButton = action => wrap.children[0].fire('click', { target: { closest: () => ({ dataset: { camera: action } }) } });
-  clickButton('in'); assert.equal(view()[2], bounds.w / 1.25);
-  const startView = [...view()];
-  svg.fire('pointerdown'); svg.fire('pointerup');
-  assert.ok(!svg.fire('click').prevented, 'A tap must still reach the game');
-  svg.fire('pointerdown'); svg.fire('pointermove', { clientX: 460 }); svg.fire('pointerup', { clientX: 460 });
-  assert.ok(view()[0] < startView[0], 'Dragging right must move the map right');
-  assert.ok(svg.fire('click').stopped, 'A drag must not also select a hex');
-  const beforeCtrl = [...view()];
-  assert.ok(!svg.fire('wheel', { ctrlKey: true, deltaY: -100 }).prevented);
-  assert.deepEqual(view(), beforeCtrl, 'Browser Ctrl-wheel zoom is not intercepted');
-  assert.ok(svg.fire('wheel', { deltaY: -100 }).prevented);
-  assert.ok(view()[2] < beforeCtrl[2], 'Wheel zooms in');
-  const oldWidth = view()[2]; camera.setBounds(bounds, state);
-  assert.equal(view()[2], oldWidth, 'Art redraw retains the camera');
-  camera.setBounds(bounds, {}); assert.deepEqual(view(), [0, -28, 555, 600], 'A new match fits');
-  svg.fire('pointerdown', { pointerId: 1, clientX: 310 });
-  svg.fire('pointerdown', { pointerId: 2, clientX: 510 });
-  svg.fire('pointermove', { pointerId: 2, clientX: 610 });
-  assert.ok(Math.abs(view()[2] - bounds.w / 1.5) < 1e-8, 'Spreading fingers zooms');
-  svg.fire('pointerup', { pointerId: 1 }); svg.fire('pointerup', { pointerId: 2 });
-  assert.ok(svg.fire('click').stopped, 'Pinch must not select a hex');
-  clickButton('fit'); assert.deepEqual(view(), [0, -28, 555, 600]);
-  svg.fire('keydown', { key: '+' }); assert.equal(view()[2], bounds.w / 1.25);
-  svg.fire('keydown', { key: '0' }); assert.deepEqual(view(), [0, -28, 555, 600]);
-  svg.fire('pointerdown'); svg.fire('pointermove', { clientX: 430 }); svg.fire('pointercancel'); svg.fire('click');
-  camera.setBounds(bounds, {});
-  console.log('PASS: fit, limits, buttons, keyboard, wheel, drag, pinch, cancellation, tap separation, redraw and new-match reset.');
-} finally { globalThis.document = savedDocument; }
+const b = { x: -30, y: -37.5, w: 615, h: 652 };
+const near = (a, e, msg) => assert.ok(Math.abs(a - e) < 1e-6, `${msg}: ${a} vs ${e}`);
+
+// Fit: the whole board inside the view, limited by whichever side is tighter.
+near(fitScale(360, 317, b), 317 / 652, 'A short phone view fits by height');
+near(fitScale(412, 900, b), 412 / 615, 'A tall view fits by width');
+near(fitScale(900, 562, b, 1.5), Math.min(900 / (615 * 1.5), 562 / 652), 'A CSS stretch counts toward the width');
+
+// At fit the board is centred; nothing to pan.
+const k0 = fitScale(360, 317, b), c = clampPan(360, 317, b, k0, 1, -500, 500);
+near(c.tx, (360 - 615 * k0) / 2, 'Centred across'); near(c.ty, 0, 'Flush top to bottom');
+
+// Zoomed in, the board must always cover the view: no dragging it off screen.
+const k = k0 * 2, W = 615 * k, H = 652 * k;
+assert.deepEqual(clampPan(360, 317, b, k, 1, 50, 50), { tx: 0, ty: 0 }, 'Left and top edges stop at the view');
+assert.deepEqual(clampPan(360, 317, b, k, 1, -9999, -9999), { tx: 360 - W, ty: 317 - H }, 'Right and bottom edges stop too');
+assert.deepEqual(clampPan(360, 317, b, k, 1, -100, -80), { tx: -100, ty: -80 }, 'In between, the pan is kept');
+
+// Zooming around a point keeps that point of the board under it.
+const tx = -120, ty = -90, ax = 200, ay = 150, boardX = (ax - tx) / k, boardY = (ay - ty) / k;
+const z = zoomPan(k, k * 1.25, ax, ay, tx, ty);
+near((ax - z.tx) / (k * 1.25), boardX, 'Same board x under the anchor'); near((ay - z.ty) / (k * 1.25), boardY, 'Same board y under the anchor');
+console.log('PASS: fit by height or width (with a CSS stretch), centring, pan limits and zoom about a point.');

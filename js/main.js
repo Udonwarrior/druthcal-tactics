@@ -14,6 +14,23 @@ const esc = v => String(v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;
 const TEAM = { player: '#c0392b', enemy: '#2f6aa3' };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const boardCamera = createBattlefieldCamera($('board'), $('boardWrap'));
+// Size the battlefield view. On a phone it takes exactly the screen left between the log strip and the HUD, so the
+// HUD never covers the map; on a wide screen it's as tall as the board, up to what fits above the HUD.
+const PHONE = matchMedia('(max-width: 860px)');
+let boardH = 0, layoutFrame = 0;
+function layoutBoard() {
+  layoutFrame = 0;
+  const wrap = $('boardWrap'), view = wrap.querySelector('.bf-view');
+  if (!view || !wrap.offsetParent) return;
+  const h = Math.floor(PHONE.matches
+    ? Math.max(200, innerHeight - (wrap.getBoundingClientRect().top + scrollY) - $('hud').getBoundingClientRect().height)
+    : Math.min(view.clientWidth * boardCamera.aspect(), Math.max(350, innerHeight - 338)));
+  if (h !== boardH) { boardH = h; wrap.style.setProperty('--bf-h', h + 'px'); }
+}
+const relayout = () => { if (!layoutFrame) layoutFrame = requestAnimationFrame(layoutBoard); };
+addEventListener('resize', relayout);
+PHONE.addEventListener('change', relayout);
+{ const ro = new ResizeObserver(relayout); ['top', 'logbar', 'hud', 'boardWrap'].forEach(i => ro.observe($(i))); }
 
 // UI state (not saved): planned move, chosen skill, previewed target, inspected unit.
 let artMode = (() => { try { return localStorage.getItem('dt-art') || 'figures'; } catch { return 'figures'; } })();
@@ -112,6 +129,7 @@ function drawBoard() {
   const w = S * 1.5 * s.cols + S * 0.5, h = Math.sqrt(3) * S * (s.rows + 0.5);
   // Keep the clearing and cart in frame in both art modes.
   boardCamera.setBounds({ x: -S, y: -1.25 * S, w: w + 2 * S, h: h + 3.55 * S }, s);
+  layoutBoard();
   const tiles = renderBattlefield(s, S);
   // Token art from data/characters.json: "sprite" is an 8-direction strip (48 px cells, S SE E NE N NW W SW),
   // "token" a square bust. The header toggle picks figures or busts.
@@ -408,7 +426,7 @@ function hbar(label, v, max, cls) {
 function hudNote(a, u) {
   if (skill && aim !== null) {
     const t = s.units[aim], p = G.preview(D, s, a, t, skill);
-    return `<strong>${esc(skill.name)} on ${esc(t.name)}: ${p.chance}% to hit.</strong> Tap the target again to strike.
+    return `<strong>${esc(skill.name)} on ${esc(t.name)}: ${p.chance}% to hit</strong>${p.hpMin !== undefined ? `, ${p.hpMin}–${p.hpMax} HP` : ''}. Tap the target again to strike.
       <span>${p.parts.map(([l, v]) => `${esc(l)} ${v > 0 ? '+' : ''}${v}`).join(' · ')}${p.hpMin !== undefined ? ` · body hit ${p.hpMin}–${p.hpMax} HP, ${p.armMin}–${p.armMax} armour` : ''}</span>`;
   }
   if (skill && u === a) return `<strong>${esc(skill.name)}</strong> (${skill.ap} AP, ${skill.fatigue} fatigue): ${esc(skill.text)}`;
@@ -424,8 +442,9 @@ function drawHud() {
   const note = hudNote(a, u);
   const ap = u === a ? u.ap : 0, max = G.maxAp(D, u);
   $('hud').className = u.side;
+  // On a phone the note covers the log strip; wide screens show it in the side panel.
+  $('lognote').innerHTML = note; $('lognote').hidden = !note;
   $('hud').innerHTML = `
-    ${note ? `<p class="hnote" aria-live="polite">${note}</p>` : ''}
     <div class="hpor">${portrait(u)}</div>
     <div class="hvit">
       <div class="hname"><h2>${u.leader ? '<span class="lead" title="Leader">★</span> ' : ''}${esc(u.name)}</h2><span class="hap" title="Action points left this turn"><b>${ap}</b> / ${max} AP</span><span class="morale m${u.morale}">${D.rules.morale.states[u.morale]}</span></div>
@@ -548,6 +567,7 @@ async function nextTurn() {
   if (!auto) log(`${u.name}'s turn. Move by tapping a hex twice, or pick a skill.`);
   else if (u.side === 'player') log(`${u.name} is fleeing and won't take orders.`);
   render();
+  boardCamera.reveal(...toPixel(u.c, u.r, S));   // zoomed in, the view follows whoever's turn it is
   if (auto) runAi(u);
 }
 
