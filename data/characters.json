@@ -21,7 +21,7 @@
       "resolve": 50,
       "token": "assets/tokens/zenthrax.png",
       "leader": true,
-      "sprite": "assets/sprites/zenthrax.png",
+      "sprite": "assets/sprites/zenthrax.webp",
       "cell": 56
     },
     {
