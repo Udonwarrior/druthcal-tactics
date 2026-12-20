@@ -182,12 +182,66 @@ function woodlandEdge(seed, w, h, size) {
   return `<g pointer-events="none" clip-path="url(#bf-frame)">${trees}${leafDrift(seed, w, h)}</g>`;
 }
 
+// Reuse the painting as an atlas. The first 816 rows are clear of the
+// original props. Feather the grassy borders of each foreground cutout.
+function roadside(seed, w, h, size) {
+  const rand = random(seed, -21, -17);
+  const pieces = [
+    ['cart', 542, 814, 292, 127],
+    ['fence', 824, 829, 432, 112],
+    ['log'], ['stones']
+  ];
+  for (let i = pieces.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
+  }
+  // Three separate bays inside the narrowest camera crop. Keep the
+  // entire strip below the last hex and out of the hit-test layer.
+  const bay = w / 3, height = Math.min(size * 2.16, bay * .52);
+  let out = '';
+  for (const [i, [kind, sx, sy, sw, sh]] of pieces.slice(0, 3).entries()) {
+    const width = bay * (.78 + rand() * .2);
+    const x = i * bay + (bay - width) * rand();
+    const flip = rand() < .5;
+    const art = sw
+      ? `<svg width="400" height="140" viewBox="${sx} ${sy} ${sw} ${sh}" preserveAspectRatio="none" overflow="hidden">
+          <use href="#bf-paint" mask="url(#bf-fade-${kind})"/></svg>`
+      : kind === 'stones' ? sprite('rock', 130, 0, 140)
+      : `<g transform="translate(63 20) scale(.84) rotate(-8 160 70)">
+          <ellipse cx="175" cy="98" rx="163" ry="32" fill="url(#bf-shadow)"/>
+          <path d="M93 58L67 15l15 5 37 38M240 64l42-38 8 5-24 39" stroke="#332818" stroke-width="5" fill="#705032"/>
+          <path d="M31 43L291 50l23 14-8 29-27 8-248 6Z" fill="#583b24" stroke="#2b2217" stroke-width="6"/>
+          <path d="M32 46l82 1 15 6 67-4 86 5 18 9-85-3-33 7-64-4-81 6Z" fill="#ab7840"/>
+          <path d="M55 82l84-8 37 5 73-6M74 97l97-6 27 3 97-10M160 58l60-5" stroke="#332617" stroke-width="6" fill="none"/>
+          <ellipse cx="34" cy="75" rx="25" ry="33" fill="#d5a361" stroke="#382917" stroke-width="6"/>
+          <ellipse cx="34" cy="75" rx="14" ry="22" fill="#906033" stroke="#b87c42" stroke-width="4"/>
+          <path d="M26 68l10 16 17 9" stroke="#56351f" stroke-width="4" fill="none"/>
+          <path d="M90 53l11-14 18 4 8-7 27 9 13 13-38-4-20 8ZM211 56l20-12 24 6 9 9-27-3-14 6Z" fill="#687132"/>
+          <path d="M98 46l11-6 13 6 13-7 16 5M224 50l11-4 12 3" fill="none" stroke="#acb248" stroke-width="5"/>
+        </g>`;
+    out += `<svg data-roadside="${kind}" x="${n(x)}" y="${n(h + size * 2.3 - height)}" width="${n(width)}" height="${n(height)}"
+      viewBox="0 0 400 140" preserveAspectRatio="none" overflow="hidden">
+      <g transform="${flip ? 'translate(400 0) scale(-1 1)' : 'scale(1)'}">${art}</g></svg>`;
+  }
+  const masks = pieces.filter(p => p[1]).map(([kind, x, y, width, height]) =>
+    `<mask id="bf-fade-${kind}" maskUnits="userSpaceOnUse" x="${x}" y="${y}" width="${width}" height="${height}">
+      <path d="${kind === 'cart'
+        ? 'M563 932L615 891V867L712 838L754 878L770 896L824 883L815 912L780 941H572Z'
+        : 'M834 926L838 858H864L869 874L937 878L941 857H965L971 879L1091 889L1100 870H1122L1120 892L1229 908L1220 946H838Z'}"
+        fill="white" filter="url(#bf-feather)"/>
+    </mask>`).join('');
+  return `<defs><filter id="bf-feather"><feGaussianBlur stdDeviation="3"/></filter>${masks}</defs>
+    <g pointer-events="none" aria-hidden="true">${out}</g>`;
+}
+
 export function renderBattlefield(state, size) {
   const w = size * (1.5 * state.cols + .5), h = Math.sqrt(3) * size * (state.rows + .5);
   const frame = `x="${-w * .18}" y="${-size * 1.25}" width="${w * 1.36}" height="${h + size * 3.55}"`;
   const ground = `<clipPath id="bf-frame"><rect ${frame}/></clipPath><g pointer-events="none"><rect ${frame} fill="#828849"/>
-    <image ${frame} href="assets/terrain/dunmarrow.png" preserveAspectRatio="none"/>
-    <rect ${frame} fill="url(#bf-light)"/></g>`;
+    <defs><image id="bf-paint" width="1672" height="941" href="assets/terrain/dunmarrow.png"/></defs>
+    <svg ${frame} viewBox="0 0 1672 816" preserveAspectRatio="none" overflow="hidden"><use href="#bf-paint"/></svg>
+    ${roadside(state.seed, w, h, size)}
+    <rect ${frame} fill="url(#bf-light)" opacity=".79"/></g>`;
   let base = '', grid = '', obstructions = ''; const details = [];
   for (let c = 0; c < state.cols; c++) for (let r = 0; r < state.rows; r++) {
     const tile = state.tiles[key(c, r)], [x, y] = toPixel(c, r, size), rand = random(state.seed, c, r);
