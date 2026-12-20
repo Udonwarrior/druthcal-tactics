@@ -35,7 +35,7 @@ export function newMatch(D, seed, opts = {}) {
     meleeDef: tpl.meleeDef + trait(D, tr, 'meleeDef'), rangedDef: tpl.rangedDef + trait(D, tr, 'rangedDef'),
     traits: tr.traits, weight: wt,
     initiative: tpl.initiative + trait(D, tr, 'initiative'), maxFatigue: tpl.maxFatigue + trait(D, tr, 'maxFatigue') - wt, fatigue: 0,
-    resolve: tpl.resolve + trait(D, tr, 'resolve'), morale: D.rules.morale.start,
+    resolve: tpl.resolve + trait(D, tr, 'resolve'), morale: tpl.startMorale ?? D.rules.morale.start,
     ap: 0, c, r, alive: true, startedRound: 0, waited: false, fx: {},
     // Art travels with the unit, so fighters that aren't in characters.json (campaign recruits) can be drawn.
     ...Object.fromEntries(['sprite', 'cell', 'token', 'standIn', 'height'].filter(k => tpl[k] !== undefined).map(k => [k, tpl[k]]))

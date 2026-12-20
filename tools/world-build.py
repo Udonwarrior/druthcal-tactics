@@ -29,7 +29,11 @@ ROADS = [
 ]
 RIVER = [[330, 250], [360, 300], [310, 350], [260, 390], [230, 440], [220, 500], [240, 540], [300, 552], [360, 552],
          [420, 560], [480, 556], [540, 546], [600, 556], [660, 540], [720, 526], [780, 520], [840, 530], [900, 545],
-         [960, 540], [1020, 540], [1080, 530], [1140, 540], [1200, 555], [1260, 562]]
+         [960, 540], [1020, 540], [1080, 530], [1140, 540], [1200, 555], [1260, 562], [1300, 552], [1345, 540]]  # to the bay
+# Tim (2026-12-20): the river can't be crossed; going south means going through Dunmarrow, over the south bridge.
+# The river is a line between hexes: a step whose centre-to-centre line crosses it is blocked, except at a bridge.
+BRIDGES = [(597, 556)]
+BRIDGE_REACH = 45
 
 def hexes_on(poly):
     out = []
@@ -44,21 +48,45 @@ def hexes_on(poly):
 roads = sorted({h for p in ROADS for h in hexes_on(p)})
 river = sorted(set(hexes_on(RIVER)) - {(c, r) for c in range(COLS) for r in range(ROWS) if GRID[r][c] in 'T~M'})
 
-# ---------- travel time ----------
-# Tim (2026-12-19): from Dunmarrow, Willowford, Briar Glen and Eastmere are each 2 days by wagon. The grid isn't to
-# scale (Briar Glen is 4 hexes away, Eastmere 8), so each of those roads is calibrated to 48 hours, and every other
-# hex takes the time scale of the nearest calibrated road hex. Entering or leaving a town costs TOWN_HOURS.
-BASE = {'.': 4, 'f': 6, 'h': 6, 'j': 8, 'H': 4}          # relative cost, road = 3, ford adds 4
-ROAD_BASE, FORD_BASE, TOWN_HOURS = 3, 4, 2
-LEGS = [('dunmarrow', 'willowford', 48), ('dunmarrow', 'briarglen', 48), ('dunmarrow', 'eastmere', 48),
-        ('briarglen', 'alderbridge', 48)]  # my assumption: about as far on the map as Dunmarrow - Eastmere
-TOWNS = {}  # filled from world below
-def nbrs(c, r):
+def crossing(a, b, c, d):
+    (x1, y1), (x2, y2), (x3, y3), (x4, y4) = a, b, c, d
+    den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
+    if den == 0: return None
+    t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den
+    u = -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3)) / den
+    return (x1 + t * (x2 - x1), y1 + t * (y2 - y1)) if 0 <= t <= 1 and 0 <= u <= 1 else None
+def river_edges(bridges):
+    out = set()
+    for c in range(COLS):
+        for r in range(ROWS):
+            for n in nbrs_raw(c, r):
+                if n <= (c, r): continue
+                for p, q in zip(RIVER, RIVER[1:]):
+                    pt = crossing(center(c, r), center(*n), p, q)
+                    if pt and not any(math.hypot(pt[0] - bx, pt[1] - by) < BRIDGE_REACH for bx, by in bridges):
+                        out.add(((c, r), n)); break
+    return out
+def nbrs_raw(c, r):
     x, z = c, r - (c - (c & 1)) // 2
     for dx, dy, dz in ((1, -1, 0), (1, 0, -1), (0, 1, -1), (-1, 1, 0), (-1, 0, 1), (0, -1, 1)):
         nx, nz = x + dx, z + dz
         nc, nr = nx, nz + (nx - (nx & 1)) // 2
         if 0 <= nc < COLS and 0 <= nr < ROWS: yield nc, nr
+BLOCKED = river_edges(BRIDGES)
+blocked = lambda a, b: (min(a, b), max(a, b)) in BLOCKED
+
+# ---------- travel time ----------
+# Tim (2026-12-19): from Dunmarrow, Willowford, Briar Glen and Eastmere are each 2 days by wagon. The grid isn't to
+# scale (Briar Glen is 4 hexes away, Eastmere 8), so each of those roads is calibrated to 48 hours, and every other
+# hex takes the time scale of the nearest calibrated road hex. Entering or leaving a town costs TOWN_HOURS.
+BASE = {'.': 4, 'f': 6, 'h': 6, 'j': 8, 'H': 4}          # relative cost, road = 3
+ROAD_BASE, TOWN_HOURS = 3, 2
+LEGS = [('dunmarrow', 'willowford', 48), ('dunmarrow', 'briarglen', 48), ('dunmarrow', 'eastmere', 48),
+        ('briarglen', 'alderbridge', 48)]  # my assumption: about as far on the map as Dunmarrow - Eastmere
+TOWNS = {}  # filled from world below
+def nbrs(c, r):
+    for n in nbrs_raw(c, r):
+        if not blocked((c, r), n): yield n
 def hexdist(a, b):
     def cube(c, r): x, z = c, r - (c - (c & 1)) // 2; return x, -x - z, z
     p, q = cube(*a), cube(*b); return max(abs(p[i] - q[i]) for i in range(3))
@@ -82,7 +110,7 @@ def base_cost(c, r):
     if g in '~M': return None
     if g == 'T': return TOWN_HOURS
     if (c, r) in roads: return ROAD_BASE
-    return BASE[g] + (FORD_BASE if (c, r) in river else 0)
+    return BASE[g]
 world = {
   "image": "assets/world/region.jpg", "width": 1846, "height": 852, "hex": S, "cols": COLS, "rows": ROWS,
   "grid": GRID,
@@ -96,8 +124,9 @@ world = {
     "M": {"name": "Mountains", "hours": None},
     "~": {"name": "Sea", "hours": None}
   },
-  "roadHours": 3, "riverHours": 4,
+  "roadHours": 3,
   "roads": [list(h) for h in roads], "river": [list(h) for h in river],
+  "riverEdges": [[a[0], a[1], b[0], b[1]] for a, b in sorted(BLOCKED)],
   "towns": [
     {"id": "dunmarrow", "name": "Dunmarrow", "c": 9, "r": 6, "text": "Quarry and craft town, home of Dunmarrow's Best."},
     {"id": "blackbriar", "name": "Blackbriar", "c": 9, "r": 5, "text": "Small north-road settlement with an unsavoury name."},
@@ -152,7 +181,7 @@ for r in range(ROWS):
         elif (c, r) in fixed: row.append(fixed[(c, r)])
         else:
             k = local_scale(c, r)
-            row.append(max(1, round((ROAD_BASE if (c, r) in roads else BASE[GRID[r][c]]) * k + (FORD_BASE * k if (c, r) in river and (c, r) not in roads else 0))))
+            row.append(max(1, round((ROAD_BASE if (c, r) in roads else BASE[GRID[r][c]]) * k)))
     hours.append(row)
 world['hours'] = hours
 cost = lambda c, r: hours[r][c]
@@ -161,6 +190,14 @@ for a, b, total in LEGS:
     print(f'{a} -> {b}: {there} h, back {back} h (want {total})')
     assert there == total and back == total, 'a cheaper way round: adjust BASE or the roads'
 home = dijkstra(cost, TOWNS['dunmarrow'])
+# The south bank (Harrowdeep's road, the South woods, the Seluva edge) is reachable only over the bridge.
+south = (13, 9)
+assert south in home, 'the south bank should be reachable over the bridge'
+BLOCKED_ALL = river_edges([])
+saved = set(BLOCKED); BLOCKED.clear(); BLOCKED.update(BLOCKED_ALL)
+assert south not in dijkstra(cost, TOWNS['dunmarrow']), 'the river leaks: the south bank is reachable without the bridge'
+BLOCKED.clear(); BLOCKED.update(saved)
+print('river edges blocked', len(BLOCKED), 'bridge crossings', len(BLOCKED_ALL) - len(BLOCKED))
 print('from Dunmarrow:', ', '.join(f"{t['name']} {home[(t['c'], t['r'])][0]} h" for t in world['towns']))
 open('data/world.json', 'w').write(json.dumps(world, indent=1) + '\n')
 print('roads', len(roads), 'river', len(river))

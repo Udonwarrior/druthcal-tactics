@@ -1,5 +1,5 @@
 import { rng, pickBand, rollLineup } from './bands.js';
-import { newWorld } from './world.js';
+import { newWorld, day } from './world.js';
 
 // Campaign: a persistent roster that carries XP, level boosts, injuries and gear between battles.
 // Pure functions on plain JSON, so the state can live in localStorage.
@@ -27,7 +27,7 @@ export function startCampaign(D, rand = Math.random) {
   const camp = newCampaign(D);
   camp.gold = D.campaign.gold.start;
   restock(D, camp, rand);
-  if (D.world) camp.world = newWorld(D, rand);
+  if (D.world) { camp.world = newWorld(D, rand); startUpkeep(D, camp); }
   return camp;
 }
 
@@ -83,6 +83,8 @@ export function migrate(camp, D) {
   if (D && camp.gold === undefined) { camp.gold = D.campaign.gold.start; restock(D, camp); }
   // Campaigns from before the world map start on it at Dunmarrow.
   if (D?.world && !camp.world) camp.world = newWorld(D);
+  // Campaigns from before wages and food: a full larder, and pay starts from today.
+  if (D?.world && camp.food === undefined) startUpkeep(D, camp);
   // Saves from before helmets were their own slot: armour then covered the head too, so each hero
   // (and each recruit for hire) gets the helmet that came with their armour, and spare armour gets its helmet.
   const pairOf = k => D?.armour.pieces[k]?.pair || null;
@@ -151,7 +153,9 @@ export function partyBattle(D, camp, party) {
   const tpl = id => D.characters.enemies.find(e => e.id === id);
   const enemies = party.lineup.map(id => ({ ...tpl(id) })).filter(e => e.id);
   enemies.forEach(e => { e.melee += bonus; e.ranged += bonus; });
-  return { mode: 'campaign', band: party.band, bonus, squad: active(camp).map(h => heroTemplate(D, camp, h)), enemies };
+  const morale = startMorale(D, camp);
+  const squad = active(camp).map(h => ({ ...heroTemplate(D, camp, h), ...(morale !== undefined ? { startMorale: morale } : {}) }));
+  return { mode: 'campaign', band: party.band, bonus, squad, enemies, troubled: morale !== undefined };
 }
 
 // Resting a day in a town: each injury heals as if a battle had passed.
@@ -163,6 +167,65 @@ export function restDay(camp) {
     h.injuries = h.injuries.filter(i => i.battles > 0);
   }
   return healed;
+}
+
+// ---------- upkeep ----------
+// Every day on the road costs wages and food (campaign.json "upkeep"). Named heroes take a flat share; a recruit
+// asks a tenth of what they cost to hire. Each level above the first adds 10% of that base. Pay day is midnight.
+const U = D => D.campaign.upkeep;
+function startUpkeep(D, camp) {
+  camp.food = U(D).startFood; camp.unpaid = 0; camp.hungry = 0;
+  camp.world.paidDay = day(camp.world);
+}
+export function wageOf(D, h) {
+  const base = h.base ? Math.round(h.base.cost / U(D).recruitWageDiv) : U(D).heroWage;
+  return Math.round(base * (1 + (U(D).levelPct / 100) * ((h.level || 1) - 1)));
+}
+export const wagesPerDay = (D, camp) => living(camp).reduce((n, h) => n + wageOf(D, h), 0);
+export const foodPerDay = (D, camp) => living(camp).length * U(D).foodPerHero;
+export const foodDays = (D, camp) => Math.floor((camp.food || 0) / Math.max(1, foodPerDay(D, camp)));
+// Unpaid or hungry fighters start the next battle a morale step down (Wavering).
+export const troubled = camp => (camp.unpaid || 0) > 0 || (camp.hungry || 0) > 0;
+export const startMorale = (D, camp) => troubled(camp) ? U(D).troubledMorale : undefined;
+
+// One pay day. Short of gold: pay what you can and the company is unpaid. Out of food: they go hungry. After
+// desertAfter unpaid or hungry days in a row, the best-paid recruit walks out each day. Named heroes never leave.
+function payDay(D, camp) {
+  const r = { wages: wagesPerDay(D, camp), paid: 0, ate: 0, hungry: false, unpaid: false, left: [] };
+  r.paid = Math.min(camp.gold || 0, r.wages); camp.gold = (camp.gold || 0) - r.paid;
+  r.unpaid = r.paid < r.wages; camp.unpaid = r.unpaid ? (camp.unpaid || 0) + 1 : 0;
+  const need = foodPerDay(D, camp);
+  r.ate = Math.min(camp.food || 0, need); camp.food = (camp.food || 0) - r.ate;
+  r.hungry = r.ate < need; camp.hungry = r.hungry ? (camp.hungry || 0) + 1 : 0;
+  if (Math.max(camp.unpaid, camp.hungry) >= U(D).desertAfter) {
+    const h = living(camp).filter(x => x.base).sort((a, b) => wageOf(D, b) - wageOf(D, a))[0];
+    if (h) { camp.roster.splice(camp.roster.indexOf(h), 1); r.left.push(h.base.name); fillSquad(D, camp); }
+  }
+  return r;
+}
+// Charge every midnight that has passed since the last pay day. Returns the days' totals, or null if none passed.
+export function upkeep(D, camp) {
+  const w = camp.world;
+  if (!w || camp.food === undefined) return null;
+  let out = null;
+  while ((w.paidDay || 1) < day(w)) {
+    w.paidDay = (w.paidDay || 1) + 1;
+    const r = payDay(D, camp);
+    out = out ? { days: out.days + 1, wages: out.wages + r.wages, paid: out.paid + r.paid, ate: out.ate + r.ate,
+      hungry: out.hungry || r.hungry, unpaid: out.unpaid || r.unpaid, left: [...out.left, ...r.left] } : { days: 1, ...r };
+  }
+  return out;
+}
+// Fill the larder in a town: up to stockDays of food for the whole roster, as far as the gold goes.
+export function foodToBuy(D, camp) {
+  const want = Math.max(0, U(D).stockDays * foodPerDay(D, camp) - (camp.food || 0));
+  return Math.min(want, Math.floor((camp.gold || 0) / U(D).foodPrice));
+}
+export function buyFood(D, camp) {
+  const n = foodToBuy(D, camp);
+  camp.food = (camp.food || 0) + n; camp.gold -= n * U(D).foodPrice;
+  if (n && camp.hungry) camp.hungry = 0;
+  return n;
 }
 
 // What a slot can hold, from the stash plus what is worn now.

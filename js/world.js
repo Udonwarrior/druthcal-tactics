@@ -10,9 +10,19 @@ const cache = new WeakMap();
 // Road and river hexes as sets, built once per data load.
 function sets(D) {
   let c = cache.get(D.world);
-  if (!c) { c = { road: new Set(W(D).roads.map(([a, b]) => key(a, b))), river: new Set(W(D).river.map(([a, b]) => key(a, b))) }; cache.set(D.world, c); }
+  if (!c) {
+    c = { road: new Set(W(D).roads.map(([a, b]) => key(a, b))), river: new Set(W(D).river.map(([a, b]) => key(a, b))),
+      edges: new Set((W(D).riverEdges || []).flatMap(([a, b, x, y]) => [`${a},${b}|${x},${y}`, `${x},${y}|${a},${b}`])) };
+    cache.set(D.world, c);
+  }
   return c;
 }
+// The river is a line between hexes (world.json riverEdges): no stepping across it, except over the bridge at Dunmarrow.
+export const crosses = (D, c1, r1, c2, r2) => sets(D).edges.has(`${c1},${r1}|${c2},${r2}`);
+// Next to each other with nothing in between: close enough to fight.
+export const adjacent = (D, c1, r1, c2, r2) => distance(c1, r1, c2, r2) <= 1 && !crosses(D, c1, r1, c2, r2);
+// Neighbouring hexes you can step to from (c, r), river permitting.
+const steps = (D, c, r) => neighbors(c, r, W(D).cols, W(D).rows).filter(([nc, nr]) => !crosses(D, c, r, nc, nr));
 export const inMap = (D, c, r) => c >= 0 && r >= 0 && c < W(D).cols && r < W(D).rows;
 export const code = (D, c, r) => W(D).grid[r][c];
 export const isRoad = (D, c, r) => sets(D).road.has(key(c, r));
@@ -28,15 +38,15 @@ export function stepHours(D, c, r) {
   if (!passable(D, c, r)) return null;
   if (W(D).hours) return W(D).hours[r][c];
   if (isRoad(D, c, r)) return W(D).roadHours;
-  return W(D).terrain[code(D, c, r)].hours + (isRiver(D, c, r) ? W(D).riverHours : 0);
+  return W(D).terrain[code(D, c, r)].hours;
 }
 export function terrainName(D, c, r) {
   const t = W(D).terrain[code(D, c, r)].name;
-  return isRiver(D, c, r) ? (isRoad(D, c, r) ? 'Bridge' : 'River ford') : isRoad(D, c, r) && code(D, c, r) !== 'T' ? t + ', road' : t;
+  return isRiver(D, c, r) ? (isRoad(D, c, r) ? 'Riverside road' : 'Riverbank') : isRoad(D, c, r) && code(D, c, r) !== 'T' ? t + ', road' : t;
 }
 // "in the forest", "on the road": where the company is, for sentences.
 export function placePhrase(D, c, r) {
-  if (isRiver(D, c, r) && !isRoad(D, c, r)) return 'at a river ford';
+  if (isRiver(D, c, r) && !isRoad(D, c, r)) return 'on the riverbank';
   if (isRoad(D, c, r) && code(D, c, r) !== 'T') return 'on the road';
   return { '.': 'on the plains', f: 'in the forest', h: 'in the hills', j: 'in the jungle', T: 'just outside town', H: 'by the manor' }[code(D, c, r)] || 'in the wilds';
 }
@@ -57,7 +67,7 @@ export const partyAt = (w, c, r) => w.parties.find(p => p.c === c && p.r === r) 
 export const inTown = (D, w) => !!townAt(D, ...w.pos);
 
 // ---------- parties ----------
-function spawn(D, w, lair, rand) {
+export function spawn(D, w, lair, rand) {
   const grow = Math.min(W(D).growMax, Math.floor((dayOf(w) - 1) / W(D).growEveryDays));
   const [lo, hi] = lair.size, size = lo + Math.floor(rand() * (hi - lo + 1)) + grow;
   // rollLineup applies the band's size adjustment, so a party's size is what the player will face.
@@ -75,7 +85,7 @@ export function newWorld(D, rand = Math.random) {
 }
 
 const randomStep = (D, w, p, rand, ok) => {
-  const opts = neighbors(p.c, p.r, W(D).cols, W(D).rows).filter(([c, r]) => passable(D, c, r) && !townAt(D, c, r) && !landmarkAt(D, c, r) && !partyAt(w, c, r) && ok(c, r));
+  const opts = steps(D, p.c, p.r).filter(([c, r]) => passable(D, c, r) && !townAt(D, c, r) && !landmarkAt(D, c, r) && !partyAt(w, c, r) && ok(c, r));
   return opts.length ? opts[Math.floor(rand() * opts.length)] : null;
 };
 // One step for a party: toward the company when hunting, away when wary, otherwise toward a spot near its lair.
@@ -83,7 +93,7 @@ function nextStep(D, w, p, mode, rand) {
   const [pc, pr] = w.pos, lair = W(D).lairs.find(l => l.id === p.lair);
   const dPlayer = (c, r) => distance(c, r, pc, pr);
   if (mode === 'chase') {
-    const best = neighbors(p.c, p.r, W(D).cols, W(D).rows).filter(([c, r]) => passable(D, c, r) && !townAt(D, c, r) && !landmarkAt(D, c, r) && (!partyAt(w, c, r)))
+    const best = steps(D, p.c, p.r).filter(([c, r]) => passable(D, c, r) && !townAt(D, c, r) && !landmarkAt(D, c, r) && (!partyAt(w, c, r)))
       .sort((a, b) => dPlayer(...a) - dPlayer(...b) || stepHours(D, ...a) - stepHours(D, ...b))[0];
     return best && dPlayer(...best) < dPlayer(p.c, p.r) ? best : null;
   }
@@ -130,7 +140,7 @@ export function passTime(D, w, hours, squad, rand = Math.random) {
         if (p.budget < cost) break;
         p.budget -= cost; p.c = step[0]; p.r = step[1];
       }
-      if (mode === 'chase' && distance(p.c, p.r, w.pos[0], w.pos[1]) <= 1 && !ev.some(e => e.type === 'contact')) ev.push({ type: 'contact', party: p });
+      if (mode === 'chase' && adjacent(D, p.c, p.r, w.pos[0], w.pos[1]) && !ev.some(e => e.type === 'contact')) ev.push({ type: 'contact', party: p });
     }
     // New parties gather at lairs over the days.
     for (const l of W(D).lairs) {
@@ -143,13 +153,13 @@ export function passTime(D, w, hours, squad, rand = Math.random) {
   return ev;
 }
 
-// Cheapest routes in hours from the company's hex (Dijkstra). Map key -> {c, r, hours, prev}.
-export function routes(D, w) {
-  const start = key(...w.pos), best = new Map([[start, { c: w.pos[0], r: w.pos[1], hours: 0, prev: null }]]), open = [best.get(start)];
+// Cheapest routes in hours from the company's hex, or from another hex (Dijkstra). Map key -> {c, r, hours, prev}.
+export function routes(D, w, from = w.pos) {
+  const start = key(...from), best = new Map([[start, { c: from[0], r: from[1], hours: 0, prev: null }]]), open = [best.get(start)];
   while (open.length) {
     open.sort((a, b) => a.hours - b.hours);
     const cur = open.shift();
-    for (const [nc, nr] of neighbors(cur.c, cur.r, W(D).cols, W(D).rows)) {
+    for (const [nc, nr] of steps(D, cur.c, cur.r)) {
       const h = stepHours(D, nc, nr);
       if (h == null || landmarkAt(D, nc, nr)) continue;
       const k = key(nc, nr), total = cur.hours + h, old = best.get(k);

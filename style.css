@@ -73,7 +73,7 @@ aside{display:flex;flex-direction:column;gap:12px}
 #result[hidden],#help[hidden],#camp[hidden],#world[hidden]{display:none}
 .card{background:var(--panel);border-radius:14px;padding:24px;max-width:380px;text-align:center}
 #result h2{font:700 36px/1.05 Cinzel,serif;margin:0 0 8px}
-#help .hcard{background:var(--panel);border-radius:14px;width:min(760px,100%);height:min(760px,calc(100svh - 32px));display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px #0006}
+#help .hcard{background:var(--panel);border-radius:14px;width:min(760px,100%);height:min(780px,calc(100svh - 32px));display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px #0006}
 #help .hhead{display:flex;gap:12px;align-items:flex-start;padding:20px 22px 10px}
 #help .hhead>div{flex:1}
 #help h2{font:700 30px/1.05 Cinzel,serif;margin:0 0 6px}
@@ -286,6 +286,28 @@ img.ico{display:block;object-fit:contain}
 #worldPrompt{position:absolute;inset:0;background:#000a;display:grid;place-items:center;border-radius:14px}
 #worldPrompt[hidden]{display:none}
 #worldPrompt .card{max-width:420px}
+#worldInfo .low{color:var(--red)}
+#worldJob{margin:0 0 8px;padding:6px 10px;border-radius:8px;background:light-dark(#f6e7b8,#3a3220);border:1px solid var(--gold);font-weight:600;font-size:15px}
+#worldMap .wgoal{fill:none;stroke:#f6d77a;stroke-width:5;stroke-dasharray:10 6}
+#worldMap .wbounty{fill:#f6d77a;stroke:#111;stroke-width:4;paint-order:stroke;font:800 15px "Alegreya Sans",sans-serif;text-anchor:middle}
+#worldBoard{position:absolute;inset:0;background:#000a;display:grid;place-items:center;border-radius:14px;padding:12px;overflow-y:auto}
+#worldBoard[hidden]{display:none}
+#worldBoard .card{max-width:520px;width:100%;text-align:left;display:grid;gap:10px}
+#worldBoard h2{font:700 24px/1.1 Cinzel,serif;margin:0}
+#wbBody{display:grid;gap:10px}
+#wbBody p{margin:0}
+.adv{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:700}
+.segs{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.segs .seg{border:0;border-radius:0;min-height:38px;padding:0 14px;background:none;color:var(--mute)}
+.segs .seg+.seg{border-left:1px solid var(--line)}
+.segs .seg.on{background:var(--ink);color:var(--panel)}
+.job{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:6px}
+.job h3{margin:0;font:700 17px/1.2 Cinzel,serif}
+.job p{color:var(--mute);font-size:15px}
+.jterms{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--ink)!important}
+.jterms b{font-size:18px}
+.wbnow{font-size:16px}
+p.warn{margin:0 0 10px;padding:6px 10px;border-radius:8px;background:light-dark(#f7d9ca,#3a2420);color:light-dark(#8a2a1c,#f0a08c);font-weight:600;font-size:15px}
 #worldPrompt h2{font:700 32px/1.05 Cinzel,serif;margin:0 0 8px}
 #worldPrompt button{width:100%}
 @media(prefers-reduced-motion:reduce){#worldMap .party.chase>circle{animation:none}}
