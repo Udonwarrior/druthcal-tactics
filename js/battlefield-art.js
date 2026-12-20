@@ -206,7 +206,7 @@ function roadside(seed, w, h, size) {
     const art = sw
       ? `<svg width="400" height="140" viewBox="${sx} ${sy} ${sw} ${sh}" preserveAspectRatio="none" overflow="hidden">
           <use href="#bf-paint" mask="url(#bf-fade-${kind})"/></svg>`
-      : kind === 'stones' ? sprite('rock', 90, 0, 220, 140)
+      : kind === 'stones' ? sprite('rock', 130, 0, 140)
       : `<g transform="translate(63 20) scale(.84) rotate(-8 160 70)">
           <ellipse cx="175" cy="98" rx="163" ry="32" fill="url(#bf-shadow)"/>
           <path d="M93 58L67 15l15 5 37 38M240 64l42-38 8 5-24 39" stroke="#332818" stroke-width="5" fill="#705032"/>
