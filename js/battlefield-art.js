@@ -1,4 +1,4 @@
-// Pure SVG scenery. Coordinates and the battle seed only affect decoration, never battle state.
+// Seeded scenery with generated pixel-art PNGs and SVG relief. Never changes battle state.
 import { key, toPixel, corners } from './hex.js';
 
 const PALETTE = {
@@ -14,6 +14,11 @@ function random(seed, c, r) {
 
 function definitions() {
   return `<defs>
+    <pattern id="bf-meadow" width="180" height="180" patternUnits="userSpaceOnUse"><image href="assets/terrain/meadow-ground.png" width="180" height="180" preserveAspectRatio="none"/></pattern>
+    <symbol id="bf-art-oak" viewBox="0 0 627 627"><image href="assets/terrain/woodland-atlas.png" width="1254" height="1254"/></symbol>
+    <symbol id="bf-art-pine" viewBox="627 0 627 627"><image href="assets/terrain/woodland-atlas.png" width="1254" height="1254"/></symbol>
+    <symbol id="bf-art-rock" viewBox="0 627 627 627"><image href="assets/terrain/woodland-atlas.png" width="1254" height="1254"/></symbol>
+    <symbol id="bf-art-reeds" viewBox="627 627 627 627"><image href="assets/terrain/woodland-atlas.png" width="1254" height="1254"/></symbol>
     ${Object.entries(PALETTE).map(([id, p]) => `<linearGradient id="bf-${id}" x1="0" y1="0" x2=".65" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="${p[0]}"/><stop offset="1" stop-color="${p[1]}"/></linearGradient>`).join('')}
     <linearGradient id="bf-stone" x2=".7" y2="1"><stop stop-color="#a6a18a"/><stop offset=".55" stop-color="#777b6b"/><stop offset="1" stop-color="#4a5248"/></linearGradient>
     <linearGradient id="bf-cliff" x2="0" y2="1"><stop stop-color="#7c6744"/><stop offset=".25" stop-color="#625238"/><stop offset="1" stop-color="#302d24"/></linearGradient>
@@ -22,35 +27,26 @@ function definitions() {
     <radialGradient id="bf-shadow"><stop stop-color="#17251b" stop-opacity=".5"/><stop offset="1" stop-color="#17251b" stop-opacity="0"/></radialGradient>
     <g id="bf-tuft" fill="none" stroke-linecap="square"><path d="M-2 1l-2-4M0 2l1-7M2 1l3-3" stroke="#354e2c" stroke-width="1.5"/><path d="M-2 0l-1-3M0 0l1-5M2 0l2-2" stroke="#bac16c" stroke-width=".7"/></g>
     <g id="bf-boulder"><ellipse cy="4" rx="10" ry="5" fill="url(#bf-shadow)"/><path d="M-8 2l2-8 6-3 7 5 2 7-6 3-9-1Z" fill="url(#bf-stone)" stroke="#394438" stroke-width=".7"/><path d="M-6-6L0-9l-1 9-7 3M-1 0L7-4" fill="none" stroke="#c4bda0" stroke-width="1"/><path d="M-6 4l4-1 4 2" fill="none" stroke="#6e8145" stroke-width="2"/></g>
-    <g id="bf-tree"><ellipse cy="12" rx="20" ry="9" fill="url(#bf-shadow)"/><path d="M-3 13l1-19h5l1 19 4 3-6-1-3-1-5 2Z" fill="#5c4b30" stroke="#2f3525" stroke-width=".8"/><path d="M0 12V-4l5-4" fill="none" stroke="#a48b51" stroke-width="1.2"/><path d="M-18-2l-2-7 5-5 1-8 10-3 7-3 9 5 6 1 3 9 3 7-4 6-9 3-7 3-8-4-8 1Z" fill="url(#bf-canopy)" stroke="#273f2a" stroke-width="1"/><path d="M-17-11l5-2 1-6 8-3 6 2 6-2 5 6M-13-4l7-3 6 2 7-5 8 2" fill="none" stroke="#b6bd6d" stroke-opacity=".5" stroke-width="1.4"/><path d="M-12 0l8-3 7 3 10-4" fill="none" stroke="#1d3926" stroke-width="1.4"/><path d="M-9-15h3m5-5h4m6 6h3m-12 8h3m-12-4h3m19 8h3" stroke="#c2c87e" stroke-width="1" opacity=".65"/></g>
-    <g id="bf-pine"><ellipse cy="14" rx="13" ry="6" fill="url(#bf-shadow)"/><path d="M-1 5h3v11h-3Z" fill="#6b5738"/><path d="M0-24l8 13-4-1 9 13-5-1 8 11-11-2-5 3-7-3-9 2 8-11-5 1 9-13-4 1Z" fill="#2d5140" stroke="#203c30" stroke-width=".7"/><path d="M0-21l-4 11 5-2-6 13 6-2-8 10M0-12L6-9M1 0l10 5" fill="none" stroke="#7c9b60" stroke-width="1.2"/><path d="M-8 7l8-3 9 4" fill="none" stroke="#173c30" stroke-width="1.5"/></g>
   </defs>`;
 }
 
-function ground(t, x, y, size, rand) {
-  const stone = t === 'rock' || t === 'mountain';
-  let out = '';
-  // Sparse, angular strokes read as pixels at normal zoom. Stay inside each hex.
-  for (let i = 0; i < 22; i++) {
-    const dx = (rand() - .5) * size * 1.45, dy = (rand() - .5) * size * 1.35;
-    out += `<path d="M${n(x + dx)} ${n(y + dy)}h${n(.7 + rand() * 2.1)}" stroke="${stone ? (i % 3 ? '#b6b195' : '#424e36') : (i % 3 ? '#c3bf72' : '#2f4929')}" stroke-width="${i % 4 ? '.65' : '1.3'}" opacity="${i % 3 ? '.28' : '.22'}"/>`;
-  }
-  return out;
-}
+const sprite = (id, x, y, width, height = width) => `<use class="terrain-sprite" href="#bf-art-${id}" x="${x}" y="${y}" width="${width}" height="${height}" style="image-rendering:pixelated"/>`;
 
 function features(t, rand) {
   let out = '';
   if (t === 'swamp') {
     out += `<path d="M-21 2Q-17-10-9-8T7-9Q22-10 21 0T10 13Q-4 18-16 11Z" fill="#89945f" opacity=".45"/><path d="M-19 2Q-14-7-6-6T10-6Q22-4 17 5T2 12Q-14 13-19 2Z" fill="url(#bf-water)" stroke="#9caa77" stroke-width=".6"/>`;
     out += `<path d="M-13-1h8M2 4h11M-8 8h8" stroke="#bbcab0" stroke-width=".7" opacity=".65"/>`;
-    for (const [x, y] of [[-17, 3], [12, -8], [16, 11]]) out += `<path d="M${x} ${y}v-8m-2 7-2-6m6 7 1-9" stroke="#b0a55d" stroke-width="1" fill="none"/><path d="M${x + 3} ${y - 10}v-3" stroke="#5c432d" stroke-width="1.8"/>`;
+    out += sprite('reeds', -23, -17, 24) + sprite('reeds', 5, -5, 21);
   } else if (t === 'rock') {
-    out += `<use href="#bf-boulder" transform="translate(-6 2) scale(1.35)"/><use href="#bf-boulder" transform="translate(11 8) scale(.8)"/><use href="#bf-boulder" transform="translate(6 -8) scale(.65)"/>`;
+    out += sprite('rock', -25, -23, 50);
   } else if (t === 'mountain') {
-    out += `<ellipse cy="12" rx="25" ry="10" fill="url(#bf-shadow)"/><path d="M-24 14l9-20 7 4 9-19 9 5 14 30Z" fill="url(#bf-stone)" stroke="#404a40" stroke-width="1"/><path d="M1-21l2 16 7 19H-7l7-16-8 5 3-10Z" fill="#525f55"/><path d="M-15-6l-3 10 5-3 5 6-3-10M1-21l-5 12 5-3 4 5 2-6 3 1" fill="#c3c1a6"/><path d="M-20 13l7-4M12 8l5 5M3-2l3 6" stroke="#9c9e83" stroke-width="1"/>`;
+    out += '<ellipse cy="12" rx="25" ry="10" fill="url(#bf-shadow)"/><image class="terrain-sprite" href="assets/terrain/limestone-crag.png" x="-30" y="-38" width="60" height="60" style="image-rendering:pixelated"/>';
   } else if (t === 'forest') {
-    // Canopies stay within the tile footprint: line-of-sight blockers remain legible.
-    out += `<use href="#bf-tree" transform="translate(-9 0) scale(.7)"/><use href="#bf-pine" transform="translate(10 -1) scale(.85)"/><use href="#bf-tree" transform="translate(1 10) scale(.6)"/>`;
+    // Two atlas variations, with their bases inside the forest hex.
+    const pine = rand() > .5;
+    out += sprite(pine ? 'pine' : 'oak', -28, -43, 54);
+    out += sprite(pine ? 'oak' : 'pine', -1, -26, 33);
   } else {
     const count = t === 'brush' ? 9 : 3;
     for (let i = 0; i < count; i++) {
@@ -93,14 +89,16 @@ function relief(state, size) {
 }
 
 export function renderBattlefield(state, size) {
-  let base = '', detail = '';
+  let base = ''; const details = [];
   for (let c = 0; c < state.cols; c++) for (let r = 0; r < state.rows; r++) {
     const tile = state.tiles[key(c, r)], [x, y] = toPixel(c, r, size), rand = random(state.seed, c, r);
-    base += `<polygon class="hex" data-k="${c},${r}" points="${corners(x, y, size)}" fill="url(#bf-${tile.t})"/>`;
-    base += `<g pointer-events="none">${ground(tile.t, x, y, size, rand)}`;
+    base += `<polygon class="hex" data-k="${c},${r}" points="${corners(x, y, size)}" fill="url(#bf-${tile.t})" style="stroke-width:.65;stroke-opacity:.55"/>`;
+    base += `<g pointer-events="none"><polygon points="${corners(x, y, size)}" fill="url(#bf-meadow)" opacity="${tile.t === 'grass' || tile.t === 'brush' ? '.86' : '.24'}"/>`;
+    // Height and terrain retain a colour tint above a shared continuous ground texture.
+    if (tile.t !== 'grass' && tile.t !== 'brush') base += `<polygon points="${corners(x, y, size)}" fill="url(#bf-${tile.t})" opacity=".22"/>`;
     if (tile.h) base += `<polygon points="${corners(x, y, size - 1)}" fill="#e9d08c" opacity="${n(tile.h * .055)}"/><path d="M${n(x - 11)} ${n(y + 19)}h${tile.h * 5}" stroke="#e7d9a3" stroke-width="1.4" opacity=".7"/>`;
     base += '</g>';
-    detail += `<g transform="translate(${n(x)} ${n(y)}) scale(${size / 30})" pointer-events="none">${features(tile.t, rand)}</g>`;
+    details.push({ y, svg: `<g transform="translate(${n(x)} ${n(y)}) scale(${size / 30})" pointer-events="none">${features(tile.t, rand)}</g>` });
   }
-  return definitions() + base + `<g pointer-events="none">${relief(state, size)}</g>` + detail;
+  return definitions() + base + `<g pointer-events="none">${relief(state, size)}</g>` + details.sort((a, b) => a.y - b.y).map(d => d.svg).join('');
 }
