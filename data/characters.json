@@ -44,7 +44,7 @@
       "maxFatigue": 105,
       "resolve": 45,
       "token": "assets/tokens/garrick.png",
-      "sprite": "assets/sprites/garrick.png"
+      "sprite": "assets/sprites/garrick.webp"
     },
     {
       "id": "orris",
@@ -90,7 +90,7 @@
       "maxFatigue": 105,
       "resolve": 55,
       "token": "assets/tokens/bertha.png",
-      "sprite": "assets/sprites/bertha.png",
+      "sprite": "assets/sprites/bertha.webp",
       "cell": 64
     },
     {
@@ -112,7 +112,7 @@
       "maxFatigue": 110,
       "resolve": 60,
       "token": "assets/tokens/ting.png",
-      "sprite": "assets/sprites/ting.png",
+      "sprite": "assets/sprites/ting.webp",
       "caster": true
     }
   ],
