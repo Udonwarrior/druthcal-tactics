@@ -48,35 +48,105 @@
   <p id="worldLog" aria-live="polite"></p>
   <div id="worldPrompt" hidden><div class="card"><h2 id="wpTitle"></h2><p id="wpText"></p><button id="wpFight" class="primary" type="button">Fight</button></div></div>
 </div></div>
-<div id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle"><div class="card">
-  <h2 id="helpTitle">How to play</h2>
-  <p class="lead">Lead five of Dunmarrow's Best against a band of hobgoblins or sellswords, four to eight strong, in a different mix each match. Win by killing or routing every enemy. A match should take about 5 minutes.</p>
-  <div class="cols">
-    <section><h3>Your turn</h3>
-      <p>Everyone acts once a round, fastest first. The strip at the top shows the order. Each character gets <b>9 AP</b> a turn.</p>
-      <p><b>Move:</b> tap a highlighted hex to see the path and its cost, then tap it again to march. Grass costs 2 AP a hex, forest 3, swamp 4, and each level you climb 1 more. Mountains and rocks can't be crossed.</p>
-      <p><b>Fight:</b> tap a skill and every target shows its hit chance: green from 70%, amber from 40%, red below. Tap a target to aim, then tap it again to strike. Every attack, yours or the enemy's, flashes its chance as it lands.</p>
-      <p><b>Line of sight:</b> bows, crossbows and magic need a clear line. Forest, rocks, mountains and higher ground in between block the shot unless the shooter or the target stands higher than them, so high ground sees over the trees. Mountains stand three levels tall, so they block almost every shot. Targets out of sight show "No sight": tap one to see what's in the way. Fighters in between don't block, but cost −25 to hit.</p>
-      <p><b>Wait</b> moves you to the end of the round. <b>End turn</b> passes. <b>End round</b> passes for every hero still to act this round.</p>
-      <p><b>Armour</b> comes in three weights. Light climbs hills at no extra AP. Medium pays +1 AP per hex in forest and swamp. Heavy pays +1 AP on every hex but soaks the most damage. Helmets are separate and only add head armour and weight. All weight lowers Max Fatigue and Initiative.</p>
-      <p><b>Initiative</b> sets who acts first each round. Armour weight lowers it, and so does fatigue: a tired fighter acts later.</p>
-      <p><b>Traits</b> make each character different: Quick, Pathfinder, Footwork, Commander and more. Tap a unit to read theirs.</p>
-      <p><b>Ground</b> has four heights, from flat (0) to the tops of high hills (3); paler, ringed hexes stand higher. <b>Forest</b> gives +15 defence against shots and +5 in melee, but shooting out of a forest costs −10. <b>Brush</b> gives +10 defence against shots. Mountains are walls.</p>
-      <p><b>Enemies</b> come as a hobgoblin band, a sellsword company, a wolf pack or a pack of feral beasts, in a different mix each match. The match log opens with who you face. Sellsword crossbows are slow to load, one heavy shot a turn. Beasts fight with fangs, claws, tusks and antlers: wolves are fast (Swift: +3 AP) and gang up (Pack hunter: +5 to hit for each packmate next to the target). Feral beasts mix bears, boars, badgers and stags. Beasts drop no gear.</p>
-      <p>The icon on each name tag shows the weapon in hand, and a small shield means they carry one. It disappears if the shield is split.</p>
-      <p><b>World map:</b> in a campaign, Map shows the land around Dunmarrow. Tap a hex to see the route and how long it takes, then tap again to travel. Roads are fastest; forest, hills and fords are slow. Enemy parties roam out of their lairs, and you see them, with their size, within 4 hexes. Parties at least as big as your squad hunt you and attack when they catch you. Smaller ones keep away. Walk into a party to attack it. The battle is fought on the ground where you meet. Towns are safe: hire, sell and rest there.</p>
-      <p><b>Camp</b> runs a campaign: the same five heroes fight battle after battle. They earn XP, and each level-up picks a perk and a stat boost. Win, and a hero who fell survives, maybe injured for two battles. Flee or lose, and the fallen are left on the field for good. Hire recruits with gold: up to 11 in the roster, 5 in each battle, the rest resting on the bench. In a campaign battle the <b>Flee</b> button sends everyone running for the edge, with no XP. Wins drop enemy gear. Each hero's <b>Inventory</b> has four slots, helmet, main hand, body armour and off hand, plus the stash: tap an item to compare it, then equip it. <b>New match</b> is a one-off battle that changes nothing.</p>
-      <p>The <b>Figures</b> button next to the clock swaps the heroes between full-body figures and portraits.</p></section>
-    <section><h3>What wins fights</h3>
-      <p><b>Hit chance</b> is skill minus defence. You get +5 for each ally next to the target. Height counts: a shot gets +10 for each level the shooter stands above the target (up to +30) and loses as much shooting uphill; in melee the higher fighter gets +10. Bows lose accuracy at long range, against targets in cover and when shooting out of trees.</p>
-      <p><b>Armour</b> soaks damage before HP. Hammers and axes crack it fastest.</p>
-      <p><b>Attacks of opportunity:</b> walking away from an enemy with a melee weapon gives them a free swing at you. The move preview rings each enemy that would strike and shows their hit chance. Stepping into an orange hex, next to an enemy, ends your move.</p>
-      <p><b>Fatigue</b> builds with every action. Heavy armour adds more, and when it's full you can't act.</p></section>
-    <section><h3>Morale</h3>
-      <p>Big hits and nearby deaths shake a character. Kills steady them. Token outlines show the state: <span class="m4">gold confident</span>, black steady, <span class="m2">orange wavering</span>, <span class="m1">red breaking</span>, dashed white fleeing. Fleeing characters run for the map edge on their own. ★ marks each side's leader, and if a leader falls their whole side checks.</p>
-      <p class="hint">Token badges: B blinded, D dazed, R riposte, W spearwall, S shieldwall, + warded.</p></section>
+<div id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle"><div class="hcard">
+  <div class="hhead">
+    <div><h2 id="helpTitle">How to play</h2>
+    <p class="lead">Lead Dunmarrow's Best against hobgoblins, sellswords or beasts. Kill or rout every enemy. A match takes about 5 minutes.</p></div>
+    <button id="helpX" class="hx" type="button" aria-label="Close">×</button>
   </div>
-  <button id="helpClose" class="primary" type="button">To battle</button>
+  <div class="htabs" role="tablist" aria-label="Help topics">
+    <button role="tab" id="ht-basics" aria-controls="hp-basics" aria-selected="true">Basics</button>
+    <button role="tab" id="ht-combat" aria-controls="hp-combat" aria-selected="false" tabindex="-1">Combat</button>
+    <button role="tab" id="ht-ground" aria-controls="hp-ground" aria-selected="false" tabindex="-1">Ground</button>
+    <button role="tab" id="ht-enemies" aria-controls="hp-enemies" aria-selected="false" tabindex="-1">Enemies</button>
+    <button role="tab" id="ht-campaign" aria-controls="hp-campaign" aria-selected="false" tabindex="-1">Campaign</button>
+  </div>
+  <div class="hbody">
+    <section role="tabpanel" id="hp-basics" aria-labelledby="ht-basics">
+      <ol class="steps">
+        <li><b>Move</b><span>Tap a hex to see the path and its AP cost. Tap it again to go.</span></li>
+        <li><b>Attack</b><span>Pick a skill. Every target shows its hit chance. Tap one to aim, tap again to strike.</span></li>
+        <li><b>Pass</b><span><i>Wait</i> acts later this round. <i>End turn</i> passes. <i>End round</i> passes for every hero left.</span></li>
+      </ol>
+      <div class="facts">
+        <p><b>9 AP</b><span>for every character, every turn</span></p>
+        <p><b>Fastest first</b><span>the strip at the top is the turn order; armour weight and fatigue slow you</span></p>
+        <p><b class="odds"><i class="g">70%</i><i class="a">40%</i><i class="r">&lt;40</i></b><span>hit chance colours on targets</span></p>
+      </div>
+      <h3>Reading the board</h3>
+      <ul class="keys">
+        <li><span class="swatch ring m4"></span><span class="kt">Outline shows morale: <span class="m4">gold confident</span>, black steady, <span class="m2">orange wavering</span>, <span class="m1">red breaking</span>, dashed fleeing.</span></li>
+        <li><span class="swatch star">★</span><span class="kt">Each side's leader. If a leader falls, their whole side checks morale.</span></li>
+        <li><span class="swatch tag">B D R</span><span class="kt">Badges: <b>B</b> blinded, <b>D</b> dazed, <b>R</b> riposte, <b>W</b> spearwall, <b>S</b> shieldwall, <b>+</b> warded.</span></li>
+        <li><span class="swatch tag">⚔</span><span class="kt">The name tag shows the weapon in hand, plus a small shield if they carry one.</span></li>
+      </ul>
+      <p class="hint">Tap any unit to read its stats and traits. <b>Figures</b> swaps heroes between full figures and portraits.</p>
+    </section>
+    <section role="tabpanel" id="hp-combat" aria-labelledby="ht-combat" hidden>
+      <p class="rule"><b>Hit chance = skill − defence</b>, then:</p>
+      <div class="mods">
+        <table><caption>Helps</caption>
+          <tr><th>Each ally next to the target</th><td class="up">+5</td></tr>
+          <tr><th>Melee from higher ground</th><td class="up">+10</td></tr>
+          <tr><th>Shot from higher ground</th><td class="up">+10 a level<small>max +30</small></td></tr>
+        </table>
+        <table><caption>Hurts</caption>
+          <tr><th>Shooting uphill</th><td class="dn">−10 a level</td></tr>
+          <tr><th>Target in forest</th><td class="dn">−15 shot<small>−5 melee</small></td></tr>
+          <tr><th>Target in brush</th><td class="dn">−10 shot</td></tr>
+          <tr><th>Shooting out of a forest</th><td class="dn">−10</td></tr>
+          <tr><th>Someone in the line of fire</th><td class="dn">−25</td></tr>
+          <tr><th>Bow range past 2 hexes</th><td class="dn">−2 a hex</td></tr>
+        </table>
+      </div>
+      <div class="facts two">
+        <p><b>Line of sight</b><span>Trees, rocks, mountains and higher ground block shots, unless you stand above them. Tap a "No sight" target to see why.</span></p>
+        <p><b>Free swings</b><span>Walking away from a melee enemy beside you gives it a free attack. The move preview rings who would strike.</span></p>
+        <p><b>Armour</b><span>soaks damage before HP. Hammers and axes crack it fastest.</span></p>
+        <p><b>Fatigue</b><span>builds with every action. When it's full you can't act.</span></p>
+      </div>
+    </section>
+    <section role="tabpanel" id="hp-ground" aria-labelledby="ht-ground" hidden>
+      <table class="terr">
+        <thead><tr><th>Ground</th><th>AP</th><th>Effect</th></tr></thead>
+        <tr><th><span class="tsw" style="background:#6b8a3e"></span>Grass</th><td>2</td><td>None</td></tr>
+        <tr><th><span class="tsw" style="background:#7d8a3a"></span>Brush</th><td>2</td><td>−10 to shots at you</td></tr>
+        <tr><th><span class="tsw" style="background:#3d6332"></span>Forest</th><td>3</td><td>−15 to shots at you, −5 melee. −10 to shoot out. Blocks sight.</td></tr>
+        <tr><th><span class="tsw" style="background:#56614a"></span>Swamp</th><td>4</td><td>Your melee defence −25</td></tr>
+        <tr><th><span class="tsw hill"></span>Hill</th><td>+1</td><td>Per level climbed. Heights run 0–3; paler, ringed hexes are higher.</td></tr>
+        <tr><th><span class="tsw" style="background:#6e675d"></span>Mountain, rock</th><td>—</td><td>Can't be crossed. Blocks sight.</td></tr>
+      </table>
+      <h3>Armour weight</h3>
+      <div class="facts three">
+        <p><b>Light</b><span>Climbs at no extra AP.</span></p>
+        <p><b>Medium</b><span>+1 AP a hex in forest and swamp.</span></p>
+        <p><b>Heavy</b><span>+1 AP every hex, but soaks the most.</span></p>
+      </div>
+      <p class="hint">Helmets add head armour and weight. All weight lowers Max Fatigue and Initiative.</p>
+    </section>
+    <section role="tabpanel" id="hp-enemies" aria-labelledby="ht-enemies" hidden>
+      <p class="rule">Each match rolls a new mix. The match log opens with who you face.</p>
+      <div class="facts two">
+        <p><b>Hobgoblin band</b><span>Disciplined soldiers with spears, polearms, swords, axes and bows, led by a sergeant.</span></p>
+        <p><b>Sellsword company</b><span>Humans with maces, polearms and crossbows. A crossbow fires one heavy bolt a turn.</span></p>
+        <p><b>Wolf pack</b><span>Fast (Swift: +3 AP) and they gang up: +5 to hit for each packmate beside the target.</span></p>
+        <p><b>Feral beasts</b><span>Bears, boars, badgers and stags. Big hitters with no leader.</span></p>
+      </div>
+      <p class="hint">Wolves and beasts drop no gear. Hobgoblins and sellswords drop what they carried.</p>
+    </section>
+    <section role="tabpanel" id="hp-campaign" aria-labelledby="ht-campaign" hidden>
+      <div class="facts two">
+        <p><b>Camp</b><span>Your roster, gear and gold. Heroes earn XP; each level picks a perk and a stat boost.</span></p>
+        <p><b>World map</b><span>Tap a hex to see the route and travel time, tap again to go. Parties your size or bigger hunt you; smaller ones run.</span></p>
+        <p><b>Towns</b><span>Safe. Hire recruits, sell loot and rest there.</span></p>
+        <p><b>Death</b><span>Win, and the fallen live, maybe injured. Flee or lose, and they're gone for good.</span></p>
+        <p><b>Roster</b><span>Up to 11 hired, 5 fight. The bench rests and heals.</span></p>
+        <p><b>Inventory</b><span>Helmet, main hand, body armour, off hand. Tap an item to compare it, then equip.</span></p>
+      </div>
+      <p class="hint"><b>Flee</b> pulls everyone off the field with no XP. <b>New match</b> is a one-off battle that changes nothing.</p>
+    </section>
+  </div>
+  <div class="hfoot"><button id="helpClose" class="primary" type="button">To battle</button></div>
 </div></div>
 <script type="module" src="js/main.js"></script>
 </body>

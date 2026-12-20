@@ -1150,9 +1150,28 @@ const artBtn = () => { $('artMode').textContent = artMode === 'figures' ? 'Figur
 $('artMode').onclick = () => { artMode = artMode === 'figures' ? 'busts' : 'figures'; try { localStorage.setItem('dt-art', artMode); } catch {} artBtn(); drawBoard(); render(); };
 artBtn();
 if (matchMedia('(min-width: 861px)').matches) $('history').open = true;
-const showHelp = on => { $('help').hidden = !on; if (on) { $('help').scrollTop = 0; $('helpClose').focus({ preventScroll: true }); } };
+const helpTabs = [...document.querySelectorAll('#help [role=tab]')];
+function helpTab(t, focus) {
+  for (const b of helpTabs) {
+    const on = b === t;
+    b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
+    $(b.getAttribute('aria-controls')).hidden = !on;
+  }
+  document.querySelector('#help .hbody').scrollTop = 0;
+  if (focus) t.focus();
+}
+helpTabs.forEach((b, i) => {
+  b.onclick = () => helpTab(b);
+  b.onkeydown = e => {
+    const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: helpTabs.length - 1 }[e.key];
+    if (j === undefined) return;
+    e.preventDefault(); helpTab(helpTabs[(j + helpTabs.length) % helpTabs.length], true);
+  };
+});
+const showHelp = on => { $('help').hidden = !on; if (on) { document.querySelector('#help .hbody').scrollTop = 0; $('helpClose').focus({ preventScroll: true }); } };
 $('helpBtn').onclick = () => showHelp(true);
 $('helpClose').onclick = () => { showHelp(false); try { localStorage.setItem('dt-help-seen', '1'); } catch {} };
+$('helpX').onclick = () => $('helpClose').click();
 $('help').onclick = e => { if (e.target.id === 'help') $('helpClose').click(); };
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
