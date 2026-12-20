@@ -678,8 +678,10 @@ const ARMOUR_ICON = {
   plate: c => `<circle cx="-4.6" cy="-4.4" r="2.2" fill="${c}" stroke="#0007" stroke-width=".5"/><circle cx="4.6" cy="-4.4" r="2.2" fill="${c}" stroke="#0007" stroke-width=".5"/><path d="${CUIRASS}" fill="${c}" stroke="#0007" stroke-width=".5"/><path d="M0 -4.8V5.6M-3.4 2.6Q0 3.8 3.4 2.6" ${LN}/>`,
   scale: c => `<path d="${CUIRASS}" fill="${c}"/><path d="M-4 -2.6Q-3 -1.4 -2 -2.6Q-1 -1.4 0 -2.6Q1 -1.4 2 -2.6Q3 -1.4 4 -2.6M-4 0.4Q-3 1.6 -2 0.4Q-1 1.6 0 0.4Q1 1.6 2 0.4Q3 1.6 4 0.4M-3.6 3.4Q-2.6 4.6 -1.6 3.4Q-0.6 4.6 0.4 3.4Q1.4 4.6 2.4 3.4Q3.2 4.4 3.8 3.6" ${LN}/>`
 };
+// Painted icons (assets/items, "img" in the data) where they exist; the drawn SVG placeholders otherwise.
 function itemIcon(k, cls = '') {
-  const w = D.weapons[k], a = D.armour.pieces[k];
+  const w = D.weapons[k], a = D.armour.pieces[k], img = (w || a)?.img;
+  if (img) return `<img class="ico${cls ? ' ' + cls : ''}" src="${esc(img)}" alt="" draggable="false">`;
   const g = w ? (w.offHand ? `<g transform="scale(1.15)">${SHIELD_ICON}</g>` : ICON[k] || '')
     : a ? (ARMOUR_ICON[a.icon] || ARMOUR_ICON.padded)(a.tint || ARM_COLOUR[a.class] || '#aaa') : '';
   return `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="-8 -8 16 16" aria-hidden="true">${g}</svg>`;

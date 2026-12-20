@@ -37,6 +37,7 @@
       "body": 140,
       "weight": 17,
       "icon": "scale",
+      "img": "assets/items/dragonscalePlate.png",
       "pair": "dragonscaleHelm",
       "tint": "#b8352e"
     },
@@ -47,6 +48,7 @@
       "body": 160,
       "weight": 20,
       "icon": "plate",
+      "img": "assets/items/buletteSplint.png",
       "pair": "buletteHelm",
       "tint": "#a68c55"
     },
@@ -57,6 +59,7 @@
       "body": 80,
       "weight": 2,
       "icon": "robe",
+      "img": "assets/items/monkWraps.png",
       "pair": "headwrap",
       "tint": "#c9b48a"
     },
@@ -67,6 +70,7 @@
       "body": 65,
       "weight": 5,
       "icon": "jerkin",
+      "img": "assets/items/studdedLeather.png",
       "pair": "leatherCap"
     },
     "robes": {
@@ -76,6 +80,7 @@
       "body": 50,
       "weight": 0,
       "icon": "robe",
+      "img": "assets/items/robes.png",
       "pair": "hood",
       "tint": "#e8e0cc"
     },
@@ -86,6 +91,7 @@
       "body": 120,
       "weight": 12,
       "icon": "lamellar",
+      "img": "assets/items/ornateLamellar.png",
       "pair": "crestedHelm",
       "tint": "#c8a24a"
     },
@@ -96,6 +102,7 @@
       "body": 100,
       "weight": 10,
       "icon": "lamellar",
+      "img": "assets/items/lamellar.png",
       "pair": "ironHelm"
     },
     "heavyLamellar": {
@@ -105,6 +112,7 @@
       "body": 120,
       "weight": 16,
       "icon": "lamellar",
+      "img": "assets/items/heavyLamellar.png",
       "pair": "visoredHelm"
     },
     "leatherJerkin": {
@@ -114,6 +122,7 @@
       "body": 60,
       "weight": 4,
       "icon": "jerkin",
+      "img": "assets/items/leatherJerkin.png",
       "pair": "leatherCap"
     },
     "gambeson": {
@@ -123,6 +132,7 @@
       "body": 70,
       "weight": 5,
       "icon": "padded",
+      "img": "assets/items/gambeson.png",
       "pair": "paddedCoif",
       "tint": "#d8c9a3"
     },
@@ -133,6 +143,7 @@
       "body": 110,
       "weight": 11,
       "icon": "mail",
+      "img": "assets/items/mailShirt.png",
       "pair": "mailCoif"
     },
     "brigandine": {
@@ -142,6 +153,7 @@
       "body": 130,
       "weight": 14,
       "icon": "plate",
+      "img": "assets/items/brigandine.png",
       "pair": "kettleHat"
     },
     "wolfFur": {
@@ -199,6 +211,7 @@
       "head": 90,
       "weight": 7,
       "icon": "greathelm",
+      "img": "assets/items/dragonscaleHelm.png",
       "tint": "#b8352e"
     },
     "buletteHelm": {
@@ -208,6 +221,7 @@
       "head": 100,
       "weight": 8,
       "icon": "greathelm",
+      "img": "assets/items/buletteHelm.png",
       "tint": "#a68c55"
     },
     "headwrap": {
@@ -217,6 +231,7 @@
       "head": 50,
       "weight": 0,
       "icon": "hood",
+      "img": "assets/items/headwrap.png",
       "tint": "#c9b48a"
     },
     "leatherCap": {
@@ -225,7 +240,8 @@
       "class": "light",
       "head": 40,
       "weight": 1,
-      "icon": "cap"
+      "icon": "cap",
+      "img": "assets/items/leatherCap.png"
     },
     "hood": {
       "name": "Hood",
@@ -234,6 +250,7 @@
       "head": 30,
       "weight": 0,
       "icon": "hood",
+      "img": "assets/items/hood.png",
       "tint": "#e8e0cc"
     },
     "crestedHelm": {
@@ -243,6 +260,7 @@
       "head": 80,
       "weight": 4,
       "icon": "crested",
+      "img": "assets/items/crestedHelm.png",
       "tint": "#c8a24a"
     },
     "ironHelm": {
@@ -251,7 +269,8 @@
       "class": "medium",
       "head": 60,
       "weight": 4,
-      "icon": "nasal"
+      "icon": "nasal",
+      "img": "assets/items/ironHelm.png"
     },
     "visoredHelm": {
       "name": "Visored helm",
@@ -259,7 +278,8 @@
       "class": "heavy",
       "head": 80,
       "weight": 6,
-      "icon": "greathelm"
+      "icon": "greathelm",
+      "img": "assets/items/visoredHelm.png"
     },
     "paddedCoif": {
       "name": "Padded coif",
@@ -268,6 +288,7 @@
       "head": 45,
       "weight": 2,
       "icon": "coif",
+      "img": "assets/items/paddedCoif.png",
       "tint": "#d8c9a3"
     },
     "mailCoif": {
@@ -276,7 +297,8 @@
       "class": "medium",
       "head": 70,
       "weight": 4,
-      "icon": "coif"
+      "icon": "coif",
+      "img": "assets/items/mailCoif.png"
     },
     "kettleHat": {
       "name": "Kettle hat",
@@ -284,7 +306,8 @@
       "class": "heavy",
       "head": 85,
       "weight": 6,
-      "icon": "kettle"
+      "icon": "kettle",
+      "img": "assets/items/kettleHat.png"
     }
   }
 }
