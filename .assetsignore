@@ -1,0 +1,6 @@
+# Files Cloudflare must not serve on the public site
+.git
+.wrangler
+tools
+*.md
+wrangler.jsonc
