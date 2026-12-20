@@ -83,6 +83,7 @@ aside{grid-area:side;display:flex;flex-direction:column;gap:10px;padding:10px;ma
 #board .hex{stroke:#1d2416;stroke-width:1.2}
 #board .tok{transition:transform .13s linear}
 #board .tok image{image-rendering:pixelated}
+:is(#board .tok, .por, .pt, .ihero, #worldMap .wfig) image[href$=".webp"]{image-rendering:auto}
 #board .spr{overflow:hidden}
 #board .reach{fill:#fff;fill-opacity:.18;pointer-events:none}
 #board .reach.zoc{fill:#f0a020;fill-opacity:.3}
