@@ -7,13 +7,15 @@ import { newWorld, day } from './world.js';
 const pick = (rand, arr) => arr[Math.floor(rand() * arr.length)];
 const between = (rand, [lo, hi]) => lo + Math.floor(rand() * (hi - lo + 1));
 
-export function newCampaign(D) {
+// A fresh roster entry: level 1, no XP, wearing its template's gear. Named heroes have no base (characters.json holds them).
+const entry = (t, base) => ({ id: t.id, ...(base ? { base } : {}), xp: 0, level: 1, boosts: {}, perks: [], pending: [], injuries: [], kills: 0, battles: 0,
+  gear: { weapon: t.weapon, offHand: t.offHand || null, helmet: t.helmet || null, armour: t.armour } });
+
+// A new campaign starts with the company picked on the new-game screen (a draft from startDraft), or with every named hero.
+export function newCampaign(D, draft) {
   return {
     v: 1, battle: 0, wins: 0, losses: 0, stash: [], helmets: true, seed: 1 + Math.floor(Math.random() * 1e9),
-    roster: D.characters.squad.map(t => ({
-      id: t.id, xp: 0, level: 1, boosts: {}, perks: [], pending: [], injuries: [], kills: 0, battles: 0,
-      gear: { weapon: t.weapon, offHand: t.offHand || null, helmet: t.helmet || null, armour: t.armour }
-    })),
+    roster: draft ? draft.roster : D.characters.squad.map(t => entry(t)), nextRecruit: draft?.nextRecruit || 0,
     last: null
   };
 }
@@ -23,12 +25,52 @@ export function restock(D, camp, rand = Math.random) {
   camp.market = [];
   for (let i = 0; i < (D.campaign.gold.market ?? 3); i++) camp.market.push(makeRecruit(D, camp, rand));
 }
-export function startCampaign(D, rand = Math.random) {
-  const camp = newCampaign(D);
+// With no draft (the sims), the company is rolled at random, as if the player took the first offer.
+export function startCampaign(D, rand = Math.random, draft = startDraft(D, rand)) {
+  const camp = newCampaign(D, draft);
   camp.gold = D.campaign.gold.start;
   restock(D, camp, rand);
   if (D.world) { camp.world = newWorld(D, rand); startUpkeep(D, camp); }
   return camp;
+}
+
+// ---------- new-game draft ----------
+// Every new game offers a random company (recruits.json "start": size, swaps, pool weights). The player can swap a
+// few of them for another roll before setting out. A draft looks like a camp (roster, nextRecruit) so the
+// recruit rolls share their name and id bookkeeping.
+export function startDraft(D, rand = Math.random) {
+  const S = D.recruits.start, draft = { roster: [], nextRecruit: 0, swaps: S.swaps ?? 0 };
+  for (let i = 0; i < (S.size ?? 3); i++) draft.roster.push(candidate(D, draft, rand));
+  return draft;
+}
+export function swapDraft(D, draft, i, rand = Math.random) {
+  if (!(draft.swaps > 0) || !draft.roster[i]) return false;
+  const old = draft.roster[i];
+  draft.roster[i] = candidate(D, draft, rand, old);
+  draft.swaps--;
+  return true;
+}
+// One candidate from the start pool: a named hero not already offered, or a recruit.
+function candidate(D, draft, rand, old) {
+  const offered = new Set([...draft.roster.map(h => h.id), old?.id]);
+  const src = rollSource(D, rand, D.recruits.start.pool, offered);
+  if (src.kind === 'hero') return entry(D.characters.squad.find(t => t.id === src.id));
+  // Founding members who aren't named heroes have seen a few fights: they start at start.level, with its
+  // perk and stat picks waiting to be made in camp.
+  const h = makeRecruit(D, draft, rand, src), lv = D.recruits.start.level || 1;
+  if (lv > 1) { h.xp = D.campaign.levels[lv - 1]; h.level = lv; levelUp(D, h, 1, rand); }
+  return h;
+}
+// Pick where a fighter comes from: a weighted kind (hero, background, foe, beast), then one of its kind at random.
+function rollSource(D, rand, pool, skip = new Set()) {
+  const R = D.recruits, ids = {
+    hero: D.characters.squad.map(t => t.id).filter(id => !skip.has(id)),
+    background: Object.keys(R.backgrounds), foe: Object.keys(R.foes || {}), beast: Object.keys(R.beasts || {})
+  };
+  const kinds = Object.entries(pool || { background: 1 }).filter(([k, w]) => w > 0 && ids[k]?.length);
+  let roll = rand() * kinds.reduce((n, [, w]) => n + w, 0);
+  const [kind] = kinds.find(([, w]) => (roll -= w) < 0) || kinds[kinds.length - 1];
+  return { kind, id: pick(rand, ids[kind]) };
 }
 
 // Up to squadMax heroes fight; the rest of the roster (up to rosterMax in all) waits on the bench (h.bench).
@@ -103,21 +145,42 @@ export function migrate(camp, D) {
 // A named hero's template comes from characters.json; a recruit carries its own (h.base).
 export const baseOf = (D, h) => h.base || D.characters.squad.find(t => t.id === h.id);
 
-// A level 1 recruit: a background (gear, stat ranges, price) from data/recruits.json, rolled stats,
-// an unused name and one trait that suits the gear.
-export function makeRecruit(D, camp, rand = Math.random, bgId) {
-  const R = D.recruits, ids = Object.keys(R.backgrounds), bg = R.backgrounds[bgId || pick(rand, ids)];
-  const taken = new Set(camp.roster.map(h => baseOf(D, h).name));
-  const names = R.names.filter(n => !taken.has(n));
+// A level 1 recruit. src picks where they come from ({ kind, id }, or a background id); left out, the town market
+// pool (recruits.json "marketPool") decides. Backgrounds roll stats from their ranges, get an unused name and one
+// trait that suits the gear. Enemy fighters and beasts take their battle template, give or take a few points.
+export function makeRecruit(D, camp, rand = Math.random, src) {
+  if (typeof src === 'string') src = { kind: 'background', id: src };
+  src ||= rollSource(D, rand, D.recruits.marketPool);
+  if (src.kind === 'foe' || src.kind === 'beast') return foeRecruit(D, camp, rand, src);
+  const R = D.recruits, ids = Object.keys(R.backgrounds), bg = R.backgrounds[src.id || pick(rand, ids)];
   const id = 'r' + (camp.nextRecruit = (camp.nextRecruit || 0) + 1);
-  const base = { id, name: pick(rand, names.length ? names : R.names), race: 'human', background: bg.name, cost: bg.cost,
+  const base = { id, name: freshName(D, camp, rand, R.names), race: 'human', background: bg.name, cost: bg.cost,
     weapon: bg.weapon, offHand: bg.offHand || null, helmet: bg.helmet || null, armour: bg.armour, sprite: bg.sprite, standIn: true, traits: [] };
   for (const [stat, range] of Object.entries(bg.stats)) base[stat] = between(rand, range);
-  const h = { id, base, xp: 0, level: 1, boosts: {}, perks: [], pending: [], injuries: [], kills: 0, battles: 0,
-    gear: { weapon: base.weapon, offHand: base.offHand, helmet: base.helmet, armour: base.armour } };
+  const h = entry(base, base);
   const tr = perkChoices(D, h, 1, rand)[0];
   if (tr) base.traits = [tr];
   return h;
+}
+const STATS = ['hp', 'melee', 'ranged', 'meleeDef', 'rangedDef', 'initiative', 'maxFatigue', 'resolve'];
+// An enemy fighter or a beast who joins the company: their battle template with its art and traits, but never a
+// leader (their death doesn't break your line) and with a name of their own. Beasts keep their natural weapons.
+function foeRecruit(D, camp, rand, src) {
+  const R = D.recruits, t = D.characters.enemies.find(e => e.id === src.id), beast = src.kind === 'beast';
+  const names = beast ? R.beastNames : t.race === 'hobgoblin' ? R.hobgoblinNames : R.names;
+  const id = 'r' + (camp.nextRecruit = (camp.nextRecruit || 0) + 1);
+  const base = { ...t, id, from: t.id, kind: src.kind, name: freshName(D, camp, rand, names || R.names), background: t.name,
+    cost: (beast ? R.beasts : R.foes)[t.id], traits: [...(t.traits || [])] };
+  delete base.leader; delete base.short;
+  const spread = R.foeSpread || [0, 0];
+  for (const stat of STATS) if (t[stat]) base[stat] = t[stat] + between(rand, spread);
+  return entry(base, base);
+}
+// A name nobody in the company (or the line of recruits) already has, if one is left.
+function freshName(D, camp, rand, list) {
+  const taken = new Set([...camp.roster, ...(camp.market || [])].map(h => baseOf(D, h).name));
+  const free = list.filter(n => !taken.has(n));
+  return pick(rand, free.length ? free : list);
 }
 
 // Heroes still with the company. A hero left on the field stays in the roster as a memorial (dead: true).
@@ -135,9 +198,14 @@ export function heroTemplate(D, camp, h) {
   return t;
 }
 
+// Enemy skill grows with every battle the company has fought: from skillStart (below zero, so a new company of three
+// meets greener foes) by skillPerBattle, up to skillCap.
+export function skillBonus(D, camp) {
+  const S = D.campaign.scaling;
+  return Math.min(S.skillCap, (S.skillStart || 0) + camp.battle * S.skillPerBattle);
+}
 export function battleOptions(D, camp) {
-  const S = D.campaign.scaling, n = camp.battle;
-  const bonus = Math.min(S.skillCap, n * S.skillPerBattle);
+  const n = camp.battle, bonus = skillBonus(D, camp);
   // The foe for battle n is fixed by the campaign seed, so the camp can scout it before the fight.
   const rand = rng(camp.seed + 7919 * (n + 1)), band = pickBand(D, rand);
   // How many: a random count from this battle's range ("enemyCount", the last range repeats).
@@ -149,7 +217,7 @@ export function battleOptions(D, camp) {
 
 // A world-map battle: that party's own fighters (skill still grows with battles fought), on the ground where you met.
 export function partyBattle(D, camp, party) {
-  const bonus = Math.min(D.campaign.scaling.skillCap, camp.battle * D.campaign.scaling.skillPerBattle);
+  const bonus = skillBonus(D, camp);
   const tpl = id => D.characters.enemies.find(e => e.id === id);
   const enemies = party.lineup.map(id => ({ ...tpl(id) })).filter(e => e.id);
   enemies.forEach(e => { e.melee += bonus; e.ranged += bonus; });
@@ -231,6 +299,8 @@ export function buyFood(D, camp) {
 // What a slot can hold, from the stash plus what is worn now.
 export function slotOptions(D, camp, h, slot) {
   const base = baseOf(D, h);
+  // Beasts fight with what they were born with: nothing to equip or take off.
+  if (D.weapons[base.weapon]?.natural) return [];
   const ok = key => {
     const a = D.armour.pieces[key];
     if (slot === 'armour') return !!a && a.slot === 'body';
@@ -319,12 +389,7 @@ export function settle(D, camp, s, rand = Math.random) {
     const before = h.level;
     h.xp += line.xp; h.kills += u.kills || 0; h.battles++;
     h.level = levelFor(D, h.xp);
-    // Each level: pick one perk and one stat boost.
-    for (let n = before; n < h.level; n++) {
-      const perks = perkChoices(D, { ...h, perks: [...h.perks, ...h.pending.filter(p => p.kind === 'perk').flatMap(p => p.ids)] }, C.perkChoices ?? 3, rand);
-      if (perks.length) h.pending.push({ kind: 'perk', ids: perks });
-      h.pending.push({ kind: 'boost', ids: Object.keys(C.boosts).sort(() => rand() - 0.5).slice(0, C.boostChoices) });
-    }
+    levelUp(D, h, before, rand);
     line.levelUps = h.level - before;
     rep.heroes.push(line);
   }
@@ -350,6 +415,16 @@ export function settle(D, camp, s, rand = Math.random) {
   rep.over = camp.over = living(camp).length === 0;
   camp.last = rep;
   return rep;
+}
+
+// Each level gained since `before`: pick one perk and one stat boost (queued in h.pending).
+function levelUp(D, h, before, rand) {
+  const C = D.campaign;
+  for (let n = before; n < h.level; n++) {
+    const perks = perkChoices(D, { ...h, perks: [...h.perks, ...h.pending.filter(p => p.kind === 'perk').flatMap(p => p.ids)] }, C.perkChoices ?? 3, rand);
+    if (perks.length) h.pending.push({ kind: 'perk', ids: perks });
+    h.pending.push({ kind: 'boost', ids: Object.keys(C.boosts).sort(() => rand() - 0.5).slice(0, C.boostChoices) });
+  }
 }
 
 export const itemName = (D, key) => key ? (D.weapons[key]?.name || D.armour.pieces[key]?.name || key) : 'None';

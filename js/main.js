@@ -75,7 +75,7 @@ const randomSeed = () => 1 + Math.floor(Math.random() * 99999);
 // campaign yet one starts at once in Dunmarrow; a campaign that's over shows its fallen in camp, with a fresh start.
 function home() {
   if (camp?.over) { headerBtns(); openCamp(); return; }
-  if (!camp) { camp = K.startCampaign(D); saveCamp(); wMsg = "Dunmarrow's Best are ready in Dunmarrow. Enter the town for contracts and supplies, or tap a hex to see a route, then tap it again to travel."; }
+  if (!camp) { draft ||= K.startDraft(D); headerBtns(); openCamp(); return; }
   headerBtns();
   openWorld();
 }
@@ -845,6 +845,7 @@ const withItem = (h, slot, k) => ({ ...h.gear, [slot]: k, ...(slot === 'weapon' 
 function canEquip(h, k) {
   const slot = slotOf(k);
   if (K.slotOptions(D, camp, h, slot).includes(k)) return { ok: true, slot };
+  if (D.weapons[K.baseOf(D, h).weapon]?.natural) return { ok: false, slot, why: "Beasts can't use gear" };
   if (D.weapons[k]?.magic && !K.baseOf(D, h).caster) return { ok: false, slot, why: 'Needs a spellcaster' };
   if (slot === 'offHand') return { ok: false, slot, why: 'Main hand is two-handed' };
   return { ok: false, slot, why: "Can't use this" };
@@ -960,13 +961,7 @@ $('inv').addEventListener('click', e => {
 });
 $('invClose').onclick = closeInv;
 
-function drawCamp() {
-  const live = campBattleLive();
-  $('campAbandon').hidden = !camp; $('campClose').hidden = false;
-  $('campAbandon').textContent = 'Abandon campaign';
-  if (!camp) {
-    $('campLead').textContent = "Take Dunmarrow's Best through a run of battles that get harder each time.";
-    $('campBody').innerHTML = `<ul class="intro">
+const CAMPAIGN_INTRO = `<ul class="intro">
       <li><b>XP, perks and levels.</b> Kills and wins earn XP. Each level you pick a perk, like Evasive or Shield Expert, and a stat boost.</li>
       <li><b>Hold the field or lose them.</b> Win, and a hero who fell survives, half the time with an injury for the next two battles. Flee or lose, and whoever fell is left on the field for good.</li>
       <li><b>Gold and recruits.</b> Wins pay gold, more for bigger fights, and spare loot sells. Hire recruits in camp: up to 11 in the roster, and you pick 5 for each battle. The rest wait on the bench, where injuries heal.</li>
@@ -974,9 +969,14 @@ function drawCamp() {
       <li><b>Loot.</b> Wins drop the weapons, shields and armour of fallen enemies. Equip them here between battles.</li>
       <li><b>World map.</b> Travel the land around Dunmarrow. Hobgoblins, sellswords, wolves and beasts roam from their lairs, and you see a party's size before you meet it. Parties at least as big as your squad hunt you, smaller ones keep away, and they grow over the days. Walk into a party to attack it. Towns are safe: hire, sell, buy food and rest there. The only way over the river is the bridge at Dunmarrow.</li>
       <li><b>Wages, food and contracts.</b> Every day costs wages and a ration per hero. Battles pay a little; town contracts (bounties and wagon escorts) pay the bills.</li></ul>`;
-    $('campFight').textContent = 'Start campaign';
-    return;
-  }
+let draft = null; // the new-game company on offer until the campaign starts
+
+function drawCamp() {
+  const live = campBattleLive();
+  $('campAbandon').hidden = !camp; $('campClose').hidden = false;
+  $('campAbandon').textContent = 'Abandon campaign';
+  $('campTitle').textContent = 'Camp';
+  if (!camp) { drawDraft(); return; }
   const fallen = camp.roster.filter(h => h.dead).map(h => `<li>${esc(K.heroTemplate(D, camp, h).name)}, level ${h.level}, ${h.kills} kill${h.kills === 1 ? '' : 's'}: left on the field in battle ${h.diedIn}</li>`).join('');
   const memorial = fallen ? `<section class="stash fallen"><h3>Fallen</h3><ul>${fallen}</ul></section>` : '';
   if (camp.over) {
@@ -994,7 +994,7 @@ function drawCamp() {
   } else {
     const o = K.battleOptions(D, camp);
     $('campLead').textContent = `Battle ${camp.battle + 1} ${live ? 'is under way' : 'is next'}: a ${B.bandNoun(D, o.band)}, ${o.enemies.length} strong (${B.lineupSummary(D, o.band, o.enemies)})` +
-      (o.bonus ? `, +${o.bonus} skill` : '') + `. Record ${camp.wins} won, ${camp.losses} lost.` + (live ? ' Gear changes wait until it ends.' : '');
+      (o.bonus ? `, ${o.bonus > 0 ? "+" : ""}${o.bonus} enemy skill` : "") + `. Record ${camp.wins} won, ${camp.losses} lost.` + (live ? ' Gear changes wait until it ends.' : '');
   }
   const stash = camp.stash.length
     ? camp.stash.map(k => `<li>${itemIcon(k)}${esc(itemLabel(k))}<button type="button" class="sell" data-sell="${k}"${live || !trade ? ' disabled' : ''}>${trade ? `Sell ${K.sellPrice(D, k)}g` : 'Sell in a town'}</button></li>`).join('')
@@ -1016,18 +1016,39 @@ function marketHtml(live) {
   const full = K.rosterFull(D, camp), list = camp.market || [];
   if (!list.length) return '';
   const cards = list.map(h => {
-    const b = h.base, ar = D.armour.pieces[b.armour], hl = b.helmet ? D.armour.pieces[b.helmet] : null, w = D.weapons[b.weapon], off = b.offHand ? ' + ' + D.weapons[b.offHand].name : '';
+    const b = h.base;
     const why = live ? 'After the battle' : !canTrade() ? 'Hire in a town' : full ? `Roster is full (${D.campaign.gold.rosterMax})` : camp.gold < b.cost ? `Need ${b.cost - camp.gold} more gold` : '';
-    const tr = b.traits.map(id => `<span class="trait" title="${esc(D.traits[id].text)}">${esc(D.traits[id].name)}</span>`).join('');
-    return `<article class="recruit">
-      <svg class="pt" viewBox="0 0 48 48" aria-hidden="true"><image href="${esc(b.sprite)}" width="384" height="48" class="standin"/></svg>
-      <div><h4>${esc(b.name)} <span>${esc(b.background)}</span></h4>
-        <p class="cstats"><span>HP <b>${b.hp}</b></span><span>Melee <b>${b.melee}</b></span><span>Ranged <b>${b.ranged}</b></span><span>Def <b>${b.meleeDef}/${b.rangedDef}</b></span><span>Init <b>${b.initiative - (ar.weight || 0) - (hl?.weight || 0)}</b></span><span>Resolve <b>${b.resolve}</b></span></p>
-        <p class="rgear">${esc(w.name)}${esc(off)}, ${hl ? esc(hl.name.toLowerCase()) + ', ' : ''}${esc(ar.name.toLowerCase())} ${tr}</p></div>
-      <button type="button" class="hire" data-hire="${h.id}"${why ? ' disabled' : ''}>${why || `Hire, ${b.cost}g${onMap() ? ` + ${K.wageOf(D, h)}g a day` : ''}`}</button>
-    </article>`;
+    return fighterCard(h, `<button type="button" class="hire" data-hire="${h.id}"${why ? ' disabled' : ''}>${why || `Hire, ${b.cost}g${onMap() ? ` + ${K.wageOf(D, h)}g a day` : ''}`}</button>`);
   }).join('');
   return `<section class="market"><h3>Recruits for hire</h3><div class="recruits">${cards}</div></section>`;
+}
+// A short card for someone not (yet) in the company: a recruit for hire, or a candidate on the new-game screen.
+function fighterCard(h, button) {
+  const t = K.heroTemplate(D, camp, h), ar = D.armour.pieces[t.armour], hl = t.helmet ? D.armour.pieces[t.helmet] : null, w = D.weapons[t.weapon];
+  const off = t.offHand ? ' + ' + D.weapons[t.offHand].name : '', cell = t.cell || 48;
+  const what = h.base ? h.base.background : `${t.race[0].toUpperCase()}${t.race.slice(1)} hero`;
+  const gear = w.natural ? `${w.name}, ${ar.name.toLowerCase()}` : `${w.name}${off}, ${hl ? hl.name.toLowerCase() + ', ' : ''}${ar.name.toLowerCase()}`;
+  const tr = (t.traits || []).map(id => `<span class="trait" title="${esc(D.traits[id].text)}">${esc(D.traits[id].name)}</span>`).join('');
+  return `<article class="recruit${h.base ? '' : ' named'}">
+      <svg class="pt" viewBox="0 0 ${cell} ${cell}" aria-hidden="true"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"${t.standIn ? ' class="standin"' : ''}/></svg>
+      <div><h4>${esc(t.name)} <span>${esc(what)}</span></h4>
+        <p class="cstats"><span>HP <b>${t.hp}</b></span><span>Melee <b>${t.melee}</b></span>${t.ranged ? `<span>Ranged <b>${t.ranged}</b></span>` : ''}<span>Def <b>${t.meleeDef}/${t.rangedDef}</b></span><span>Init <b>${t.initiative - (ar.weight || 0) - (hl?.weight || 0)}</b></span><span>Resolve <b>${t.resolve}</b></span></p>
+        <p class="rgear">${esc(gear)} ${tr}</p></div>
+      ${button}
+    </article>`;
+}
+// The new-game screen: a random company of three (recruits.json "start"), with a few swaps for another roll.
+function drawDraft() {
+  const n = draft.swaps;
+  $('campTitle').textContent = 'Choose your company';
+  $('campLead').textContent = `Every company starts small. These ${draft.roster.length} answered your call. Swap any of them for someone else: ${n ? `${n} swap${n > 1 ? 's' : ''} left` : 'no swaps left'}. Hire more in town.`;
+  $('campBody').innerHTML = `<div class="recruits draft">${draft.roster.map((h, i) => fighterCard(h,
+      `<button type="button" class="hire" data-swap="${i}"${n ? '' : ' disabled'}>${n ? 'Swap for someone else' : 'No swaps left'}</button>`)).join('')}</div>
+    <p class="gold">You start with <b>${D.campaign.gold.start}</b> gold and ${D.campaign.upkeep.startFood} rations. Wages: <b>${draft.roster.reduce((g, h) => g + K.wageOf(D, h), 0)}g</b> a day for these ${draft.roster.length}.</p>
+    <details class="intro"><summary>How the campaign works</summary>${CAMPAIGN_INTRO}</details>`;
+  $('campFight').textContent = 'Set out with this company';
+  $('campFight').disabled = false;
+  $('campClose').hidden = true; $('campAbandon').hidden = true;
 }
 
 function openCamp() {
@@ -1038,6 +1059,7 @@ function openCamp() {
 }
 // With a campaign on the map the camp is opened from the map, so closing it goes back there.
 function closeCamp() {
+  if (!camp) return; // the new-game screen stays until a company sets out
   $('camp').hidden = true;
   if (onMap()) openWorld();
 }
@@ -1047,6 +1069,8 @@ $('camp').onclick = e => { if (e.target.id === 'camp') closeCamp(); };
 $('campBody').addEventListener('click', e => {
   const ib = e.target.closest('button[data-inv]');
   if (ib) { openInv(ib.dataset.inv); return; }
+  const swap = e.target.closest('button[data-swap]');
+  if (swap && draft) { K.swapDraft(D, draft, +swap.dataset.swap); drawCamp(); return; }
   const sell = e.target.closest('button[data-sell]'), hire = e.target.closest('button[data-hire]');
   if (sell && !campBattleLive() && canTrade()) { K.sell(D, camp, sell.dataset.sell); saveCamp(); drawCamp(); return; }
   if (hire && !campBattleLive() && canTrade()) { K.hire(D, camp, hire.dataset.hire); saveCamp(); drawCamp(); return; }
@@ -1058,7 +1082,12 @@ $('campBody').addEventListener('click', e => {
   saveCamp(); drawCamp();
 });
 $('campFight').onclick = () => {
-  if (!camp || camp.over) { camp = null; $('camp').hidden = true; home(); return; }
+  if (camp?.over) { camp = null; draft = null; home(); return; }
+  if (!camp) {
+    camp = K.startCampaign(D, Math.random, draft || K.startDraft(D)); draft = null; saveCamp();
+    wMsg = 'Your company is ready in Dunmarrow. Enter the town for contracts, recruits and supplies, or tap a hex to see a route, then tap it again to travel.';
+    $('camp').hidden = true; headerBtns(); openWorld(); return;
+  }
   if (campBattleLive()) { $('camp').hidden = true; return; }
   if (onMap()) { closeCamp(); openWorld(); return; }
   if (!K.active(camp).length) return;

@@ -1,5 +1,13 @@
 {
   "names": ["Aldric", "Bram", "Cass", "Dorran", "Edda", "Fenn", "Gilda", "Hale", "Isolde", "Jory", "Kell", "Lisbet", "Marek", "Nell", "Osric", "Petra", "Quill", "Rook", "Sabe", "Tamsin", "Ulric", "Vey", "Wren", "Yorick", "Ada", "Corwin", "Della", "Emrys", "Faye", "Garth"],
+  "hobgoblinNames": ["Azgrek", "Brukka", "Dregmar", "Gorza", "Hraak", "Kezzat", "Murg", "Ruzka", "Skarn", "Tozga", "Vrell", "Zurik"],
+  "beastNames": ["Ash", "Bramble", "Burr", "Cinder", "Fern", "Hazel", "Moss", "Pepper", "Rust", "Sable", "Smoke", "Thistle", "Tinder", "Umber"],
+  "start": { "size": 3, "swaps": 3, "level": 1, "pool": { "hero": 5, "background": 2, "foe": 1, "beast": 1 } },
+  "marketPool": { "background": 6, "foe": 2, "beast": 2 },
+  "foeSpread": [-5, 2],
+  "foes": { "spear1": 80, "pike": 80, "blade": 85, "axe": 90, "mace": 90, "archer": 80, "sergeant": 130,
+            "sellsword": 90, "hveteran": 105, "crossbow": 80, "hcaptain": 130 },
+  "beasts": { "greywolf": 60, "brownwolf": 70, "direwolf": 140, "badger": 55, "stag": 75, "boar": 90, "blackbear": 150, "brownbear": 210 },
   "backgrounds": {
     "militia":   { "name": "Militia",   "cost": 60, "weapon": "spear", "offHand": "shield", "armour": "gambeson", "helmet": "paddedCoif",
                    "stats": { "hp": [50, 60], "melee": [50, 58], "ranged": [30, 40], "meleeDef": [3, 8], "rangedDef": [3, 6], "initiative": [95, 105], "maxFatigue": [95, 110], "resolve": [35, 45] },
