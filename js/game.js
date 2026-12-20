@@ -347,8 +347,11 @@ export function useSkill(D, s, a, k, t, rand = Math.random, free = false) {
     const head = rand() * 100 < D.rules.headHitChance + trait(D, a, 'headChance');
     const d = damageFor(D, a, t, k, roll, head);
     if (head) t.head = Math.max(0, t.head - d.armour); else t.body = Math.max(0, t.body - d.armour);
+    const endure = d.hp >= t.hp && !t.endured && trait(D, t, "survive");
+    if (endure) { d.hp = t.hp - 1; t.endured = true; }
     t.hp = Math.max(0, t.hp - d.hp);
     ev.push({ type: 'hit', from: a.uid, uid: t.uid, chance, hp: d.hp, armour: d.armour, head });
+    if (endure) ev.push({ type: 'status', uid: t.uid, text: 'Relentless Endurance' });
     if (t.hp <= 0) { t.alive = false; ev.push({ type: 'death', uid: t.uid }); ev.push(...onDeath(D, s, t, a, rand)); }
     else {
       if (d.hp >= D.rules.morale.heavyHitThreshold) ev.push(...moraleCheck(D, s, t, 'the blow', rand));
