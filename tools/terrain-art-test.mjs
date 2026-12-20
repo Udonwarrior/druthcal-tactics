@@ -63,3 +63,14 @@ for (const f of files) {
   assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], dims);
 }
 console.log('PASS: six terrain types, deterministic art, unchanged state, clickable hexes, valid references and three PNG assets.');
+
+const marsh = { cols: 1, rows: 2, seed: 47, tiles: {
+  '0,0': { t: 'swamp', h: 0 }, '0,1': { t: 'swamp', h: 0 }
+} };
+const joined = renderBattlefield(marsh, 30);
+assert.equal((joined.match(/class="bf-inlet"/g) || []).length, 1);
+assert.equal((joined.match(/class="hex"/g) || []).length, 2);
+marsh.tiles['0,1'].h = 1;
+assert.ok(!renderBattlefield(marsh, 30).includes('bf-inlet'));
+assert.ok(markup.includes('data-canopy="2,-1"'));
+console.log('PASS: shared water stops at cliffs and canopies identify the hex behind them.');

@@ -128,7 +128,7 @@ function drawBoard() {
   const svg = $('board');
   const w = S * 1.5 * s.cols + S * 0.5, h = Math.sqrt(3) * S * (s.rows + 0.5);
   // Keep the clearing and cart in frame in both art modes.
-  boardCamera.setBounds({ x: -S, y: -1.25 * S, w: w + 2 * S, h: h + 3.55 * S }, s);
+  boardCamera.setBounds({ x: -S, y: -2.05 * S, w: w + 2 * S, h: h + 4.35 * S }, s);
   layoutBoard();
   const tiles = renderBattlefield(s, S);
   // Token art from data/characters.json: "sprite" is an 8-direction strip (48 px cells, S SE E NE N NW W SW),
@@ -145,17 +145,19 @@ function drawBoard() {
     if (useSprite) {
       // Logical cell size sets height independently of the source resolution.
       prepareActions(tpl(u.id));
-      const cell = t.cell || 48, H = S * 2.48 * (t.height ?? (cell / 48) * 0.77);
+      const cell = t.cell || 48, H = S * 3.24 * (t.height ?? (cell / 48) * 0.77);
       labels.push(`<g class="tok" id="l${u.uid}" pointer-events="none"><g class="unit-tag">
-        ${tag.svg}
-        <rect x="-15" y="${S * 0.62 + 14}" width="30" height="4" rx="2" fill="#111"/>
-        <rect class="hpbar" x="-15" y="${S * 0.62 + 14}" width="30" height="4" rx="2" fill="#8fd16a"/>
+        <g class="nameplate">${tag.svg}</g>
+        <rect x="-15" y="${S * 0.62 + 14}" width="30" height="2.8" rx="1.4" fill="#111"/>
+        <rect class="hpbar" x="-15" y="${S * 0.62 + 14}" width="30" height="2.8" rx="1.4" fill="#8fd16a"/>
         ${common}
       </g></g>`);
       return `<g class="tok" id="u${u.uid}" pointer-events="none">
-        <ellipse cx="7" cy="${S * .46}" rx="${H * .49}" ry="10" fill="url(#bf-shadow)"/>
-        <ellipse class="mring" cx="0" cy="${S * 0.42}" rx="${S * 0.55}" ry="${S * 0.17}" fill="${TEAM[u.side]}" fill-opacity=".74" stroke="#111" stroke-width="2"/>
-        <g class="fig"><svg class="spr${t.standIn ? ' standin' : ''}" x="${-H / 2}" y="${S * 0.5 - H}" width="${H}" height="${H}" viewBox="${u.face * cell} 0 ${cell} ${cell}" data-cell="${cell}"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"/></svg></g>
+        <ellipse cx="10" cy="16" rx="${H * .37}" ry="8" transform="rotate(12 10 16)" fill="url(#bf-shadow)"/>
+        <ellipse cy="14" rx="22" ry="7" fill="url(#bf-shadow)"/>
+        <ellipse class="mring" cy="13" rx="18" ry="5.8" fill="none" stroke="#141911"/>
+        <ellipse cy="13" rx="18" ry="5.8" fill="none" stroke="${u.side === 'player' ? '#ff7756' : '#68b6fa'}" stroke-width="1.5"/>
+        <g class="fig"><g class="stance"><g><svg class="spr${t.standIn ? ' standin' : ''}" x="${-H / 2}" y="${S * 0.5 - H}" width="${H}" height="${H}" viewBox="${u.face * cell} 0 ${cell} ${cell}" data-cell="${cell}"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"/></svg></g></g></g>
       </g>`;
     }
     return `<g class="tok" id="u${u.uid}" pointer-events="none"><g class="fig">
@@ -165,7 +167,7 @@ function drawBoard() {
             : `<text text-anchor="middle" dy="6" font-size="18" font-weight="700" fill="#fff">${esc(u.short)}</text>`}
       <circle class="mring" r="${R}" fill="none" stroke="#111" stroke-width="2"/>
       ${bust ? `<circle r="${R + 3}" fill="none" stroke="${TEAM[u.side]}" stroke-width="4"/>
-        ${tag.svg}` : ''}
+        <g class="nameplate">${tag.svg}</g>` : ''}
       <rect x="-15" y="${R + 1}" width="30" height="5" rx="2" fill="#111"/>
       <rect class="hpbar" x="-15" y="${R + 1}" width="30" height="5" rx="2" fill="#8fd16a"/>
       ${common}
@@ -191,7 +193,7 @@ function placeToken(u, c = u.c, r = u.r) {
   lab.querySelector('.hpbar').setAttribute('width', Math.max(0, 30 * u.hp / u.maxHp));
   const ring = g.querySelector('.mring');
   ring.setAttribute('stroke', MORALE_STROKE[u.morale]);
-  ring.setAttribute('stroke-width', u.morale === 3 ? 2 : 3.5);
+  ring.setAttribute('stroke-width', u.morale === 3 ? 2.8 : 4);
   ring.setAttribute('stroke-dasharray', u.morale === 0 ? '5 4' : 'none');
   lab.querySelector('.shico')?.setAttribute('display', u.fx.shieldBroken ? 'none' : '');
   const b = BADGES.find(([f]) => u.fx[f] !== undefined);
@@ -224,11 +226,20 @@ function depthSort(keep) {
     const [c, r] = pos.split(',').map(Number);
     const label = $('l' + u.uid);
     if (!label) continue;
-    label.firstElementChild.setAttribute('transform', occupied.has(key(c, r + 1)) ? 'scale(.7)' : 'scale(1)');
+    const crowded = occupied.has(key(c, r + 1));
+    // Offset the rear tag away from the next fighter's head.
+    const offset = c < s.cols / 2 ? -17 : 17;
+    label.firstElementChild.setAttribute('transform', crowded ? `translate(${offset} -6) scale(.78)` : 'scale(1)');
     const spr = $('u' + u.uid).querySelector('.spr');
     const height = Number(spr.getAttribute('height'));
-    const scale = occupied.has(key(c, r - 1)) ? Math.min(1, S * 1.33 / height) : 1;
-    spr.setAttribute('transform', `translate(0 ${S * .5 * (1 - scale)}) scale(${scale})`);
+    const behind = occupied.has(key(c, r - 1));
+    const neighbour = [-1, 1].some(d => occupied.has(key(c + d, r)) || occupied.has(key(c + d, r + (c % 2 ? 1 : -1))));
+    const scale = Math.min(1, (behind ? 49 : neighbour ? 80 : 101) / height);
+    spr.parentElement.setAttribute('transform', `translate(0 ${S * .5 * (1 - scale)}) scale(${scale})`);
+  }
+  // The canopy may project into the next row. Clear the fighter's silhouette.
+  for (const tree of g.ownerSVGElement.querySelectorAll('[data-canopy]')) {
+    tree.classList.toggle('screened', occupied.has(tree.dataset.canopy));
   }
   const want = [...s.units].sort((a, b) => depthKey(a) - depthKey(b)).flatMap(stackOf);
   if (want.every((el, i) => g.children[i] === el)) return;
@@ -371,7 +382,9 @@ function drawOverlay() {
   const u = G.active(s);
   let o = '', top = '';
   const [ax, ay] = toPixel(u.c, u.r, S);
-  if (!s.result) o += `<circle class="ring" cx="${ax}" cy="${ay}" r="${S * 0.8}"/>`;
+  if (!s.result) o += $('l' + u.uid)
+    ? `<ellipse class="ring" cx="${ax}" cy="${ay + 13}" rx="22" ry="8"/>`
+    : `<circle class="ring" cx="${ax}" cy="${ay}" r="${S * 0.8}"/>`;
   if (u.side === 'player' && !busy && !s.result) {
     if (skill) {
       const shot = G.isRangedAttack(D, u, skill), odds = skill.targets !== 'ally';
@@ -566,6 +579,20 @@ function drawHistory() {
 }
 
 // ---------- events from the rules engine ----------
+// Small, short-lived footfalls on the ground behind the moving figure.
+function footfall(c, r) {
+  if (calm) return;
+  const tile = s.tiles[key(c, r)];
+  if (!tile || tile.t === 'swamp') return;
+  const [x, y] = toPixel(c, r, S);
+  const dust = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  dust.setAttribute('transform', `translate(${x} ${y + 13})`);
+  dust.innerHTML = '<g fill="#e3c48c"><circle cx="-4" r="3"/><circle cy="2" r="4"/><circle cx="6" r="2"/></g>';
+  $('overlay').append(dust);
+  anim(dust.firstElementChild, [{ opacity: .55 }, { transform: 'translate(5px,-9px) scale(1.8)', opacity: 0 }], 420)
+    .then(() => dust.remove());
+}
+
 async function play(events) {
   const g = gen;
   for (const e of events) {
@@ -574,6 +601,7 @@ async function play(events) {
     if (e.from !== undefined && u) { const a = s.units[e.from]; face(a, a.c, a.r, u.c, u.r); }
     if (e.type === 'step') {
       const g = $('u' + u.uid), [px, py] = g.dataset.at ? g.dataset.at.split(',').map(Number) : [u.c, u.r];
+      footfall(px, py);
       face(u, px, py, e.c, e.r); placeToken(u, e.c, e.r);
       if (u.face % 4 === 0 || !playStrip(u, 'move', 140, u.face > 4)) {
         anim(figOf(u), [at(0, 0), at(0, -3), at(0, 0)], 140);
