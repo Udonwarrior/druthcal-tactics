@@ -29,10 +29,54 @@ export function createBattlefieldCamera(svg, wrap) {
     '<output aria-label="Battlefield zoom">100%</output>' +
     '<button type="button" data-camera="in" aria-label="Zoom in" title="Zoom in (plus)">+</button>' +
     '<button type="button" data-camera="fit" title="Show the whole battlefield (0)">Fit</button>';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'camera-toggle';
+  toggle.setAttribute('aria-label', 'Battlefield view controls');
+  toggle.innerHTML = '<svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5M5 8h6M8 5v6"/></svg>';
+  controls.prepend(toggle);
+  const names = document.createElement('button');
+  names.type = 'button';
+  names.textContent = 'Tags';
+  names.setAttribute('aria-label', 'Show unit labels');
+  names.setAttribute('aria-pressed', 'true');
+  names.onclick = () => names.setAttribute('aria-pressed', String(!wrap.classList.toggle('no-tags')));
+  controls.append(names);
+  if (document.fullscreenEnabled) {
+    const full = document.createElement('button');
+    full.type = 'button';
+    const sync = () => {
+      full.textContent = document.fullscreenElement ? 'Exit' : 'Full';
+      full.setAttribute('aria-label', document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen');
+    };
+    document.addEventListener('fullscreenchange', sync);
+    full.onclick = async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch { full.hidden = true; }
+    };
+    sync();
+    controls.append(full);
+  }
+  let collapseTimer;
+  function expand(open) {
+    clearTimeout(collapseTimer);
+    controls.classList.toggle('compact', !open);
+    toggle.setAttribute('aria-expanded', String(open));
+    if (open) collapseTimer = setTimeout(() => {
+      if (!controls.querySelector(':focus-visible')) expand(false);
+    }, 3800);
+  }
+  expand(false);
+  controls.addEventListener('focusout', () => {
+    if (!controls.classList.contains('compact')) expand(true);
+  });
   const help = document.createElement('p');
   help.className = 'battle-camera-help';
   help.textContent = 'Pinch or scroll to zoom · drag to pan · tap a hex to play';
   wrap.append(controls, help);
+  setTimeout(() => help.hidden = true, 5500);
   svg.setAttribute('tabindex', '0');
   svg.setAttribute('aria-label', 'Hex battlefield. Scroll or pinch to zoom, drag to pan. Plus and minus zoom; 0 fits the map.');
 
@@ -74,13 +118,16 @@ export function createBattlefieldCamera(svg, wrap) {
     cancelAnimationFrame(fling); fling = 0;
     clearTimeout(glideTimer); pan.classList.remove('glide');
   }
+  let opening = false, focus = null;
   function fit() {
+    opening = false;
     if (!b || !measure()) return;
     stopMotion(); k = k0(); g = 1; fitted = true; commit();
   }
   // Zoom to scale k2 around view point (ax, ay). live: part of a gesture, drawn later by commit().
   function zoomTo(k2, ax = vw / 2, ay = vh / 2, live = false) {
     if (!b || !k) return;
+    opening = false;
     stopMotion();
     const lo = k0(), to = clamp(k2, lo, lo * MAX_ZOOM);
     ({ tx, ty } = zoomPan(kv(), to, ax, ay, tx, ty));
@@ -95,6 +142,18 @@ export function createBattlefieldCamera(svg, wrap) {
     if (!reduced.matches) { pan.classList.add('glide'); glideTimer = setTimeout(() => pan.classList.remove('glide'), 320); }
     paint();
   }
+  function frameTurn() {
+    if (!focus || !b || !k || pointers.size) return;
+    const [x, y] = focus;
+    if (opening) {
+      k = Math.min(k0() * MAX_ZOOM, Math.max(k0() * 1.82, vh / b.h));
+      g = 1; fitted = false; commit();
+    }
+    if (fitted) return;
+    const nx = vw / 2 - (x - b.x) * kv() * sx, ny = vh / 2 - (y - b.y - 12) * kv();
+    if (opening) { tx = nx; ty = ny; settle(); paint(); opening = false; }
+    else glideTo(nx, ny);
+  }
   // Layout changed (phone toolbar, rotation, the HUD). A fitted board refits; a zoomed one keeps its scale.
   function resize() {
     if (!b || !measure()) return;
@@ -104,6 +163,8 @@ export function createBattlefieldCamera(svg, wrap) {
   new ResizeObserver(() => resize()).observe(view);
 
   controls.addEventListener('click', e => {
+    if (toggle.contains(e.target)) { expand(controls.classList.contains('compact')); return; }
+    expand(true);
     const action = e.target.closest('[data-camera]')?.dataset.camera;
     if (action === 'fit') fit();
     else if (action && b) zoomTo(kv() * (action === 'in' ? 1.25 : 1 / 1.25));
@@ -138,7 +199,7 @@ export function createBattlefieldCamera(svg, wrap) {
   }
   view.addEventListener('pointerdown', e => {
     if (!b || e.button !== 0) return;
-    stopMotion(); wrap.classList.add('used');
+    expand(false); stopMotion(); wrap.classList.add('used');
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) { startPinch(); return; }
     if (pointers.size !== 1) return;
@@ -214,19 +275,17 @@ export function createBattlefieldCamera(svg, wrap) {
       pointers.clear(); drag = pinch = null; suppressClick = false; clearTimeout(suppressTimer);
       wrap.classList.remove('panning'); stopMotion(); g = 1;
       if (!measure()) { fitted = true; return; }     // hidden for now: resize() fits it once it has a size
-      if (!same) { fit(); return; }
+      if (!same) { fit(); opening = matchMedia('(max-width: 860px) and (orientation: portrait)').matches; return; }
       k = clamp(k, k0(), k0() * MAX_ZOOM); commit();
     },
     resize,
     // Height over width of the board as drawn, so the page can size the view to it.
     aspect() { if (!b) return .75; measure(); return b.h / (b.w * sx); },
     // Bring board point (x, y) into view when zoomed in, gliding there. Used to follow whoever's turn it is.
-    reveal(x, y, margin = 48) {
-      if (!b || fitted || pointers.size) return;
-      const s = kv(), px = tx + (x - b.x) * s * sx, py = ty + (y - b.y) * s;
-      const m = Math.min(margin, vw / 4, vh / 4);
-      if (px >= m && px <= vw - m && py >= m && py <= vh - m) return;
-      glideTo(tx + vw / 2 - px, ty + vh / 2 - py);
+    reveal(x, y) {
+      focus = [x, y];
+      if (opening) requestAnimationFrame(() => { resize(); frameTurn(); });
+      else frameTurn();
     },
   };
 }

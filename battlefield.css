@@ -42,3 +42,53 @@
   .battle-camera output{display:none}
   .battle-camera-help{font-size:11px;bottom:4px;left:4px;max-width:calc(100% - 8px)}
 }
+
+/* A single thumb target opens the view controls. Keep the overview one tap away. */
+#game .battle-camera button{display:grid;place-items:center;min-width:40px;min-height:40px;font-size:14px}
+#game .battle-camera button[hidden],#game .battle-camera.compact>:not(.camera-toggle):not([data-camera=fit]),#game .battle-camera.compact [data-camera=fit]:disabled{display:none}
+#game .battle-camera button[aria-pressed=false]{opacity:.65}
+#game .battle-camera .camera-toggle{color:#f2cd84}
+.battle-camera{max-width:calc(100% - 10px);flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:860px){
+  #game .battle-camera output{display:block}
+  #game .battle-camera button:disabled{display:none}
+  #top{padding:3px 8px;row-gap:2px}
+  #order li{width:32px;height:32px}
+  #logbar{height:42px}
+  #log{font-size:14px;padding:3px 9px}
+  #hud{gap:4px;padding-block-start:5px}
+  #game .sk{width:60px;gap:4px}
+  .hskills{gap:4px;align-items:center}
+  .hskills:has(:nth-child(4)) .sk{max-width:46px}
+  .ski em{bottom:-2px;right:-4px}
+  .skn{font-size:11px}
+}
+@media(max-width:360px){#game .sk{width:54px}#game .hskills:has(:nth-child(3)) .sk{max-width:46px}.hskills{gap:2px}h1{font-size:14px}}
+.no-tags .nameplate{display:none}
+.no-tags .unit-tag>rect{transform:translateY(-12px)}
+#board .ring{stroke:#ffdc68;stroke-width:2.7}
+#board .screened{opacity:.32}
+
+/* Local origins keep feet, trunks and roots fixed as the breeze passes. */
+.bf-flight{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  .bf-tree{animation:bf-wind 6.8s ease-in-out infinite alternate}
+  .bf-grass{transform-box:fill-box;transform-origin:center bottom;animation:bf-wind 3.5s ease-in-out infinite alternate}
+  .bf-wave{animation:bf-shimmer 3.8s ease-in-out infinite alternate}
+  .bf-flight{animation:bf-flutter 17s ease-in-out infinite}
+  .bf-wings{animation:bf-beat .38s ease-in-out alternate infinite}
+  #board .stance{transform-origin:0 15px;animation:bf-breathe 3.6s ease-in-out infinite}
+  #board .tok:nth-child(3n) .stance{animation-delay:-1.2s}
+  #board .tok:nth-child(3n+1) .stance{animation-delay:-2.5s}
+  @keyframes bf-breathe{50%{transform:scaleY(.983)}}
+  @keyframes bf-wind{0%,55%{transform:skewX(-.7deg)}80%{transform:skewX(1.6deg)}100%{transform:skewX(.3deg)}}
+  @keyframes bf-shimmer{from{opacity:.2;transform:translate(-2px,0)}to{opacity:.84;transform:translate(2px,1px)}}
+  @keyframes bf-flutter{
+    0%,72%,100%{opacity:0}
+    10%,59%{opacity:.95}
+    23%{transform:translate(23px,-15px) rotate(14deg)}
+    40%{transform:translate(40px,4px) rotate(-18deg)}
+    72%,100%{transform:translate(82px,-24px)}
+  }
+  @keyframes bf-beat{to{transform:scaleX(.24)}}
+}
