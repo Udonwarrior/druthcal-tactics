@@ -46,9 +46,18 @@
   </div>
   <div id="invCard" class="itip" aria-live="polite"></div>
 </div></div>
+<dialog id="trio" aria-labelledby="trioTitle">
+  <form method="dialog"><button aria-label="Close" class="chip">×</button></form>
+  <h2 id="trioTitle">Unyielding</h2>
+  <p class="oath">Honor. Bond. Victory.</p>
+  <div id="trioCards"></div>
+  <p>Level 3 half-orcs · Original D&amp;D stats above. Quick battles use Tactics stats and leave your campaign unchanged.</p>
+  <button id="leadTrio" class="primary">Lead Unyielding</button>
+  <button id="faceTrio">Face them as Dunmarrow’s Best</button>
+</dialog>
 <div id="world" hidden role="region" aria-labelledby="worldTitle"><div class="wcard">
   <div class="whead"><div><h2 id="worldTitle"><span class="orn" aria-hidden="true">✦</span> Druthcal Tactics</h2><p id="worldInfo"></p></div>
-    <div class="wbtns"><button id="wBattle" class="primary" type="button" hidden>Back to battle</button><button id="wTown" class="primary" type="button" hidden>Enter town</button><button id="wWait" type="button" title="Let twelve hours pass">Wait 12 h</button><button id="wCompany" type="button" title="Roster, gear and inventory">Company</button><button id="wQuick" type="button" title="A one-off battle that changes nothing in the campaign">Quick battle</button><button id="wHelp" type="button" aria-label="How to play" title="How to play">?</button></div></div>
+    <div class="wbtns"><button id="wBattle" class="primary" type="button" hidden>Back to battle</button><button id="wTown" class="primary" type="button" hidden>Enter town</button><button id="wWait" type="button" title="Let twelve hours pass">Wait 12 h</button><button id="wCompany" type="button" title="Roster, gear and inventory">Company</button><button id="wQuick" type="button" title="A one-off battle that changes nothing in the campaign">Quick battle</button><button id="wTrio" type="button" aria-haspopup="dialog">Unyielding</button><button id="wHelp" type="button" aria-label="How to play" title="How to play">?</button></div></div>
   <p id="worldJob" hidden></p>
   <div id="worldWrap"><svg id="worldMap" viewBox="0 0 1846 852" role="img" aria-label="World map of the land around Dunmarrow"></svg></div>
   <p id="worldLog" aria-live="polite"></p>
@@ -158,7 +167,7 @@
         <p><b>Roster</b><span>Up to 11 hired, 5 fight. The bench rests and heals.</span></p>
         <p><b>Inventory</b><span>Helmet, main hand, body armour, off hand. Tap an item to compare it, then equip.</span></p>
       </div>
-      <p class="hint"><b>Flee</b> pulls everyone off the field with no XP. <b>Quick battle</b> on the map is a one-off fight that changes nothing.</p>
+      <p class="hint"><b>Flee</b> pulls everyone off the field with no XP. <b>Quick battle</b> on the map is a one-off fight that changes nothing. Choose <b>Unyielding</b> to lead three half-orcs against a random band or face them as Dunmarrow’s Best. Each can survive one lethal hit at 1 HP per battle.</p>
     </section>
   </div>
   <div class="hfoot"><button id="helpClose" class="primary" type="button">Got it</button></div>

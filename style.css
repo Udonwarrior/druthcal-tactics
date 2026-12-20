@@ -397,3 +397,14 @@ p.warn{margin:0 0 10px;padding:6px 10px;border-radius:8px;background:light-dark(
 @media(prefers-reduced-motion:reduce){#worldMap .party.chase>circle{animation:none}}
 @media(max-width:860px){.wcard{padding:0 0 10px}.whead{border-radius:0;border-width:0 0 2px;padding:8px 10px}.whead h2{font-size:17px}.wbtns{gap:6px}.wbtns button{padding:0 10px;min-height:40px;font-size:15px}#worldWrap{border-width:2px 0}#worldLog,#worldJob{margin-left:10px;margin-right:10px}
   #town{padding:0}#town .tcard{border-radius:0;border-width:0;min-height:100%}.thead{padding:12px 12px 8px}.thead h2{font-size:24px}#townText{font-size:15px}#townInfo{padding:8px 12px;font-size:15px}#townBody{grid-template-columns:minmax(0,1fr);padding:10px 10px 16px;gap:10px}.tsec.board{grid-row:auto}.trow{flex-wrap:wrap}}
+
+#trio{width:min(410px,94vw);max-height:92dvh;padding:18px;color:#f6e8cd;background:#251d16;border:2px solid #ae8448;border-radius:12px}
+#trio::backdrop{background:#100c09bd}
+#trio form{float:right}
+#trio h2{font:700 26px Cinzel,serif;margin:0}
+#trio p{font-size:14px;line-height:1.35;color:#ddcfb9;margin:12px 0}
+#trio .oath{margin:0 0 12px;color:#ebbf79;letter-spacing:.07em}
+#trio article{display:flex;align-items:center;gap:10px;border-block-start:1px solid #755433;padding:6px 0}
+#trio article svg{width:76px;height:76px;flex:none;overflow:hidden;background:radial-gradient(#dfc799,#86704b);border-radius:6px}
+#trio small{display:block;color:#e8d4ad;line-height:1.4}
+#trio>button{display:block;width:100%;margin-top:7px}
