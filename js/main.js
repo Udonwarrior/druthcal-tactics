@@ -135,15 +135,16 @@ function drawBoard() {
   // "token" a square bust. The header toggle picks figures or busts.
   const R = S * 0.7, labels = [];
   const toks = s.units.map(u => {
-    const t = u.sprite || u.token ? u : tpl(u.id), useSprite = t.sprite && (artMode === 'figures' || !t.token), bust = !useSprite && t.token;
+    const hero = D.characters.squad.find(h => h.id === u.id);
+    const t = hero || (u.sprite || u.token ? u : tpl(u.id)), useSprite = t.sprite && (artMode === 'figures' || !t.token), bust = !useSprite && t.token;
     if (u.face === undefined) u.face = u.side === 'player' ? 2 : 6;
     const tag = useSprite ? nameTag(u, 0, S * 0.62) : nameTag(u, 0, R * 0.42), side = tag.w / 2;
     const common = `
       ${u.leader ? `<text x="${useSprite ? -side - 7 : -S * 0.55}" y="${useSprite ? S * 0.62 + 11 : -11}" text-anchor="middle" font-size="14" fill="#d9a521" stroke="#111" stroke-width="2.5" paint-order="stroke">★</text>` : ''}
       <g class="badge" display="none"><circle cx="${useSprite ? side + 8 : S * 0.5}" cy="${useSprite ? S * 0.62 + 6 : -15}" r="8" fill="#d9a521" stroke="#111"/><text x="${useSprite ? side + 8 : S * 0.5}" y="${useSprite ? S * 0.62 + 10 : -11}" text-anchor="middle" font-size="11" font-weight="700" fill="#111"></text></g>`;
     if (useSprite) {
-      // PixelLab fills the canvas whatever the race. A sprite drawn on a bigger canvas (56, 64 px) stands taller at the
-      // same pixel size; "height" overrides that (1 = goliath, ~0.77 human, ~0.45 halfling) for sprites that are all 48 px.
+      // Logical cell size sets height independently of the source resolution.
+      prepareActions(t);
       const cell = t.cell || 48, H = S * 2.48 * (t.height ?? (cell / 48) * 0.77);
       labels.push(`<g class="tok" id="l${u.uid}" pointer-events="none"><g class="unit-tag">
         ${tag.svg}
@@ -247,6 +248,40 @@ const MORALE_STROKE = ['#ffffff', '#ff4d3d', '#f0a020', '#111111', '#d9a521'];
 // Nothing here changes game state, and all of it is skipped for people who ask for reduced motion.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const figOf = u => $('u' + u.uid)?.querySelector('.fig');
+// Only warm up action strips for figures present in this fight.
+const actionImages = new Map();
+function prepareActions(t) {
+  if (calm) return;
+  for (const src of Object.values(t.actions || {})) {
+    if (actionImages.has(src)) continue;
+    const img = new Image();
+    img.src = src;
+    actionImages.set(src, img);
+  }
+}
+
+// Overlay a strip inside the existing clipped viewport. The original facing stays
+// underneath, ready for the next event even if the board is rebuilt mid-action.
+function playStrip(u, action, ms, mirror = false) {
+  const spr = figOf(u)?.querySelector('.spr');
+  const src = tpl(u.id).actions?.[action], img = actionImages.get(src);
+  if (calm || !spr || !spr.animate || !img?.naturalWidth) return false;
+  const base = spr.firstElementChild, strip = base.cloneNode(false);
+  const c = +spr.dataset.cell, count = img.naturalWidth / img.naturalHeight;
+  strip.style.visibility = '';
+  strip.setAttribute('href', src);
+  strip.setAttribute('width', c * count);
+  const frame = i => ({ transform: `translateX(${(u.face + (mirror ? i + 1 : -i)) * c}px) scaleX(${mirror ? -1 : 1})` });
+  spr.append(strip);
+  base.style.visibility = 'hidden';
+  const motion = strip.animate([frame(0), frame(count)], { duration: ms, easing: `steps(${count}, end)` });
+  motion.finished.catch(() => {}).then(() => {
+    strip.remove();
+    if (spr.childElementCount === 1) base.style.visibility = '';
+  });
+  return true;
+}
+
 const anim = (el, frames, ms, easing = 'ease-out') =>
   !el || calm || !el.animate ? Promise.resolve() : el.animate(frames, { duration: ms, easing }).finished.catch(() => {});
 function dir(a, b) {
@@ -259,6 +294,7 @@ async function strike(a, t) {
   if (!a || !t || a === t || calm) return;
   const w = D.weapons[a.weapon], v = dir(a, t);
   if (!w.ranged) {
+    if (a.face === 0) playStrip(a, 'strike', 390);
     const k = S * 0.38;
     anim(figOf(a), [at(0, 0), { ...at(v.ux * k, v.uy * k), offset: 0.4 }, at(0, 0)], 300);
     await wait(120);
@@ -290,6 +326,9 @@ function fade(u, fall) {
   if (calm) return wait(400);
   const lab = $('l' + u.uid);
   if (lab) anim(lab, [{ opacity: 1 }, { opacity: 0 }], 420);
+  if (fall && playStrip(u, 'fall', 450, u.face > 4)) {
+    return anim(figOf(u), [{ opacity: 1, offset: 0.8 }, { opacity: 0 }], 450);
+  }
   return anim(figOf(u), [{ opacity: 1, transform: 'translate(0px, 0px) rotate(0deg)' },
     { opacity: 0, transform: fall ? 'translate(0px, 8px) rotate(-10deg)' : 'translate(0px, -6px) rotate(0deg)' }], 450, 'ease-in');
 }
@@ -526,7 +565,14 @@ async function play(events) {
     if (g !== gen) return;
     const u = e.uid !== undefined ? s.units[e.uid] : null;
     if (e.from !== undefined && u) { const a = s.units[e.from]; face(a, a.c, a.r, u.c, u.r); }
-    if (e.type === 'step') { const g = $('u' + u.uid), [px, py] = g.dataset.at ? g.dataset.at.split(',').map(Number) : [u.c, u.r]; face(u, px, py, e.c, e.r); placeToken(u, e.c, e.r); anim(figOf(u), [at(0, 0), at(0, -3), at(0, 0)], 140); await wait(140); }
+    if (e.type === 'step') {
+      const g = $('u' + u.uid), [px, py] = g.dataset.at ? g.dataset.at.split(',').map(Number) : [u.c, u.r];
+      face(u, px, py, e.c, e.r); placeToken(u, e.c, e.r);
+      if (u.face % 4 === 0 || !playStrip(u, 'move', 140, u.face > 4)) {
+        anim(figOf(u), [at(0, 0), at(0, -3), at(0, 0)], 140);
+      }
+      await wait(140);
+    }
     else if (e.type === 'miss') { showOdds(u, e.chance); await strike(s.units[e.from], u); dodge(u, s.units[e.from]); floatText(u, 'Miss', '#e8e2d0'); rec(`${s.units[e.from].name} misses ${u.name} (${e.chance}%).`); await wait(470); }
     else if (e.type === 'hit') {
       showOdds(u, e.chance);
@@ -536,7 +582,9 @@ async function play(events) {
       rec(e.hp !== undefined && e.hp + e.armour > 0
         ? `${s.units[e.from].name} hits ${u.name}${e.head ? ' in the head' : ''} (${e.chance}%): ${e.hp} HP, ${e.armour} armour.`
         : `${s.units[e.from].name}: ${e.text} lands on ${u.name}.`);
-      placeToken(u); await wait(470);
+      // A lethal hit has already set alive=false. Keep the figure until its death event.
+      if (u.alive) placeToken(u);
+      await wait(470);
     }
     else if (e.type === 'death') { floatText(u, 'Slain', '#ff6b5b'); rec(`${u.name} falls.`); await fade(u, true); placeToken(u); }
     else if (e.type === 'moved') { placeToken(u); await wait(200); }

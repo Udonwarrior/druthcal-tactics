@@ -32,11 +32,11 @@ python3 -m http.server 8000
 
 ## Art
 
-- `assets/sprites/*.png`: 8-direction figure strips, 48 px cells in the order S, SE, E, NE, N, NW, W, SW (PixelLab "rotations" export). Characters face where they move and strike.
+- `assets/sprites/*.{png,webp}`: 8-direction figure strips, square frames in the order S, SE, E, NE, N, NW, W, SW (PixelLab "rotations" export). Characters face where they move and strike.
 - `assets/tokens/*.png`: square portrait busts, shown when the header toggle is set to Busts.
 - `data/characters.json` points each character at its `sprite` and/or `token`. A character with neither shows its initials.
-- `cell` is the sprite's canvas size in px (default 48). Bigger canvases stand taller at the same pixel size: 32 halfling, 48 human, 56 dragonborn, 64 goliath.
-- PixelLab fills the whole canvas for every character, so canvas size is what sets height. `height` (1.0 = goliath, 0.77 = human) can override it, but then that figure's pixels won't match the others.
+- `cell` is the logical frame size (default 48). SVG scales the source to fit. Keep 56 for Zenthrax and 64 for Bertha even with 256 px artwork. The optional `height` overrides this scale.
+- `actions` maps move, strike or fall to a horizontal strip of square frames. Side movement mirrors for west. The front strike plays facing south. Missing strips use the standard effects. Sera’s sera.webp is ready for future use and is not in the active roster.
 - `human-captain.png` and `human-crossbow.png` are the first two of a human enemy band (line fighter and veteran still to make).
 
 Animations (`strike`, `flash`, `dodge`, `fade` in `js/main.js`) use the Web Animations API on each token's `.fig` group: melee lunges, arrows, bolts and light orbs in flight, a flash and shake on a hit, a sidestep on a miss, and a fall or fade on death and flight. They change no game state and are skipped under reduced motion.

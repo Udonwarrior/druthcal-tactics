@@ -21,6 +21,7 @@
       "resolve": 50,
       "token": "assets/tokens/zenthrax.png",
       "leader": true,
+      "actions": {"move": "assets/sprites/zenthrax-walk.webp", "strike": "assets/sprites/zenthrax-strike.webp"},
       "sprite": "assets/sprites/zenthrax.webp",
       "cell": 56
     },
@@ -44,6 +45,7 @@
       "maxFatigue": 105,
       "resolve": 45,
       "token": "assets/tokens/garrick.png",
+      "actions": {"move": "assets/sprites/garrick-run.webp"},
       "sprite": "assets/sprites/garrick.webp"
     },
     {
@@ -90,6 +92,7 @@
       "maxFatigue": 105,
       "resolve": 55,
       "token": "assets/tokens/bertha.png",
+      "actions": {"move": "assets/sprites/bertha-walk.webp", "fall": "assets/sprites/bertha-fall.webp"},
       "sprite": "assets/sprites/bertha.webp",
       "cell": 64
     },
