@@ -43,6 +43,46 @@ def hexes_on(poly):
 
 roads = sorted({h for p in ROADS for h in hexes_on(p)})
 river = sorted(set(hexes_on(RIVER)) - {(c, r) for c in range(COLS) for r in range(ROWS) if GRID[r][c] in 'T~M'})
+
+# ---------- travel time ----------
+# Tim (2026-12-19): from Dunmarrow, Willowford, Briar Glen and Eastmere are each 2 days by wagon. The grid isn't to
+# scale (Briar Glen is 4 hexes away, Eastmere 8), so each of those roads is calibrated to 48 hours, and every other
+# hex takes the time scale of the nearest calibrated road hex. Entering or leaving a town costs TOWN_HOURS.
+BASE = {'.': 4, 'f': 6, 'h': 6, 'j': 8, 'H': 4}          # relative cost, road = 3, ford adds 4
+ROAD_BASE, FORD_BASE, TOWN_HOURS = 3, 4, 2
+LEGS = [('dunmarrow', 'willowford', 48), ('dunmarrow', 'briarglen', 48), ('dunmarrow', 'eastmere', 48),
+        ('briarglen', 'alderbridge', 48)]  # my assumption: about as far on the map as Dunmarrow - Eastmere
+TOWNS = {}  # filled from world below
+def nbrs(c, r):
+    x, z = c, r - (c - (c & 1)) // 2
+    for dx, dy, dz in ((1, -1, 0), (1, 0, -1), (0, 1, -1), (-1, 1, 0), (-1, 0, 1), (0, -1, 1)):
+        nx, nz = x + dx, z + dz
+        nc, nr = nx, nz + (nx - (nx & 1)) // 2
+        if 0 <= nc < COLS and 0 <= nr < ROWS: yield nc, nr
+def hexdist(a, b):
+    def cube(c, r): x, z = c, r - (c - (c & 1)) // 2; return x, -x - z, z
+    p, q = cube(*a), cube(*b); return max(abs(p[i] - q[i]) for i in range(3))
+def dijkstra(cost, start):
+    import heapq
+    best = {start: (0, None)}; pq = [(0, start)]
+    while pq:
+        d, cur = heapq.heappop(pq)
+        if d > best[cur][0]: continue
+        for n in nbrs(*cur):
+            h = cost(*n)
+            if h is None or GRID[n[1]][n[0]] == 'H': continue
+            if n not in best or d + h < best[n][0]: best[n] = (d + h, cur); heapq.heappush(pq, (d + h, n))
+    return best
+def path_to(best, dest):
+    out = []
+    while best[dest][1] is not None: out.append(dest); dest = best[dest][1]
+    return out[::-1]
+def base_cost(c, r):
+    g = GRID[r][c]
+    if g in '~M': return None
+    if g == 'T': return TOWN_HOURS
+    if (c, r) in roads: return ROAD_BASE
+    return BASE[g] + (FORD_BASE if (c, r) in river else 0)
 world = {
   "image": "assets/world/region.jpg", "width": 1846, "height": 852, "hex": S, "cols": COLS, "rows": ROWS,
   "grid": GRID,
@@ -71,15 +111,15 @@ world = {
     {"name": "Harrowdeep House", "c": 17, "r": 8, "text": "Manor on the south road."}
   ],
   "start": "dunmarrow", "startHour": 8, "sight": 4, "hillSight": 1,
-  "chaseRange": 3, "restAfterBattle": 12, "growEveryDays": 4, "growMax": 3,
+  "chaseRange": 3, "restAfterBattle": 36, "growEveryDays": 12, "growMax": 3, "waitHours": 12, "lingerCap": 12,
   "speed": {"hobgoblins": 0.8, "sellswords": 0.9, "wolves": 1.15, "beasts": 0.7},
   "territorial": ["beasts"],
   "lairs": [
-    {"id": "thornwall", "name": "Ruined tower", "band": "hobgoblins", "c": 15, "r": 5, "radius": 4, "max": 2, "respawnDays": 3, "size": [4, 6], "text": "Thornwall hobgoblins hold a ruined tower in the eastern hills."},
-    {"id": "deserters", "name": "Deserters' camp", "band": "sellswords", "c": 11, "r": 3, "radius": 4, "max": 2, "respawnDays": 3, "size": [4, 6], "text": "Sellswords with no contract, living off the north road."},
-    {"id": "wolfden", "name": "Wolf den", "band": "wolves", "c": 6, "r": 4, "radius": 4, "max": 2, "respawnDays": 2, "size": [3, 5], "text": "Wolves in the woods north of Willowford."},
-    {"id": "southwoods", "name": "South woods", "band": "beasts", "c": 13, "r": 9, "radius": 3, "max": 2, "respawnDays": 3, "size": [4, 6], "text": "Bears, boars and worse in the woods south of the river."},
-    {"id": "seluva", "name": "Seluva edge", "band": "beasts", "c": 9, "r": 10, "radius": 3, "max": 1, "respawnDays": 4, "size": [5, 7], "text": "Where the forest turns to jungle."}
+    {"id": "thornwall", "name": "Ruined tower", "band": "hobgoblins", "c": 15, "r": 5, "radius": 4, "max": 2, "respawnDays": 9, "size": [4, 6], "text": "Thornwall hobgoblins hold a ruined tower in the eastern hills."},
+    {"id": "deserters", "name": "Deserters' camp", "band": "sellswords", "c": 11, "r": 3, "radius": 4, "max": 2, "respawnDays": 9, "size": [4, 6], "text": "Sellswords with no contract, living off the north road."},
+    {"id": "wolfden", "name": "Wolf den", "band": "wolves", "c": 6, "r": 4, "radius": 4, "max": 2, "respawnDays": 6, "size": [3, 5], "text": "Wolves in the woods north of Willowford."},
+    {"id": "southwoods", "name": "South woods", "band": "beasts", "c": 13, "r": 9, "radius": 3, "max": 2, "respawnDays": 9, "size": [4, 6], "text": "Bears, boars and worse in the woods south of the river."},
+    {"id": "seluva", "name": "Seluva edge", "band": "beasts", "c": 9, "r": 10, "radius": 3, "max": 1, "respawnDays": 12, "size": [5, 7], "text": "Where the forest turns to jungle."}
   ],
   "biomes": {
     "plains": {"forestBlobs": [1, 2], "hillBlobs": [1, 2], "swampBlobs": [0, 1], "brushBlobs": [2, 4]},
@@ -89,6 +129,39 @@ world = {
     "river": {"swampBlobs": [2, 4], "swampBlobSize": [3, 5], "forestBlobs": [1, 3]}
   }
 }
+TOWNS.update({t['id']: (t['c'], t['r']) for t in world['towns']})
+fixed = {}   # calibrated road hexes: hours
+for a, b, total in LEGS:
+    path = path_to(dijkstra(base_cost, TOWNS[a]), TOWNS[b])
+    open_ = [h for h in path if GRID[h[1]][h[0]] != 'T']
+    left = total - TOWN_HOURS * (len(path) - len(open_))
+    for i, h in enumerate(open_):  # spread the hours evenly, whole hours only
+        fixed[h] = round(left * (i + 1) / len(open_)) - round(left * i / len(open_))
+scale = {h: v / ROAD_BASE for h, v in fixed.items()}
+def local_scale(c, r):
+    d = min(hexdist((c, r), h) for h in scale)
+    near = [scale[h] for h in scale if hexdist((c, r), h) == d]
+    return sum(near) / len(near)
+hours = []
+for r in range(ROWS):
+    row = []
+    for c in range(COLS):
+        b = base_cost(c, r)
+        if b is None: row.append(None)
+        elif GRID[r][c] == 'T': row.append(TOWN_HOURS)
+        elif (c, r) in fixed: row.append(fixed[(c, r)])
+        else:
+            k = local_scale(c, r)
+            row.append(max(1, round((ROAD_BASE if (c, r) in roads else BASE[GRID[r][c]]) * k + (FORD_BASE * k if (c, r) in river and (c, r) not in roads else 0))))
+    hours.append(row)
+world['hours'] = hours
+cost = lambda c, r: hours[r][c]
+for a, b, total in LEGS:
+    there = dijkstra(cost, TOWNS[a])[TOWNS[b]][0]; back = dijkstra(cost, TOWNS[b])[TOWNS[a]][0]
+    print(f'{a} -> {b}: {there} h, back {back} h (want {total})')
+    assert there == total and back == total, 'a cheaper way round: adjust BASE or the roads'
+home = dijkstra(cost, TOWNS['dunmarrow'])
+print('from Dunmarrow:', ', '.join(f"{t['name']} {home[(t['c'], t['r'])][0]} h" for t in world['towns']))
 open('data/world.json', 'w').write(json.dumps(world, indent=1) + '\n')
 print('roads', len(roads), 'river', len(river))
 

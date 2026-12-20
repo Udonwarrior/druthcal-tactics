@@ -1056,7 +1056,7 @@ function passHours(h, label) {
   wSay(`${label} ${W.clock(camp.world)}.` + (seen.length ? ` ${seen.map(e => `A ${partyName(e.party).toLowerCase()}`).join(' and ')} come${seen.length > 1 ? '' : 's'} into view.` : ''));
   return true;
 }
-$('wWait').onclick = () => { if (!wBusy && !campBattleLive()) passHours(6, 'You wait six hours. It is now'); };
+$('wWait').onclick = () => { if (!wBusy && !campBattleLive()) passHours(D.world.waitHours || 6, `You wait ${hrs(D.world.waitHours || 6)}. It is now`); };
 $('wRest').onclick = () => {
   if (wBusy || campBattleLive() || !W.inTown(D, camp.world)) return;
   const healed = K.restDay(camp);

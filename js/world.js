@@ -22,9 +22,11 @@ export const landmarkAt = (D, c, r) => W(D).landmarks.find(t => t.c === c && t.r
 export const lairAt = (D, c, r) => W(D).lairs.find(t => t.c === c && t.r === r) || null;
 export const passable = (D, c, r) => inMap(D, c, r) && W(D).terrain[code(D, c, r)].hours != null;
 
-// Hours to enter a hex: roads (and bridges) are quick, a river without a road has to be forded.
+// Hours to enter a hex. world.json "hours" holds them per hex (built by tools/world-build.py, with the roads from
+// Dunmarrow calibrated to Tim's wagon days); otherwise roads (and bridges) are quick and fords are slow.
 export function stepHours(D, c, r) {
   if (!passable(D, c, r)) return null;
+  if (W(D).hours) return W(D).hours[r][c];
   if (isRoad(D, c, r)) return W(D).roadHours;
   return W(D).terrain[code(D, c, r)].hours + (isRiver(D, c, r) ? W(D).riverHours : 0);
 }
@@ -123,7 +125,7 @@ export function passTime(D, w, hours, squad, rand = Math.random) {
       p.budget += W(D).speed[p.band] ?? 1;
       for (let guard = 0; guard < 3; guard++) {
         const step = nextStep(D, w, p, mode, rand);
-        if (!step) { p.budget = Math.min(p.budget, 4); break; }
+        if (!step) { p.budget = Math.min(p.budget, W(D).lingerCap ?? 4); break; }
         const cost = stepHours(D, ...step);
         if (p.budget < cost) break;
         p.budget -= cost; p.c = step[0]; p.r = step[1];
