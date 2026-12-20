@@ -1,0 +1,13 @@
+/* Only battlefield camera and scenery: the HUD retains its own layout. */
+#boardWrap{position:relative;overflow:hidden;min-height:0;padding:56px 6px 22px}
+#board{touch-action:none;user-select:none;-webkit-user-select:none;max-height:max(350px,calc(100svh - 338px))}
+#board:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+#boardWrap.can-pan #board{cursor:grab}
+#boardWrap.panning #board{cursor:grabbing}
+.battle-camera{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:3px;padding:4px;border:1px solid #9c7c47;border-radius:6px;background:#211b13eb;box-shadow:0 2px 8px #0006;z-index:1}
+#game .battle-camera button{min-width:44px;min-height:44px;padding:0 9px;font-size:19px;line-height:1;border-radius:4px;touch-action:manipulation}
+#game .battle-camera [data-camera=fit]{font-size:14px}
+.battle-camera output{min-width:43px;text-align:center;font-size:13px;color:#f1e4c3;font-variant-numeric:tabular-nums}
+.battle-camera-help{position:absolute;left:9px;bottom:5px;margin:0;padding:2px 6px;border-radius:3px;background:#172015c9;color:#e5dfbd;font-size:12px;pointer-events:none}
+#board .reach{fill:#f1e7a8;fill-opacity:.12;stroke:#d8d49a;stroke-opacity:.38;stroke-width:.65}
+@media(max-width:860px){#boardWrap{padding:56px 2px 20px}#board{max-height:none}.battle-camera{top:3px;right:4px}.battle-camera-help{font-size:11px;bottom:2px;left:4px;max-width:calc(100% - 8px)}}
