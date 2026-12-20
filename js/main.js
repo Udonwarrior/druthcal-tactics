@@ -120,7 +120,7 @@ const SHIELD_ICON = `<path d="M0 -5.6L4.6 -4V0Q4.6 4 0 6.2Q-4.6 4 -4.6 0V-4Z" fi
 function nameTag(u, cx, top) {
   const sh = u.offHand === 'shield', lead = sh ? 27 : 17, w = lead + 16, x0 = cx - w / 2, cy = top + 6.5;
   return { w, svg: `<rect x="${x0}" y="${top}" width="${w}" height="13" rx="4" fill="#111" fill-opacity=".85"/>
-    <g transform="translate(${x0 + 8.5} ${cy}) scale(.82)">${ICON[u.weapon] || ''}</g>
+    <g transform="translate(${x0 + 8.5} ${cy}) scale(.82)">${ICON[D.weapons[u.weapon]?.icon || u.weapon] || ''}</g>
     ${sh ? `<g class="shico" transform="translate(${x0 + 19.5} ${cy}) scale(.72)">${SHIELD_ICON}</g>` : ''}
     <text x="${x0 + lead + 7}" y="${top + 10}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">${esc(u.short)}</text>` };
 }
@@ -512,6 +512,7 @@ function drawHud() {
 }
 
 // Side panel: the full sheet of whoever the bottom bar shows.
+const companyName = () => s.quickSide === 'lead' ? 'Unyielding' : "Dunmarrow's Best";
 function drawPanel() {
   const a = G.active(s), u = inspect ?? a, W = D.weapons;
   const weapon = W[u.weapon], off = u.offHand ? W[u.offHand] : null;
@@ -523,7 +524,7 @@ function drawPanel() {
     ${note ? `<p class="pnote">${note}</p>` : ''}
     <div class="who">
       <h2>${u.leader ? '★ ' : ''}${esc(u.name)}</h2>
-      <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${helm ? esc(helm.name) + ', ' : ''}${esc(helm ? arm.name.toLowerCase() : arm.name)} · ${u.side === 'player' ? "Dunmarrow's Best" : esc(B.bandOf(D, s.band).name)}${u.leader ? ' · leader' : ''}</p>
+      <p class="sub">${esc(weapon.name)}${off ? ' + ' + esc(off.name) : ''} · ${helm ? esc(helm.name) + ', ' : ''}${esc(helm ? arm.name.toLowerCase() : arm.name)} · ${u.side === 'player' ? companyName() : esc(B.bandOf(D, s.band).name)}${u.leader ? ' · leader' : ''}</p>
       <p class="morale m${u.morale}">${st}${u.morale === 2 ? ': −10 to hit and defence' : u.morale === 1 ? ': −20 to hit and defence' : u.morale === 0 ? ': runs for the map edge on its own' : ''}</p>
       ${traitsHtml(u)}
     </div>
@@ -723,7 +724,7 @@ function showResult() {
   const fledField = s.result !== 'win' && s.retreat === 'player', rounds = `${s.round} round${s.round === 1 ? '' : 's'}`;
   $('resultTitle').textContent = fledField ? 'Fled' : s.result === 'win' ? 'Victory' : 'Defeat';
   $('resultText').textContent = (fledField ? `You break off after ${rounds}.` :
-    `${s.result === 'win' ? `The ${B.bandNoun(D, s.band)} is broken` : "Dunmarrow's Best are driven off"} in ${rounds}, ${m}:${sec}.`) +
+    `${s.result === 'win' ? `The ${B.bandNoun(D, s.band)} is broken` : `${companyName()} are driven off`} in ${rounds}, ${m}:${sec}.`) +
     (foesFled && !fledField ? ` ${foesFled} ${foesFled > 1 ? B.bandOf(D, s.band).many : B.bandOf(D, s.band).one} fled.` : '') +
     (ran.length ? ` ${fledField ? 'Escaped' : 'Fled'}: ${ran.join(', ')}.` : '') +
     (lost.length ? ` ${rep?.lost.length ? 'Left on the field' : 'Fallen'}: ${lost.join(', ')}.` : s.result === 'win' ? ' None of yours fell.' : '');
@@ -1148,7 +1149,7 @@ function drawWorld() {
     (K.troubled(camp) ? ` · <span class="low">${camp.unpaid ? 'Unpaid' : 'Hungry'}</span>` : '');
   $('wTown').hidden = !town; if (town) $('wTown').textContent = `Enter ${town.name}`;
   $('wBattle').hidden = !(live || (s && !s.result)); // a quick battle can be left on the map and picked up again
-  $('wWait').disabled = $('wTown').disabled = $('wQuick').disabled = wBusy || live;
+  $('wWait').disabled = $('wTown').disabled = $('wQuick').disabled = $('wTrio').disabled = wBusy || live;
   const job = J.active(camp);
   $('worldJob').hidden = !job; $('worldJob').textContent = job ? J.status(D, camp) : '';
   const sight = W.sight(D, w), rt = !live && !wBusy ? W.routes(D, w) : new Map();
@@ -1283,7 +1284,25 @@ $('wWait').onclick = () => { if (!wBusy && !campBattleLive()) passHours(D.world.
 $('wCompany').onclick = () => { closeWorld(); openCamp(); };
 $('wTown').onclick = () => openTown();
 $('wBattle').onclick = closeWorld;
-$('wQuick').onclick = () => { if (wBusy || campBattleLive()) return; closeWorld(); newMatch(); };
+$('wTrio').onclick = () => {
+  if (wBusy || campBattleLive()) return;
+  $('trioCards').innerHTML = D.bands.bands.unyielding.fixed.map(id => {
+    const t = tpl(id), f = t.sheet;
+    return `<article>${spriteSvg(t)}<div><b>${esc(t.name)}</b>
+      <small>${esc(f.role)}</small>
+      <small>${esc(D.weapons[t.weapon].name)} · AC ${f.ac} · HP ${f.hp}</small></div></article>`;
+  }).join('');
+  $('trio').showModal();
+};
+function trioBattle(side) {
+  $('trio').close();
+  if (wBusy || campBattleLive()) return;
+  closeWorld();
+  newMatch(side);
+}
+$('leadTrio').onclick = () => trioBattle('lead');
+$('faceTrio').onclick = () => trioBattle('face');
+$('wQuick').onclick = () => { if (wBusy || campBattleLive()) return; closeWorld(); newMatch('standard'); };
 $('wHelp').onclick = () => showHelp(true);
 
 // ---------- town screen ----------
@@ -1401,16 +1420,17 @@ function startWorldBattle(p, how) {
   boot();
 }
 
-function newMatch() {
+// Rematches retain the chosen side. The map's regular Quick battle stays random.
+function newMatch(side = s?.quickSide) {
   busy = false;
-  s = quickMatch();
+  const band = side === 'face' ? 'unyielding' : B.pickBand(D, Math.random);
+  const trio = D.bands.bands.unyielding;
+  const [lo, hi] = D.bands.quickCount || [6, 6];
+  const size = side === 'lead' ? trio.opponentCount : lo + Math.floor(Math.random() * (hi - lo + 1));
+  const squad = side === 'lead' ? B.rollLineup(D, 'unyielding', trio.fixed.length, Math.random) : undefined;
+  s = G.newMatch(D, randomSeed(), { band, squad, enemies: B.rollLineup(D, band, size, Math.random) });
+  s.quickSide = side;
   boot();
-}
-// A quick battle faces a random band with a random mix of fighters.
-function quickMatch() {
-  const band = B.pickBand(D, Math.random);
-  const [lo, hi] = D.bands.quickCount || [6, 6], size = lo + Math.floor(Math.random() * (hi - lo + 1));
-  return G.newMatch(D, randomSeed(), { band, enemies: B.rollLineup(D, band, size, Math.random) });
 }
 // In a campaign battle the header button is Flee: everyone still standing runs for the edge under their own control,
 // the enemy keeps striking, and the battle ends once nobody is left on the field.

@@ -547,6 +547,118 @@
       "maxFatigue": 110,
       "resolve": 45,
       "sprite": "assets/sprites/stag.png"
+    },
+    {
+      "id": "kargan",
+      "name": "Kargan Veyr",
+      "race": "half-orc",
+      "leader": true,
+      "sheet": {
+        "level": 3,
+        "role": "Champion fighter · Captain",
+        "ac": 17,
+        "hp": 31,
+        "abilities": [
+          16,
+          12,
+          16,
+          10,
+          13,
+          8
+        ]
+      },
+      "weapon": "longsword",
+      "armour": "mailShirt",
+      "traits": [
+        "relentless",
+        "drilled",
+        "secondWind"
+      ],
+      "hp": 78,
+      "melee": 78,
+      "ranged": 45,
+      "meleeDef": 20,
+      "rangedDef": 14,
+      "initiative": 105,
+      "maxFatigue": 120,
+      "resolve": 60,
+      "cell": 56,
+      "sprite": "assets/sprites/kargan.webp"
+    },
+    {
+      "id": "vesha",
+      "name": "Vesha Korr",
+      "race": "half-orc",
+      "leader": false,
+      "sheet": {
+        "level": 3,
+        "role": "Thief rogue · Scout",
+        "ac": 14,
+        "hp": 27,
+        "abilities": [
+          10,
+          15,
+          16,
+          10,
+          12,
+          11
+        ]
+      },
+      "weapon": "rapier",
+      "armour": "studdedLeather",
+      "traits": [
+        "relentless",
+        "footwork",
+        "packHunter",
+        "quick"
+      ],
+      "hp": 68,
+      "melee": 76,
+      "ranged": 68,
+      "meleeDef": 21,
+      "rangedDef": 16,
+      "initiative": 110,
+      "maxFatigue": 110,
+      "resolve": 50,
+      "cell": 48,
+      "sprite": "assets/sprites/vesha.webp"
+    },
+    {
+      "id": "drogan",
+      "name": "Drogan Ashhand",
+      "race": "half-orc",
+      "leader": false,
+      "sheet": {
+        "level": 3,
+        "role": "Berserker barbarian · Rearguard",
+        "ac": 16,
+        "hp": 35,
+        "abilities": [
+          17,
+          14,
+          16,
+          8,
+          10,
+          8
+        ]
+      },
+      "weapon": "greatsword",
+      "armour": "lamellar",
+      "traits": [
+        "relentless",
+        "towering",
+        "ironLungs"
+      ],
+      "hp": 88,
+      "melee": 78,
+      "ranged": 42,
+      "meleeDef": 16,
+      "rangedDef": 10,
+      "initiative": 110,
+      "maxFatigue": 130,
+      "resolve": 55,
+      "cell": 60,
+      "sprite": "assets/sprites/drogan.webp"
     }
   ]
 }
