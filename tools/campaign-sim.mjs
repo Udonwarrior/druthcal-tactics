@@ -9,8 +9,16 @@ const N = +process.argv[2] || 40, B = 8, wins = Array(B).fill(0), lvls = Array(B
 let seed = 1000;
 for (let c = 0; c < N; c++) {
   const camp = K.startCampaign(D);
+  // Founding veterans start with level-up picks waiting: the AI takes the first of each.
+  camp.roster.forEach(h => { while (h.pending.length) K.choose(D, camp, h.id, h.pending[0].kind, h.pending[0].ids[0]); });
   for (let b = 0; b < B; b++) {
     if (camp.over) break;
+    // The AI player sells all loot (it never equips) and hires the best recruit it can afford while there's room.
+    if (process.env.HIRE !== '0') {
+      while (camp.stash.length) K.sell(D, camp, camp.stash[0]);
+      for (;;) { const ok = (camp.market || []).filter(h => h.base.cost <= camp.gold).sort((a, b) => b.base.cost - a.base.cost);
+        if (!ok.length || K.squadFull(D, camp) || !K.hire(D, camp, ok[0].id)) break; }
+    }
     const opts = K.battleOptions(D, camp);
     played[b]++; foes[b] += opts.enemies.length;
     const s = G.newMatch(D, seed++, opts);
@@ -25,12 +33,6 @@ for (let c = 0; c < N; c++) {
         if (down >= 2 && n('enemy') > n('player')) G.orderRetreat(D, s, 'player'); } }
     const rep = K.settle(D, camp, s);
     camp.roster.forEach(h => { while (h.pending.length) K.choose(D, camp, h.id, h.pending[0].kind, h.pending[0].ids[0]); });
-    // The AI player sells all loot (it never equips) and hires the best recruit it can afford while there's room.
-    if (process.env.HIRE !== '0') {
-      while (camp.stash.length) K.sell(D, camp, camp.stash[0]);
-      for (;;) { const ok = (camp.market || []).filter(h => h.base.cost <= camp.gold).sort((a, b) => b.base.cost - a.base.cost);
-        if (!ok.length || K.squadFull(D, camp) || !K.hire(D, camp, ok[0].id)) break; }
-    }
     if (rep.won) wins[b]++;
     alive[b] += K.active(camp).length;
     lvls[b] += camp.roster.reduce((n, h) => n + h.level, 0) / 5;

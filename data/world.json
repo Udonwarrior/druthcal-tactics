@@ -672,8 +672,8 @@
    "max": 2,
    "respawnDays": 9,
    "size": [
-    4,
-    6
+    3,
+    5
    ],
    "text": "Thornwall hobgoblins hold a ruined tower in the eastern hills."
   },
@@ -687,8 +687,8 @@
    "max": 2,
    "respawnDays": 9,
    "size": [
-    4,
-    6
+    3,
+    5
    ],
    "text": "Sellswords with no contract, living off the north road."
   },
@@ -702,8 +702,8 @@
    "max": 2,
    "respawnDays": 6,
    "size": [
-    3,
-    5
+    2,
+    4
    ],
    "text": "Wolves in the woods north of Willowford."
   },
@@ -717,8 +717,8 @@
    "max": 2,
    "respawnDays": 9,
    "size": [
-    4,
-    6
+    3,
+    5
    ],
    "text": "Bears, boars and worse in the woods south of the river."
   },
@@ -732,8 +732,8 @@
    "max": 1,
    "respawnDays": 12,
    "size": [
-    5,
-    7
+    4,
+    6
    ],
    "text": "Where the forest turns to jungle."
   }

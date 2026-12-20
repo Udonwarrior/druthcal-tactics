@@ -44,6 +44,8 @@ const T = { early: 0, over: 0, days: 0, battles: 0, wins: 0, done: 0, failed: 0,
 const gold = Object.fromEntries(MARKS.map(d => [d, []]));
 for (let n = 0; n < N; n++) {
   const camp = K.startCampaign(D), w = camp.world;
+  // Founding veterans start with level-up picks waiting: the AI takes the first of each.
+  camp.roster.forEach(h => { while (h.pending.length) K.choose(D, camp, h.id, h.pending[0].kind, h.pending[0].ids[0]); });
   let it = 0, lastDay = 1;
   const tick = () => {
     const up = K.upkeep(D, camp);
