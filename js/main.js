@@ -1191,7 +1191,7 @@ function drawWorld() {
     (K.troubled(camp) ? ` · <span class="low">${camp.unpaid ? 'Unpaid' : 'Hungry'}</span>` : '');
   $('wTown').hidden = !town; if (town) $('wTown').textContent = `Enter ${town.name}`;
   $('wBattle').hidden = !(live || (s && !s.result)); // a quick battle can be left on the map and picked up again
-  $('wWait').disabled = $('wTown').disabled = $('wQuick').disabled = $('wTrio').disabled = $('wDragons').disabled = wBusy || live;
+  $('wWait').disabled = $('wTown').disabled = $('wQuick').disabled = wBusy || live;
   const job = J.active(camp);
   $('worldJob').hidden = !job; $('worldJob').textContent = job ? J.status(D, camp) : '';
   const sight = W.sight(D, w), rt = !live && !wBusy ? W.routes(D, w) : new Map();
@@ -1346,8 +1346,6 @@ function openSquad(id) {
   }).join('');
   $('trio').showModal();
 }
-$('wTrio').onclick = () => openSquad('unyielding');
-$('wDragons').onclick = () => openSquad('dragonborn');
 function squadBattle(side) {
   $('trio').close();
   if (wBusy || campBattleLive()) return;

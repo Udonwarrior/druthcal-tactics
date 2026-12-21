@@ -2,7 +2,7 @@
   "names": ["Aldric", "Bram", "Cass", "Dorran", "Edda", "Fenn", "Gilda", "Hale", "Isolde", "Jory", "Kell", "Lisbet", "Marek", "Nell", "Osric", "Petra", "Quill", "Rook", "Sabe", "Tamsin", "Ulric", "Vey", "Wren", "Yorick", "Ada", "Corwin", "Della", "Emrys", "Faye", "Garth"],
   "hobgoblinNames": ["Azgrek", "Brukka", "Dregmar", "Gorza", "Hraak", "Kezzat", "Murg", "Ruzka", "Skarn", "Tozga", "Vrell", "Zurik"],
   "beastNames": ["Ash", "Bramble", "Burr", "Cinder", "Fern", "Hazel", "Moss", "Pepper", "Rust", "Sable", "Smoke", "Thistle", "Tinder", "Umber"],
-  "start": { "size": 3, "swaps": 3, "level": 1, "pool": { "hero": 5, "background": 2, "foe": 1, "beast": 1 } },
+  "start": { "size": 3, "swaps": 3, "level": 1, "pool": { "hero": 1 } },
   "marketPool": { "background": 6, "foe": 2, "beast": 2 },
   "foeSpread": [-5, 2],
   "foes": { "spear1": 80, "pike": 80, "blade": 85, "axe": 90, "mace": 90, "archer": 80, "sergeant": 130,
