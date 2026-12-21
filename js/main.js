@@ -1132,15 +1132,23 @@ $('campFight').onclick = () => {
   s.campBattle = camp.battle;
   boot();
 };
-let abandonArmed = false;
-$('campAbandon').onclick = () => {
-  if (!abandonArmed) { abandonArmed = true; $('campAbandon').textContent = 'Tap again to delete this campaign'; setTimeout(() => { abandonArmed = false; if (camp) $('campAbandon').textContent = 'Abandon campaign'; }, 3000); return; }
-  abandonArmed = false;
+// Ending the campaign (camp footer "Abandon campaign", map header "New game") takes a second tap within 3 s, then
+// deletes the save and opens the new-company draft.
+function endCampaign() {
   if (s?.mode === 'campaign') { gen++; s = null; store.set(MATCH_KEY, null); }
-  camp = null; saveCamp();
+  camp = null; draft = null; saveCamp();
   $('camp').hidden = true;
   home();
+}
+const armTwice = (id, label, armedLabel, go) => {
+  let armed = false;
+  $(id).onclick = () => {
+    if (!armed) { armed = true; $(id).textContent = armedLabel; setTimeout(() => { armed = false; $(id).textContent = label; }, 3000); return; }
+    armed = false; $(id).textContent = label; go();
+  };
 };
+armTwice('campAbandon', 'Abandon campaign', 'Tap again to delete this campaign', endCampaign);
+armTwice('wNew', 'New game', 'Tap again: start over', endCampaign);
 
 // ---------- world map ----------
 // The campaign's home screen: Tim's regional map with a hex grid. Tap a hex for the route and travel time, tap again
