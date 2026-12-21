@@ -138,7 +138,7 @@
         "vesha",
         "drogan"
       ],
-      "opponentCount": 4
+      "opponentCount": 3
     },
     "dragonborn": {
       "name": "Dragonborn",
@@ -149,11 +149,11 @@
         "rankor",
         "frekdo"
       ],
-      "opponentCount": 4
+      "opponentCount": 3
     }
   },
   "quickCount": [
-    4,
-    8
+    3,
+    5
   ]
 }
