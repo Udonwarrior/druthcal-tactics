@@ -54,7 +54,7 @@ export function swapDraft(D, draft, i, rand = Math.random) {
 function candidate(D, draft, rand, old) {
   const offered = new Set([...draft.roster.map(h => h.id), old?.id]);
   const src = rollSource(D, rand, D.recruits.start.pool, offered);
-  if (src.kind === 'hero') return entry(D.characters.squad.find(t => t.id === src.id));
+  if (src.kind === 'hero') return entry(heroTemplates(D).find(t => t.id === src.id));
   // Founding members who aren't named heroes have seen a few fights: they start at start.level, with its
   // perk and stat picks waiting to be made in camp.
   const h = makeRecruit(D, draft, rand, src), lv = D.recruits.start.level || 1;
@@ -64,7 +64,7 @@ function candidate(D, draft, rand, old) {
 // Pick where a fighter comes from: a weighted kind (hero, background, foe, beast), then one of its kind at random.
 function rollSource(D, rand, pool, skip = new Set()) {
   const R = D.recruits, ids = {
-    hero: D.characters.squad.map(t => t.id).filter(id => !skip.has(id)),
+    hero: heroTemplates(D).map(t => t.id).filter(id => !skip.has(id)),
     background: Object.keys(R.backgrounds), foe: Object.keys(R.foes || {}), beast: Object.keys(R.beasts || {})
   };
   const kinds = Object.entries(pool || { background: 1 }).filter(([k, w]) => w > 0 && ids[k]?.length);
@@ -143,7 +143,11 @@ export function migrate(camp, D) {
 }
 
 // A named hero's template comes from characters.json; a recruit carries its own (h.base).
-export const baseOf = (D, h) => h.base || D.characters.squad.find(t => t.id === h.id);
+// Named heroes: the original company plus the named fighters recruits.json "start.heroes" lists from the enemy roster
+// (Unyielding, the Dragonborn). They keep no copy of their stats in the save, so data changes reach them.
+export const heroTemplates = D => [...D.characters.squad,
+  ...(D.recruits?.start?.heroes || []).map(id => D.characters.enemies.find(t => t.id === id)).filter(Boolean)];
+export const baseOf = (D, h) => h.base || heroTemplates(D).find(t => t.id === h.id);
 
 // A level 1 recruit. src picks where they come from ({ kind, id }, or a background id); left out, the town market
 // pool (recruits.json "marketPool") decides. Backgrounds roll stats from their ranges, get an unused name and one

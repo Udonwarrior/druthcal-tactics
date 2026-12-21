@@ -557,7 +557,7 @@
         "level": 3,
         "role": "Champion fighter · Captain",
         "ac": 17,
-        "hp": 61,
+        "hp": 31,
         "abilities": [
           16,
           12,
@@ -574,7 +574,7 @@
         "drilled",
         "secondWind"
       ],
-      "hp": 78,
+      "hp": 61,
       "melee": 60,
       "ranged": 37,
       "meleeDef": 8,
@@ -594,7 +594,7 @@
         "level": 3,
         "role": "Thief rogue · Scout",
         "ac": 14,
-        "hp": 55,
+        "hp": 27,
         "abilities": [
           10,
           15,
@@ -612,7 +612,7 @@
         "packHunter",
         "quick"
       ],
-      "hp": 68,
+      "hp": 55,
       "melee": 60,
       "ranged": 37,
       "meleeDef": 5,
@@ -632,7 +632,7 @@
         "level": 3,
         "role": "Berserker barbarian · Rearguard",
         "ac": 16,
-        "hp": 67,
+        "hp": 35,
         "abilities": [
           17,
           14,
@@ -649,7 +649,7 @@
         "towering",
         "ironLungs"
       ],
-      "hp": 88,
+      "hp": 67,
       "melee": 60,
       "ranged": 37,
       "meleeDef": 2,
