@@ -14,7 +14,18 @@
   "map": {
     "cols": 12,
     "rows": 10,
-    "deployCols": 2,
+    "blobScale": 1.5,
+    "start": {
+      "gap": [5, 7],
+      "maxGap": 9,
+      "shift": 1,
+      "formations": {
+        "together": { "chance": 1, "spacing": 1, "radius": 2 },
+        "loose": { "chance": 3, "spacing": 2, "radius": 3 },
+        "twoGroups": { "chance": 2, "spacing": 1, "radius": 1, "groups": 2, "apart": 4 },
+        "scattered": { "chance": 2, "spacing": 2 }
+      }
+    },
     "hillBlobs": [
       2,
       4
