@@ -37,7 +37,7 @@ function makeHunt(D, camp, town, rand) {
 function makeEscort(D, camp, town, rand) {
   const w = camp.world, E = C(D).escort, rt = W.routes(D, w, [town.c, town.r]);
   const dests = D.world.towns.filter(t => t.id !== town.id).map(t => ({ t, n: rt.get(`${t.c},${t.r}`) }))
-    .filter(x => x.n && x.n.hours >= 12 && x.n.hours <= E.maxHours);
+    .filter(x => x.n && x.n.hours >= E.minHours && x.n.hours <= E.maxHours);
   if (!dests.length) return null;
   const { t, n } = pickR(rand, dests);
   return { id: `c${w.nextJob = (w.nextJob || 0) + 1}`, type: 'escort', town: town.id, dest: t.id, roadHours: n.hours,

@@ -6,14 +6,14 @@
 .bf-pan.glide{transition:transform .3s ease-out}
 #board{touch-action:none;user-select:none;-webkit-user-select:none;width:auto;height:auto;max-height:none;margin:0;transform-origin:0 0;overflow:visible}
 #board:focus{outline:none}#board:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
-#boardWrap.can-pan .bf-view{cursor:grab}
-#boardWrap.panning .bf-view{cursor:grabbing}
+:is(#boardWrap,#worldWrap).can-pan .bf-view{cursor:grab}
+:is(#boardWrap,#worldWrap).panning .bf-view{cursor:grabbing}
 .battle-camera{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:3px;padding:4px;border:1px solid #9c7c47;border-radius:6px;background:#211b13eb;box-shadow:0 2px 8px #0006;z-index:1}
-#game .battle-camera button{min-width:44px;min-height:44px;padding:0 9px;font-size:19px;line-height:1;border-radius:4px;touch-action:manipulation}
-#game .battle-camera [data-camera=fit]{font-size:14px}
+:is(#game,#world) .battle-camera button{min-width:44px;min-height:44px;padding:0 9px;font-size:19px;line-height:1;border-radius:4px;touch-action:manipulation}
+:is(#game,#world) .battle-camera [data-camera=fit]{font-size:14px}
 .battle-camera output{min-width:43px;text-align:center;font-size:13px;color:#f1e4c3;font-variant-numeric:tabular-nums}
 .battle-camera-help{position:absolute;left:9px;bottom:5px;margin:0;padding:2px 6px;border-radius:3px;background:#172015c9;color:#e5dfbd;font-size:12px;pointer-events:none;transition:opacity .4s}
-#boardWrap.used .battle-camera-help{opacity:0}
+:is(#boardWrap,#worldWrap).used .battle-camera-help{opacity:0}
 #board .reach{fill:#f1e7a8;fill-opacity:.12;stroke:#d8d49a;stroke-opacity:.38;stroke-width:.65}
 #board .bf-leaf{opacity:0}
 /* Widen the ground plane on desktop. The camera reads this transform. Counter-scale actors around their feet to
@@ -36,22 +36,22 @@
   #boardWrap{padding:0}
   /* Small, and only the buttons that do something: at fit that's just +, so it hides as little of the map as it can. */
   .battle-camera{top:4px;right:4px;padding:2px;gap:2px;background:#211b13b0}
-  #game .battle-camera button{min-width:36px;min-height:36px;padding:0 6px;font-size:18px}
-  #game .battle-camera button:disabled{display:none}
-  #game .battle-camera [data-camera=fit]{font-size:13px}
+  :is(#game,#world) .battle-camera button{min-width:36px;min-height:36px;padding:0 6px;font-size:18px}
+  :is(#game,#world) .battle-camera button:disabled{display:none}
+  :is(#game,#world) .battle-camera [data-camera=fit]{font-size:13px}
   .battle-camera output{display:none}
   .battle-camera-help{font-size:11px;bottom:4px;left:4px;max-width:calc(100% - 8px)}
 }
 
 /* A single thumb target opens the view controls. Keep the overview one tap away. */
-#game .battle-camera button{display:grid;place-items:center;min-width:40px;min-height:40px;font-size:14px}
-#game .battle-camera button[hidden],#game .battle-camera.compact>:not(.camera-toggle):not([data-camera=fit]),#game .battle-camera.compact [data-camera=fit]:disabled{display:none}
-#game .battle-camera button[aria-pressed=false]{opacity:.65}
-#game .battle-camera .camera-toggle{color:#f2cd84}
+:is(#game,#world) .battle-camera button{display:grid;place-items:center;min-width:40px;min-height:40px;font-size:14px}
+:is(#game,#world) .battle-camera button[hidden],:is(#game,#world) .battle-camera.compact>:not(.camera-toggle):not([data-camera=fit]),:is(#game,#world) .battle-camera.compact [data-camera=fit]:disabled{display:none}
+:is(#game,#world) .battle-camera button[aria-pressed=false]{opacity:.65}
+:is(#game,#world) .battle-camera .camera-toggle{color:#f2cd84}
 .battle-camera{max-width:calc(100% - 10px);flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:860px){
-  #game .battle-camera output{display:block}
-  #game .battle-camera button:disabled{display:none}
+  :is(#game,#world) .battle-camera output{display:block}
+  :is(#game,#world) .battle-camera button:disabled{display:none}
   #top{padding:3px 8px;row-gap:2px}
   #order li{width:32px;height:32px}
   #logbar{height:42px}
