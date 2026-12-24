@@ -2,6 +2,7 @@ import { key, toPixel, corners } from './hex.js';
 import * as G from './game.js';
 import * as K from './campaign.js';
 import * as B from './bands.js';
+import { teamStrength } from './strength.js';
 import * as W from './world.js';
 import * as J from './contracts.js';
 import { distance } from './hex.js';
@@ -13,6 +14,8 @@ const $ = id => document.getElementById(id);
 const esc = v => String(v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const TEAM = { player: '#c0392b', enemy: '#2f6aa3' };
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// Pauses between moves in a battle: shorter when the field is crowded, so eight a side doesn't take twice as long.
+const beat = ms => wait(ms * Math.max(0.6, Math.min(1, D.rules.matchFighters / (s?.units.length || 1))));
 const boardCamera = createBattlefieldCamera($('board'), $('boardWrap'));
 // Size the battlefield view. On a phone it takes exactly the screen left between the log strip and the HUD, so the
 // HUD never covers the map; on a wide screen it's as tall as the board, up to what fits above the HUD.
@@ -34,6 +37,8 @@ PHONE.addEventListener('change', relayout);
 
 // UI state (not saved): planned move (the tapped hex and its route), chosen skill, previewed target, inspected unit.
 let artMode = (() => { try { return localStorage.getItem('dt-art') || 'figures'; } catch { return 'figures'; } })();
+// ", all seasoned" or ", all battle-hardened" after a lineup: how good its fighters are.
+const rankNote = level => B.rank(level) ? `, all ${B.rank(level)}` : '';
 const tpl = id => [...D.characters.squad, ...D.characters.enemies].find(t => t.id === id) || {};
 let D, s, reach = new Map(), plan = null, skill = null, aim = null, inspect = null, busy = false, armed = false, blockedAim = null;
 // gen counts matches started: an AI turn or animation from a match that was replaced stops instead of acting on the new one.
@@ -90,7 +95,7 @@ function boot() {
   if (s.result) { log('The battle is over.'); render(); showResult(); return; }
   const band = B.bandOf(D, s.band);
   // A new match opens its log with who you're up against.
-  if (!s.history?.length) rec(`You face a ${B.bandNoun(D, s.band)}${s.where ? ' ' + s.where : ''}: ${B.lineupSummary(D, s.band, s.units.filter(u => u.side === 'enemy'))}.` + (s.troubled ? ' Your company is unpaid or hungry: everyone starts Wavering.' : ''));
+  if (!s.history?.length) rec(`You face a ${B.bandNoun(D, s.band)}${s.where ? ' ' + s.where : ''}: ${B.lineupSummary(D, s.band, s.units.filter(u => u.side === 'enemy'))}${rankNote(s.level)}.` + (s.troubled ? ' Your company is unpaid or hungry: everyone starts Wavering.' : ''));
   if (G.active(s).side === 'enemy') log(`The ${band.many} move first.`);
   nextTurn();
 }
@@ -618,9 +623,9 @@ async function play(events) {
       if (u.face % 4 === 0 || !playStrip(u, 'move', 140, u.face > 4)) {
         anim(figOf(u), [at(0, 0), at(0, -3), at(0, 0)], 140);
       }
-      await wait(140);
+      await beat(140);
     }
-    else if (e.type === 'miss') { showOdds(u, e.chance); await strike(s.units[e.from], u, e.animation); dodge(u, s.units[e.from]); floatText(u, 'Miss', '#e8e2d0'); rec(`${s.units[e.from].name} misses ${u.name} (${e.chance}%).`); await wait(470); }
+    else if (e.type === 'miss') { showOdds(u, e.chance); await strike(s.units[e.from], u, e.animation); dodge(u, s.units[e.from]); floatText(u, 'Miss', '#e8e2d0'); rec(`${s.units[e.from].name} misses ${u.name} (${e.chance}%).`); await beat(470); }
     else if (e.type === 'hit') {
       showOdds(u, e.chance);
       await strike(s.units[e.from], u, e.animation);
@@ -631,14 +636,14 @@ async function play(events) {
         : `${s.units[e.from].name}: ${e.text} lands on ${u.name}.`);
       // A lethal hit has already set alive=false. Keep the figure until its death event.
       if (u.alive) placeToken(u);
-      await wait(470);
+      await beat(470);
     }
     else if (e.type === 'death') { floatText(u, 'Slain', '#ff6b5b'); rec(`${u.name} falls.`); await fade(u, true); placeToken(u); }
-    else if (e.type === 'moved') { placeToken(u); await wait(200); }
-    else if (e.type === 'status' || e.type === 'buff' || e.type === 'stance') { floatText(u, e.text, '#f6d77a'); placeToken(u); await wait(450); }
-    else if (e.type === 'note') { rec(e.text); await wait(350); }
-    else if (e.type === 'aoo') { floatText(u, 'Opportunity!', '#ff9a8a'); rec(e.text); await wait(500); }
-    else if (e.type === 'morale') { floatText(u, D.rules.morale.states[e.state], e.up ? '#f6d77a' : '#f0a020'); rec(e.text); placeToken(u); await wait(500); }
+    else if (e.type === 'moved') { placeToken(u); await beat(200); }
+    else if (e.type === 'status' || e.type === 'buff' || e.type === 'stance') { floatText(u, e.text, '#f6d77a'); placeToken(u); await beat(450); }
+    else if (e.type === 'note') { rec(e.text); await beat(350); }
+    else if (e.type === 'aoo') { floatText(u, 'Opportunity!', '#ff9a8a'); rec(e.text); await beat(500); }
+    else if (e.type === 'morale') { floatText(u, D.rules.morale.states[e.state], e.up ? '#f6d77a' : '#f0a020'); rec(e.text); placeToken(u); await beat(500); }
     else if (e.type === 'fled') { floatText(u, 'Fled', '#ffffff'); rec(e.text); await fade(u, false); placeToken(u); }
   }
   if (g === gen) placeAll();
@@ -669,13 +674,13 @@ async function nextTurn() {
 async function runAi(u) {
   const g = gen;
   busy = true; render();
-  await wait(300);
+  await beat(300);
   if (g !== gen) return;
   u.moved = false;
   for (let i = 0; i < 6 && u.alive && !s.result; i++) {
     const st = G.aiStep(D, s, u);
     if (!st) break;
-    if (st.kind === 'attack') { rec(`${u.name} uses ${st.k.name} on ${st.t.name}.`); await wait(250); if (g !== gen) return; await play(G.useSkill(D, s, u, st.k, st.t)); }
+    if (st.kind === 'attack') { rec(`${u.name} uses ${st.k.name} on ${st.t.name}.`); await beat(250); if (g !== gen) return; await play(G.useSkill(D, s, u, st.k, st.t)); }
     else if (st.kind === 'stance') { rec(`${u.name} takes up ${st.k.name}.`); await play(G.useSkill(D, s, u, st.k, u)); }
     else if (st.kind === 'flee') { await play(G.fleeMap(D, s, u)); }
     else { await play(G.resolveMove(D, s, u, st.path)); u.moved = true; }
@@ -1068,13 +1073,13 @@ $('inv').addEventListener('click', e => {
 });
 $('invClose').onclick = closeInv;
 
-const CAMPAIGN_INTRO = `<ul class="intro">
+const campaignIntro = () => `<ul class="intro">
       <li><b>XP, perks and levels.</b> Kills and wins earn XP. Each level you pick a perk, like Evasive or Shield Expert, and a stat boost.</li>
       <li><b>Hold the field or lose them.</b> Win, and a hero who fell survives, half the time with an injury for the next two battles. Flee or lose, and whoever fell is left on the field for good.</li>
-      <li><b>Gold and recruits.</b> Wins pay gold, more for bigger fights, and spare loot sells. Hire recruits in camp: up to 11 in the roster, and you pick 5 for each battle. The rest wait on the bench, where injuries heal.</li>
+      <li><b>Gold and recruits.</b> Wins pay gold, more for bigger fights, and spare loot sells. Hire recruits in camp: up to ${D.campaign.gold.rosterMax} in the roster, and you pick ${D.campaign.gold.squadMax} for each battle. The rest wait on the bench, where injuries heal.</li>
       <li><b>Flee.</b> In battle, Flee sends everyone still standing running for the edge. The enemy keeps attacking, and nobody earns XP.</li>
       <li><b>Loot.</b> Wins drop the weapons, shields and armour of fallen enemies. Equip them here between battles.</li>
-      <li><b>World map.</b> Travel the land around Dunmarrow. Hobgoblins, sellswords, wolves and beasts roam from their lairs, and you see a party's size before you meet it. Parties at least as big as your squad hunt you, smaller ones keep away, and they grow over the days. Walk into a party to attack it. Towns are safe: hire, sell, buy food and rest there. The only way over the river is the bridge at Dunmarrow.</li>
+      <li><b>World map.</b> Travel the land around Dunmarrow. Hobgoblins, sellswords, wolves and beasts roam from their lairs, and you see a party's size before you meet it. Strong parties hunt you, weak ones keep away, and new ones grow with your company. Walk into a party to attack it. Towns are safe: hire, sell, buy food and rest there. The only way over the river is the bridge at Dunmarrow.</li>
       <li><b>Wages, food and contracts.</b> Every day costs wages and a ration per hero. Battles pay a little; town contracts (bounties and wagon escorts) pay the bills.</li></ul>`;
 let draft = null; // the new-game company on offer until the campaign starts
 
@@ -1100,8 +1105,7 @@ function drawCamp() {
       (live ? ' Gear changes wait until the battle ends.' : town ? ' You can hire and sell here.' : ' Hiring and selling need a town.');
   } else {
     const o = K.battleOptions(D, camp);
-    $('campLead').textContent = `Battle ${camp.battle + 1} ${live ? 'is under way' : 'is next'}: a ${B.bandNoun(D, o.band)}, ${o.enemies.length} strong (${B.lineupSummary(D, o.band, o.enemies)})` +
-      (o.bonus ? `, ${o.bonus > 0 ? "+" : ""}${o.bonus} enemy skill` : "") + `. Record ${camp.wins} won, ${camp.losses} lost.` + (live ? ' Gear changes wait until it ends.' : '');
+    $('campLead').textContent = `Battle ${camp.battle + 1} ${live ? 'is under way' : 'is next'}: a ${B.bandNoun(D, o.band)}, ${o.enemies.length} strong (${B.lineupSummary(D, o.band, o.enemies)}${rankNote(o.level)}). Record ${camp.wins} won, ${camp.losses} lost.` + (live ? ' Gear changes wait until it ends.' : '');
   }
   const stash = camp.stash.length
     ? camp.stash.map(k => `<li>${itemIcon(k)}${esc(itemLabel(k))}<button type="button" class="sell" data-sell="${k}"${live || !trade ? ' disabled' : ''}>${trade ? `Sell ${K.sellPrice(D, k)}g` : 'Sell in a town'}</button></li>`).join('')
@@ -1152,7 +1156,7 @@ function drawDraft() {
   $('campBody').innerHTML = `<div class="recruits draft">${draft.roster.map((h, i) => fighterCard(h,
       `<button type="button" class="hire" data-swap="${i}"${n ? '' : ' disabled'}>${n ? 'Swap for someone else' : 'No swaps left'}</button>`)).join('')}</div>
     <p class="gold">You start with <b>${D.campaign.gold.start}</b> gold and ${D.campaign.upkeep.startFood} rations. Wages: <b>${draft.roster.reduce((g, h) => g + K.wageOf(D, h), 0)}g</b> a day for these ${draft.roster.length}.</p>
-    <details class="intro"><summary>How the campaign works</summary>${CAMPAIGN_INTRO}</details>`;
+    <details class="intro"><summary>How the campaign works</summary>${campaignIntro()}</details>`;
   $('campFight').textContent = 'Set out with this company';
   $('campFight').disabled = false;
   $('campClose').hidden = true; $('campAbandon').hidden = true;
@@ -1234,7 +1238,7 @@ const worldCamera = createBattlefieldCamera($('worldMap'), $('worldWrap'), { nam
 const wSay = t => { wMsg = t; $('worldLog').textContent = t; };
 const partyName = p => `${B.bandNoun(D, p.band)} (${p.lineup.length})`;
 const cap = t => t[0].toUpperCase() + t.slice(1);
-const partyMix = p => B.lineupSummary(D, p.band, p.lineup.map(id => tpl(id)));
+const partyMix = p => B.lineupSummary(D, p.band, p.lineup.map(id => tpl(id))) + rankNote(p.level);
 const hrs = h => h < 24 ? `${h} hour${h === 1 ? '' : 's'}` : `${Math.floor(h / 24)} day${h >= 48 ? 's' : ''}${h % 24 ? ` ${h % 24} h` : ''}`;
 // A figure for the map: the first frame (facing south) of a sprite strip.
 function wFigure(spr, cell, x, y, h) {
@@ -1291,8 +1295,9 @@ function drawWorld() {
   const bounty = job?.type === 'hunt' && job.state === 'active' ? w.parties.find(p => p.id === job.party) : null;
   const shown = W.visibleParties(D, w);
   if (bounty && !shown.includes(bounty)) shown.push(bounty);
+  const { field } = K.might(D, camp);
   for (const p of shown) {
-    const [x, y] = wPix(p.c, p.r), lead = tpl(p.lineup[0]), mood = W.attitude(D, w, p, K.active(camp).length);
+    const [x, y] = wPix(p.c, p.r), lead = tpl(p.lineup[0]), mood = W.attitude(D, w, p, field);
     if (p === bounty) marks += `<circle class="wgoal" cx="${x}" cy="${y}" r="${tk * 0.95}"/><text class="wbounty" x="${x}" y="${y - tk - 8}">Bounty</text>`;
     marks += `<g class="party ${mood}"><circle cx="${x}" cy="${y}" r="${tk * 0.78}" fill="${BAND_RING[p.band] || '#333'}"/>` +
       (lead.sprite ? wFigure(lead.sprite, lead.cell || 48, x, y, tk * 1.5) : '') +
@@ -1333,19 +1338,19 @@ $('worldMap').addEventListener('click', e => {
   if (!n) { wSay('No way through to there.'); return; }
   if (wPlan === k) { wPlan = null; travel(k, seen ? p.id : null); return; }
   wPlan = k; drawWorld();
-  const mood = seen ? W.attitude(D, w, p, K.active(camp).length) : null;
+  const { field } = K.might(D, camp), mood = seen ? W.attitude(D, w, p, field) : null;
   const about = seen ? `${cap(partyName(p))}: ${partyMix(p)}. ${mood === 'chase' ? 'They are hunting you.' : mood === 'flee' ? 'They are keeping clear of you.' : mood === 'rest' ? 'They are licking their wounds.' : 'They have not noticed you.'} Tap again to attack.`
     : town ? `${town.name}: ${town.text} Tap again to travel.` : lair ? `${lair.name}: ${lair.text} Tap again to travel.` : `${W.terrainName(D, c, r)}. Tap again to travel.`;
   // Warn when the way runs close to a party big enough to hunt the company.
-  const path = W.routeTo(rt, c, r), sq = K.active(camp).length;
-  const risky = seen ? [] : W.visibleParties(D, w).filter(q => q.rest <= 0 && q.lineup.length >= sq && path.some(([pc, pr]) => distance(pc, pr, q.c, q.r) <= D.world.chaseRange));
+  const path = W.routeTo(rt, c, r);
+  const risky = seen ? [] : W.visibleParties(D, w).filter(q => q.rest <= 0 && B.partyStrength(D, q) >= field * D.bands.match.huntFrom && path.some(([pc, pr]) => distance(pc, pr, q.c, q.r) <= D.world.chaseRange));
   wSay(`${hrs(n.hours)} away. ${about}` + (risky.length ? ` Risky: the way passes near ${risky.map(q => 'a ' + partyName(q).toLowerCase()).join(' and ')}.` : ''));
 });
 
 // Travel one hex at a time. Time passes with every step; stop when a party comes into view, when a hunting party
 // catches the company (ambush), or when the party being chased is reached (attack).
 async function travel(destKey, targetId) {
-  const w = camp.world, squad = () => K.active(camp).length;
+  const w = camp.world;
   let dest = destKey.split(',').map(Number), arrived = false;
   wBusy = true; wNotes = [];
   for (let guard = 0; guard < 80; guard++) {
@@ -1362,7 +1367,7 @@ async function travel(destKey, targetId) {
     const blocker = W.partyAt(w, c, r);
     if (blocker) { wBusy = false; startWorldBattle(blocker, 'attack'); return; }
     w.pos = [c, r];
-    const ev = W.passTime(D, w, W.stepHours(D, c, r), squad());
+    const ev = W.passTime(D, w, W.stepHours(D, c, r), K.might(D, camp));
     timePassed();
     drawWorld(); worldCamera.reveal(...wPix(c, r));
     await wait(90 + 14 * W.stepHours(D, c, r));   // slow ground looks slow: about 0.17 s for a road hex, 0.3 s in jungle
@@ -1404,7 +1409,7 @@ function arrive() {
 
 function passHours(h, label) {
   wNotes = [];
-  const ev = W.passTime(D, camp.world, h, K.active(camp).length);
+  const ev = W.passTime(D, camp.world, h, K.might(D, camp));
   timePassed();
   const hit = ev.find(e => e.type === 'contact');
   saveCamp(); drawWorld();
@@ -1568,10 +1573,18 @@ function newMatch(side = s?.quickSide, selected = s?.quickBand || 'unyielding') 
   busy = false;
   const band = side === 'face' ? selected : B.pickBand(D, Math.random);
   const roster = B.bandOf(D, selected);
-  const [lo, hi] = D.bands.quickCount || [6, 6];
-  const size = side === 'lead' ? roster.opponentCount : lo + Math.floor(Math.random() * (hi - lo + 1));
-  const squad = side === 'lead' ? B.rollLineup(D, selected, roster.fixed.length, Math.random) : undefined;
-  s = G.newMatch(D, randomSeed(), { band, squad, enemies: B.rollLineup(D, band, size, Math.random) });
+  const M = D.bands.match, roll = ([lo, hi]) => lo + Math.random() * (hi - lo);
+  let squad, enemies, level = 0;
+  if (side === 'lead' || side === 'face') {
+    if (side === 'lead') squad = B.rollLineup(D, selected, roster.fixed.length, Math.random);
+    enemies = B.rollLineup(D, band, roster.opponentCount, Math.random);
+  } else {
+    // A random squad of named heroes against a party matched to its strength.
+    squad = K.heroTemplates(D).sort(() => Math.random() - 0.5).slice(0, Math.floor(roll([M.quickSquad[0], M.quickSquad[1] + 1])));
+    const party = B.rollParty(D, band, teamStrength(D, squad) * roll(M.quick), Math.random);
+    enemies = B.fieldParty(D, party); level = party.level;
+  }
+  s = G.newMatch(D, randomSeed(), { band, squad, enemies, level });
   s.quickSide = side;
   if (side === 'lead' || side === 'face') s.quickBand = selected;
   boot();
@@ -1636,14 +1649,15 @@ addEventListener('keydown', e => {
 });
 try { if (!localStorage.getItem('dt-help-seen')) showHelp(true); } catch { showHelp(true); }
 
-// Match clock: the target is 5 minutes, 7 at most.
+// Match clock: the target is 5 minutes, 7 at most, for a fight of up to rules.json "matchFighters"; bigger ones get more.
 setInterval(() => {
   if (!s || document.hidden || s.result) return;
   s.elapsed++;
   const m = Math.floor(s.elapsed / 60), sec = String(s.elapsed % 60).padStart(2, '0');
   const el = $('clock');
   el.textContent = `${m}:${sec}`;
-  el.className = s.elapsed >= D.rules.matchMaxMinutes * 60 ? 'over' : s.elapsed >= D.rules.matchTargetMinutes * 60 ? 'warn' : '';
+  const scale = 60 * Math.max(1, s.units.length / D.rules.matchFighters);
+  el.className = s.elapsed >= D.rules.matchMaxMinutes * scale ? 'over' : s.elapsed >= D.rules.matchTargetMinutes * scale ? 'warn' : '';
 }, 1000);
 
 load().catch(err => log('Could not start: ' + err.message));

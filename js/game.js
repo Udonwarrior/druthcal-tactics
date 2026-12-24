@@ -1,6 +1,7 @@
 import { key, neighbors, distance, line } from './hex.js';
 import { generateMap } from './mapgen.js';
 import { classicLineup } from './bands.js';
+import { fighterStrength } from './strength.js';
 
 // Pure game rules. State is plain JSON so it can be snapshotted and restored.
 
@@ -18,7 +19,9 @@ export const initiativeOf = (D, u) => Math.max(0, u.initiative - u.weight - Math
 // opts.squad / opts.enemies: character templates to field instead of the defaults (the campaign passes its roster).
 export function newMatch(D, seed, opts = {}) {
   const squad = opts.squad || D.characters.squad, foes = opts.enemies || classicLineup(D);
-  const map = generateMap(seed, D.rules, D.terrain, opts.biome, { player: squad.length, enemy: foes.length });
+  // Big fights get a wider field (rules.map "crowd").
+  const crowd = D.rules.map.crowd, big = crowd && squad.length + foes.length >= crowd.from;
+  const map = generateMap(seed, D.rules, D.terrain, big ? { ...opts.biome, ...crowd.map } : opts.biome, { player: squad.length, enemy: foes.length });
   let uid = 0;
   // Body armour sets the armour class and body points; the helmet sets head points. Beasts' hides cover both.
   const mk = (tpl, side, [c, r], ar = D.armour.pieces[tpl.armour], hl = tpl.helmet ? D.armour.pieces[tpl.helmet] : null,
@@ -34,6 +37,7 @@ export function newMatch(D, seed, opts = {}) {
     traits: tr.traits, weight: wt,
     initiative: tpl.initiative + trait(D, tr, 'initiative'), maxFatigue: tpl.maxFatigue + trait(D, tr, 'maxFatigue') - wt, fatigue: 0,
     resolve: tpl.resolve + trait(D, tr, 'resolve'), morale: tpl.startMorale ?? D.rules.morale.start,
+    worth: Math.round(fighterStrength(D, tpl) * 100) / 100, // what beating them pays in XP and gold (1 = a plain hobgoblin spearman)
     ap: 0, c, r, alive: true, startedRound: 0, waited: false, fx: {},
     // Art travels with the unit, so fighters that aren't in characters.json (campaign recruits) can be drawn.
     ...Object.fromEntries(['sprite', 'cell', 'token', 'standIn', 'height'].filter(k => tpl[k] !== undefined).map(k => [k, tpl[k]]))
@@ -42,7 +46,7 @@ export function newMatch(D, seed, opts = {}) {
     ...squad.map((t, i) => mk(t, 'player', map.starts.player[i])),
     ...foes.map((t, i) => mk(t, 'enemy', map.starts.enemy[i]))
   ];
-  const s = { seed, mode: opts.mode || 'quick', band: opts.band || 'hobgoblins', where: opts.where || null, cols: map.cols, rows: map.rows, tiles: map.tiles, units, round: 0, order: [], turn: 0, elapsed: 0, result: null, pending: [] };
+  const s = { seed, mode: opts.mode || 'quick', band: opts.band || 'hobgoblins', where: opts.where || null, level: opts.level || 0, cols: map.cols, rows: map.rows, tiles: map.tiles, units, round: 0, order: [], turn: 0, elapsed: 0, result: null, pending: [] };
   startRound(D, s);
   return s;
 }
@@ -424,7 +428,7 @@ function raise(D, u, ev) {
 
 function onDeath(D, s, dead, killer, rand) {
   const ev = [], M = D.rules.morale;
-  if (killer) killer.kills = (killer.kills || 0) + 1;
+  if (killer) { killer.kills = (killer.kills || 0) + 1; killer.killWorth = (killer.killWorth || 0) + (dead.worth ?? 1); }
   // The killer and their neighbours take heart.
   if (killer && killer.alive) {
     raise(D, killer, ev);

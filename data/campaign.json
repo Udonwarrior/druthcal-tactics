@@ -23,19 +23,13 @@
   "lostOnDefeat": true,
   "injuryChance": 0.5,
   "injuryBattles": 2,
-  "gold": { "start": 600, "perWin": 10, "perEnemy": 8, "squadMax": 5, "rosterMax": 11, "market": 3,
+  "gold": { "start": 600, "perWin": 10, "perStrength": 16, "squadMax": 8, "rosterMax": 14, "market": 3,
             "sell": { "weapon": 25, "offHand": 15, "light": 15, "medium": 30, "heavy": 45,
                       "helmet": { "light": 10, "medium": 20, "heavy": 30 } } },
   "upkeep": { "heroWage": 5, "recruitWageDiv": 10, "levelPct": 10, "foodPerHero": 1, "foodPrice": 1, "startFood": 50,
               "stockDays": 10, "desertAfter": 3, "troubledMorale": 2 },
   "contracts": { "perTown": 2, "refreshDays": 3, "advance": [0, 25, 50], "advanceCut": 0.2, "failCooldownDays": 6,
-                 "hunt": { "base": 110, "perEnemy": 35, "days": 6, "maxLairDist": 10 },
-                 "escort": { "base": 60, "perHour": 2.2, "minHours": 24, "maxHours": 150, "slack": 1.5, "extraHours": 24, "raiderExtra": [0, 1], "raiderAt": [0.4, 0.6], "raiderBands": ["sellswords", "hobgoblins"] } },
-  "loot": { "rollsOnWin": [1, 3], "dropChance": 0.75 },
-  "enemyCount": [[4, 7], [4, 7], [4, 7], [5, 8], [5, 8], [5, 8], [6, 9]],
-  "scaling": {
-    "skillStart": -6,
-    "skillPerBattle": 1,
-    "skillCap": 6
-  }
+                 "hunt": { "base": 110, "perStrength": 65, "days": 6, "maxLairDist": 10 },
+                 "escort": { "base": 40, "perStrength": 50, "perHour": 2.2, "minHours": 24, "maxHours": 150, "slack": 1.5, "extraHours": 24, "raiderAt": [0.4, 0.6], "raiderBands": ["sellswords", "hobgoblins"] } },
+  "loot": { "rollsOnWin": [1, 3], "dropChance": 0.75 }
 }

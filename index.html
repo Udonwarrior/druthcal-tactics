@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Druthcal Tactics</title>
-<meta name="claude:search" content="A turn-based squad tactics skirmish on a hex battlefield: five named heroes against hobgoblins or sellswords. Move with action points, pick weapon skills, read hit chances before every strike and watch morale break; each match uses a random map, with a how-to-play screen and a match log. Earthy fantasy board with coloured tokens, a turn-order strip and a character panel, in the style of a mercenary tactics game.">
+<meta name="claude:search" content="A turn-based squad tactics skirmish on a hex battlefield: up to eight heroes against hobgoblins, sellswords or beasts. Move with action points, pick weapon skills, read hit chances before every strike and watch morale break; each match uses a random map, with a how-to-play screen and a match log. Earthy fantasy board with coloured tokens, a turn-order strip and a character panel, in the style of a mercenary tactics game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -78,7 +78,7 @@
 <div id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle"><div class="hcard">
   <div class="hhead">
     <div><h2 id="helpTitle">How to play</h2>
-    <p class="lead">Lead a small mercenary company across the land around Dunmarrow. Take contracts in towns, then fight the hobgoblins, sellswords and beasts you meet on the map. A battle takes about 5 minutes.</p></div>
+    <p class="lead">Lead a small mercenary company across the land around Dunmarrow. Take contracts in towns, then fight the hobgoblins, sellswords and beasts you meet on the map. A battle takes 5 to 10 minutes.</p></div>
     <button id="helpX" class="hx" type="button" aria-label="Close">×</button>
   </div>
   <div class="htabs" role="tablist" aria-label="Help topics">
@@ -159,19 +159,21 @@
         <p><b>Sellsword company</b><span>Humans with maces, polearms and crossbows. A crossbow fires one heavy bolt a turn.</span></p>
         <p><b>Wolf pack</b><span>Fast (Swift: +3 AP) and they gang up: +5 to hit for each packmate beside the target.</span></p>
         <p><b>Feral beasts</b><span>Bears, boars, badgers and stags. Big hitters with no leader.</span></p>
+        <p><b>Group size</b><span>From 3 or 4 fighters up to a horde of 9 to 12 levies, recruits or young animals: weak alone, dangerous when they surround you.</span></p>
+        <p><b>Seasoned, battle-hardened</b><span>These groups fight better than their numbers suggest.</span></p>
       </div>
       <p class="hint">Wolves and beasts drop no gear. Hobgoblins and sellswords drop what they carried.</p>
     </section>
     <section role="tabpanel" id="hp-campaign" aria-labelledby="ht-campaign" hidden>
       <div class="facts two">
         <p><b>New company</b><span>Each new game offers 3 of the 10 named heroes at random. Swap up to 3 for another, then set out. Hire everyone else in town.</span></p>
-        <p><b>World map</b><span>The home screen. Tap a hex to see the route and travel time, tap again to go. Pinch or scroll to zoom, drag to look around. Roads are fastest: about 6 hours a hex. Plains take 7, forest and hills 10, jungle 14. Walk into a party to fight it. Parties your size or bigger hunt you; smaller ones run. The river can only be crossed at Dunmarrow's bridge.</span></p>
+        <p><b>World map</b><span>The home screen. Tap a hex to see the route and travel time, tap again to go. Pinch or scroll to zoom, drag to look around. Roads are fastest: about 6 hours a hex. Plains take 7, forest and hills 10, jungle 14. Walk into a party to fight it. Strong parties hunt you; weak ones run. The river can only be crossed at Dunmarrow's bridge.</span></p>
         <p><b>Towns</b><span>Safe. Arriving opens the town: its notice board (contracts), market (food, selling loot, a day's rest) and recruits: people, turncoat hobgoblins and sellswords, and tamed beasts.</span></p>
         <p><b>Company</b><span>Your roster, gear and gold. Heroes earn XP. When one levels up, a gold <b>Level up</b> button appears: tap it to pick a perk and a stat boost.</span></p>
         <p><b>Wages and food</b><span>Every midnight each hero is paid (named heroes 5g, recruits a tenth of their price, more per level) and eats a ration. You start with 600g and 50 rations. Unpaid or hungry, they start battles Wavering; after 3 days recruits walk out.</span></p>
-        <p><b>Contracts</b><span>The real money. Bounties on a nearby party and wagon escorts, 130–320g. Choose how much is paid up front: it's yours even if the job fails, but the total is lower.</span></p>
+        <p><b>Contracts</b><span>The real money. Bounties on a nearby party and wagon escorts, 200–700g: tougher enemies pay more. Choose how much is paid up front: it's yours even if the job fails, but the total is lower.</span></p>
         <p><b>Death</b><span>Win, and the fallen live, maybe injured. Flee or lose, and they're gone for good.</span></p>
-        <p><b>Roster</b><span>Up to 11 hired, 5 fight. The bench rests and heals. Beasts fight with fang and claw: no gear.</span></p>
+        <p><b>Roster</b><span>Up to 14 hired, 8 fight. The bench rests and heals. Beasts fight with fang and claw: no gear.</span></p>
         <p><b>Inventory</b><span>Helmet, main hand, body armour, off hand. Tap an item to compare it, then equip.</span></p>
       </div>
       <p class="hint"><b>Flee</b> pulls everyone off the field with no XP. <b>Quick battle</b> on the map is a one-off fight that changes nothing.</p>
