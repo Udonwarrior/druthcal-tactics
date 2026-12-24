@@ -506,6 +506,9 @@ function hudNote(a, u) {
 function drawHud() {
   const a = G.active(s), u = inspect ?? a;
   const myTurn = a.side === 'player' && a.morale > 0 && !busy && !s.result && u === a;
+  // Why Wait is spent for this hero, shown on the button. Ignores busy, so it doesn't flicker while they move.
+  const noWait = u !== a || a.side !== 'player' || s.result ? null
+    : a.waited ? ['used', 'Already waited this round'] : s.turn === s.order.length - 1 ? ['last up', 'Last to act this round, nobody left to wait for'] : null;
   const note = hudNote(a, u);
   const ap = u === a ? u.ap : 0, max = G.maxAp(D, u);
   $('hud').className = u.side;
@@ -524,7 +527,7 @@ function drawHud() {
       return `<button type="button" class="sk${skill && skill.id === k.id && u === a ? ' on' : ''}" data-i="${i}" ${ok ? '' : 'disabled'} title="${esc(k.name)}: ${k.ap} AP, ${k.fatigue} fatigue. ${esc(k.text)}" aria-label="${esc(k.name)}, ${k.ap} AP"><span class="ski">${skillIcon(k)}<em>${k.ap}</em></span><span class="skn">${esc(k.name)}</span></button>`;
     }).join('')}</div>
     <div class="hacts">
-      <button id="btnWait" type="button" ${myTurn && !a.waited && s.turn < s.order.length - 1 ? '' : 'disabled'}>Wait</button>
+      <button id="btnWait" type="button" ${noWait ? `class="spent" title="${noWait[1]}" aria-label="Wait. ${noWait[1]}"` : 'title="Act later this round, once per round"'} ${myTurn && !noWait ? '' : 'disabled'}>${noWait ? `<s>Wait</s><small>${noWait[0]}</small>` : 'Wait'}</button>
       <button id="btnEnd" class="primary" type="button" ${myTurn ? '' : 'disabled'}>End turn</button>
       <button id="btnRound" class="small" type="button" ${myTurn ? '' : 'disabled'} title="Every hero still to act this round stands by">End round</button>
     </div>`;
