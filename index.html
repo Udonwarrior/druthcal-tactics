@@ -29,13 +29,19 @@
   </aside>
 </main>
 </div>
-<div id="result" hidden><div class="card"><h2 id="resultTitle"></h2><p id="resultText"></p><div id="resultReport"></div><div class="rbtns"><button id="again" class="primary" type="button">New match</button><button id="toMap" type="button" hidden>To the map</button></div></div></div>
+<div id="result" hidden><div class="card"><h2 id="resultTitle"></h2><p id="resultText"></p><div id="resultReport"></div><div class="rbtns"><button id="resultLevel" class="lvlBtn" type="button" hidden></button><button id="again" class="primary" type="button">New match</button><button id="toMap" type="button" hidden>To the map</button></div></div></div>
 <div id="camp" hidden role="dialog" aria-modal="true" aria-labelledby="campTitle"><div class="card">
   <h2 id="campTitle">Camp</h2>
   <p class="lead" id="campLead"></p>
   <div id="campBody"></div>
   <div class="campBtns"><button id="campFight" class="primary" type="button">Fight</button><button id="campClose" type="button">Close</button></div>
   <p class="campFoot"><button id="campAbandon" class="link" type="button">Abandon campaign</button></p>
+</div></div>
+<div id="level" hidden role="dialog" aria-modal="true" aria-labelledby="levelTitle"><div class="card">
+  <div id="levelWho"></div>
+  <h3 id="levelAsk"></h3>
+  <div id="levelPicks"></div>
+  <button id="levelLater" class="link" type="button">Decide later</button>
 </div></div>
 <div id="inv" hidden role="dialog" aria-modal="true" aria-labelledby="invTitle"><div class="card icard">
   <div class="ihead"><h2 id="invTitle">Inventory</h2><button id="invClose" type="button">Done</button></div>
@@ -57,7 +63,7 @@
 </dialog>
 <div id="world" hidden role="region" aria-labelledby="worldTitle"><div class="wcard">
   <div class="whead"><div><h2 id="worldTitle"><span class="orn" aria-hidden="true">✦</span> Druthcal Tactics</h2><p id="worldInfo"></p></div>
-    <div class="wbtns"><button id="wBattle" class="primary" type="button" hidden>Back to battle</button><button id="wTown" class="primary" type="button" hidden>Enter town</button><button id="wWait" type="button" title="Let twelve hours pass">Wait 12 h</button><button id="wCompany" type="button" title="Roster, gear and inventory">Company</button><button id="wQuick" type="button" title="A one-off battle that changes nothing in the campaign">Quick battle</button><button id="wNew" type="button" title="Delete this campaign and pick a new company">New game</button><button id="wHelp" type="button" aria-label="How to play" title="How to play">?</button></div></div>
+    <div class="wbtns"><button id="wBattle" class="primary" type="button" hidden>Back to battle</button><button id="wTown" class="primary" type="button" hidden>Enter town</button><button id="wLevel" class="lvlBtn" type="button" hidden></button><button id="wWait" type="button" title="Let twelve hours pass">Wait 12 h</button><button id="wCompany" type="button" title="Roster, gear and inventory">Company</button><button id="wQuick" type="button" title="A one-off battle that changes nothing in the campaign">Quick battle</button><button id="wNew" type="button" title="Delete this campaign and pick a new company">New game</button><button id="wHelp" type="button" aria-label="How to play" title="How to play">?</button></div></div>
   <p id="worldJob" hidden></p>
   <div id="worldWrap"><svg id="worldMap" viewBox="0 0 1536 1024" role="img" aria-label="World map of the land around Dunmarrow"></svg></div>
   <p id="worldLog" aria-live="polite"></p>
@@ -161,7 +167,7 @@
         <p><b>New company</b><span>Each new game offers 3 of the 10 named heroes at random. Swap up to 3 for another, then set out. Hire everyone else in town.</span></p>
         <p><b>World map</b><span>The home screen. Tap a hex to see the route and travel time, tap again to go. Pinch or scroll to zoom, drag to look around. Roads are fastest: about 6 hours a hex. Plains take 7, forest and hills 10, jungle 14. Walk into a party to fight it. Parties your size or bigger hunt you; smaller ones run. The river can only be crossed at Dunmarrow's bridge.</span></p>
         <p><b>Towns</b><span>Safe. Arriving opens the town: its notice board (contracts), market (food, selling loot, a day's rest) and recruits: people, turncoat hobgoblins and sellswords, and tamed beasts.</span></p>
-        <p><b>Company</b><span>Your roster, gear and gold. Heroes earn XP; each level picks a perk and a stat boost.</span></p>
+        <p><b>Company</b><span>Your roster, gear and gold. Heroes earn XP. When one levels up, a gold <b>Level up</b> button appears: tap it to pick a perk and a stat boost.</span></p>
         <p><b>Wages and food</b><span>Every midnight each hero is paid (named heroes 5g, recruits a tenth of their price, more per level) and eats a ration. You start with 600g and 50 rations. Unpaid or hungry, they start battles Wavering; after 3 days recruits walk out.</span></p>
         <p><b>Contracts</b><span>The real money. Bounties on a nearby party and wagon escorts, 130–320g. Choose how much is paid up front: it's yours even if the job fails, but the total is lower.</span></p>
         <p><b>Death</b><span>Win, and the fallen live, maybe injured. Flee or lose, and they're gone for good.</span></p>

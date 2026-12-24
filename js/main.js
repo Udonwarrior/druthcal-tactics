@@ -784,16 +784,17 @@ function showResult() {
   $('result').classList.toggle('wide', !!rep);
   $('again').textContent = rep ? (onMap() ? 'To the map' : 'To camp') : 'New match';
   $('toMap').hidden = !!rep || !onMap();
+  syncLevelBtns();
   headerBtns();
   saveMatch();
   $('result').hidden = false;
-  $('again').focus({ preventScroll: true });
+  ($('resultLevel').hidden ? $('again') : $('resultLevel')).focus({ preventScroll: true });
 }
 
 function reportHtml(rep) {
   const heroes = rep.heroes.map(h => `<li><b>${esc(h.name)}</b>` + (h.lost ? '<span class="inj">Lost for good</span>' : h.escaped ? '<span>Escaped, no XP</span>' : `<span>+${h.xp} XP</span>`) +
     (h.kills ? `<span>${h.kills} kill${h.kills > 1 ? 's' : ''}</span>` : '') +
-    (h.levelUps ? `<span class="up">Level up!</span>` : '') +
+    (h.levelUps && !h.lost ? `<span class="up">Level up!</span>` : '') +
     (h.injury ? `<span class="inj">${esc(h.injury)}</span>` : h.fell && !h.lost ? '<span>Fell, no lasting injury</span>' : '') +
     (h.healed.length ? `<span class="heal">${esc(h.healed.join(', '))} healed</span>` : '') + '</li>').join('');
   const loot = rep.won ? `<p class="loot">${rep.gold ? `<b>Pay:</b> ${rep.gold} gold. ` : ''}${rep.loot.length ? '<b>Loot:</b> ' + rep.loot.map(k => esc(K.itemName(D, k))).join(', ') : 'No usable gear dropped this time.'}</p>` : '';
@@ -835,12 +836,7 @@ function heroCard(h, locked) {
     st('Resolve', t.resolve + G.trait(D, tr, 'resolve'), ['resolve']), st('Armour', `${hl?.head || 0}/${ar.body}`, [])
   ].join('');
   const inj = h.injuries.map(i => { const x = D.campaign.injuries[i.id]; return `<li class="inj">${esc(x.name)}: ${esc(x.text)}, ${i.battles} more battle${i.battles > 1 ? 's' : ''}</li>`; }).join('');
-  const p = h.pending[0], left = h.pending.length > 1 ? ` (${h.pending.length} picks left)` : '';
-  const boost = !p ? '' : p.kind === 'perk'
-    ? `<div class="lvl perks"><p><b>Level up!</b> Pick a perk${left}:</p>
-      <div>${p.ids.map(id => `<button type="button" data-hero="${h.id}" data-kind="perk" data-pick="${id}"><b>${esc(D.traits[id].name)}</b><span>${esc(D.traits[id].text)}</span></button>`).join('')}</div></div>`
-    : `<div class="lvl"><p><b>Level up!</b> Pick a stat boost${left}:</p>
-      <div>${p.ids.map(id => `<button type="button" data-hero="${h.id}" data-kind="boost" data-pick="${id}">${esc(D.campaign.boosts[id].name)}</button>`).join('')}</div></div>`;
+  const boost = h.pending.length ? `<button type="button" class="lvlBtn" data-level="${h.id}">${LVL_ARROW}Level up ${esc(t.name)}</button>` : '';
   // Starting traits, then perks; a perk that doesn't fit the current gear is shown faded.
   const chips = [...(K.baseOf(D, h).traits || []).map(id => [id, false]), ...h.perks.map(id => [id, true])]
     .map(([id, perk]) => { const d = D.traits[id], off = perk && !K.perkFits(D, h, id); return `<span class="trait${perk ? ' perk' : ''}${off ? ' off' : ''}" title="${esc(d.text)}${off ? ' (not with this gear)' : ''}">${esc(d.name)}</span>`; }).join('');
@@ -848,9 +844,9 @@ function heroCard(h, locked) {
     <div class="top">${t.sprite ? `<svg class="pt" viewBox="0 0 ${cell} ${cell}" aria-hidden="true"><image href="${esc(t.sprite)}" width="${cell * 8}" height="${cell}"${t.standIn ? ' class="standin"' : ''}/></svg>` : ''}
       <div><h3>${esc(t.name)}</h3><p class="lv">Level ${h.level}${h.base ? ` ${esc(h.base.background.toLowerCase())}` : ''} · ${h.kills} kill${h.kills === 1 ? '' : 's'} · ${h.battles} battle${h.battles === 1 ? '' : 's'}${onMap() ? ` · ${K.wageOf(D, h)}g a day` : ''}</p>
       <div class="xp" title="${h.xp} XP"><i style="width:${pct}%"></i></div><p class="xpn">${next ? `${h.xp} / ${next} XP` : `${h.xp} XP, top level`}</p></div></div>
-    <p class="cstats">${stats}</p>
+    ${boost}<p class="cstats">${stats}</p>
     <p class="traits">${chips}</p>
-    ${inj ? `<ul class="injs">${inj}</ul>` : ''}${boost}
+    ${inj ? `<ul class="injs">${inj}</ul>` : ''}
     <button type="button" class="gearBtn" data-inv="${h.id}" aria-label="Inventory for ${esc(t.name)}"><span class="mslots">${SLOTS.map(([slot, label]) => { const k = h.gear[slot]; return `<span class="mslot" title="${label}: ${k ? esc(K.itemName(D, k)) : 'empty'}">${k ? itemIcon(k) : ''}</span>`; }).join('')}</span><span>Inventory</span></button>
     <p class="anote">${hl ? esc(hl.name) + ', ' : ''}${esc(ar.name.toLowerCase())}: weight ${wt}. ${esc(D.armour.classes[ar.class].text)}</p>
     ${h.bench
@@ -858,6 +854,64 @@ function heroCard(h, locked) {
       : `<button type="button" class="benchBtn" data-bench="${h.id}" data-to="bench"${locked ? ' disabled' : ''}>Move to the bench</button>`}
   </article>`;
 }
+
+// ---------- level up: one screen, one pick at a time ----------
+// Gold "Level up" buttons on the result, the map and the company screen open it. It walks through every waiting pick.
+const LVL_ARROW = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L14.5 8H10.5V14.5H5.5V8H1.5Z" fill="currentColor"/></svg>';
+let lvl = null; // { hero, total, at }: total = this hero's picks when their screen opened, at = when the choices were drawn
+const levellers = () => camp ? [...K.active(camp), ...K.benched(camp)].filter(h => h.pending.length) : [];
+function levelLabel() {
+  const l = levellers();
+  return !l.length ? '' : l.length === 1 ? `Level up ${K.heroTemplate(D, camp, l[0]).name}` : `Level up ${l.length} heroes`;
+}
+function syncLevelBtns() {
+  const text = levelLabel();
+  for (const id of ['wLevel', 'resultLevel']) {
+    $(id).hidden = !text || (id === 'resultLevel' && s?.mode !== 'campaign');
+    $(id).innerHTML = LVL_ARROW + esc(text);
+  }
+}
+function openLevel(heroId) {
+  const h = levellers().find(x => x.id === heroId) || levellers()[0];
+  if (!h) return;
+  lvl = { hero: h.id, total: h.pending.length };
+  drawLevel();
+}
+function closeLevel() {
+  $('level').hidden = true; lvl = null;
+  syncLevelBtns();
+  if (!$('camp').hidden) { drawCamp(); $('campFight').focus({ preventScroll: true }); }
+  else if (!$('result').hidden) $('again').focus({ preventScroll: true });
+  else if (!$('world').hidden) $('wCompany').focus({ preventScroll: true });
+}
+function drawLevel() {
+  const h = camp.roster.find(x => x.id === lvl.hero), p = h.pending[0], t = K.heroTemplate(D, camp, h);
+  // The same numbers as the hero's card: gear weight counts, a shield's defence doesn't.
+  const stat = (x, k) => gearStats(x, { ...x.gear, offHand: null })[k];
+  const option = id => {
+    if (p.kind === 'perk') return [D.traits[id].name, esc(D.traits[id].text)];
+    const b = D.campaign.boosts[id], after = { ...h, boosts: { ...h.boosts, [b.stat]: (h.boosts[b.stat] || 0) + b.value } };
+    return [b.name, `${stat(h, b.stat)} → <b>${stat(after, b.stat)}</b>`];
+  };
+  $('levelWho').innerHTML = `${spriteSvg(t, 'pt')}<div><h2 id="levelTitle">${esc(t.name)} levels up!</h2><p>Level ${h.level}${lvl.total > 1 ? ` · pick ${lvl.total - h.pending.length + 1} of ${lvl.total}` : ''}</p></div>`;
+  $('levelAsk').textContent = p.kind === 'perk' ? 'Choose a perk' : 'Choose a stat to raise';
+  $('levelPicks').innerHTML = p.ids.map(id => { const [name, text] = option(id); return `<button type="button" data-kind="${p.kind}" data-pick="${id}"><b>${esc(name)}</b><span>${text}</span></button>`; }).join('');
+  lvl.at = performance.now();
+  $('level').hidden = false; $('level').scrollTop = 0;
+  $('levelTitle').tabIndex = -1; $('levelTitle').focus({ preventScroll: true });
+}
+$('levelPicks').onclick = e => {
+  const b = e.target.closest('button[data-pick]');
+  // Picks are final, and the next choices land under the same finger: ignore the second half of a double tap.
+  if (!b || !lvl || performance.now() - lvl.at < 400) return;
+  K.choose(D, camp, lvl.hero, b.dataset.kind, b.dataset.pick);
+  saveCamp();
+  if (camp.roster.find(x => x.id === lvl.hero).pending.length) drawLevel();
+  else if (levellers().length) openLevel();
+  else closeLevel();
+};
+$('levelLater').onclick = closeLevel;
+$('wLevel').onclick = $('resultLevel').onclick = () => openLevel();
 
 // ---------- inventory: Battle Brothers style paper doll, stats and stash ----------
 // Slots: helmet on top; main hand, body armour and off hand below. Items are drawn as small SVG icons.
@@ -1053,14 +1107,14 @@ function drawCamp() {
     ? camp.stash.map(k => `<li>${itemIcon(k)}${esc(itemLabel(k))}<button type="button" class="sell" data-sell="${k}"${live || !trade ? ' disabled' : ''}>${trade ? `Sell ${K.sellPrice(D, k)}g` : 'Sell in a town'}</button></li>`).join('')
     : '<li class="none">Nothing yet. Wins drop enemy gear.</li>';
   const G$ = D.campaign.gold, sq = K.active(camp), bn = K.benched(camp);
-  $('campBody').innerHTML = `<p class="gold">Gold: <b>${camp.gold ?? 0}</b>${onMap() ? ` · Wages <b>${K.wagesPerDay(D, camp)}g</b> a day · Food <b>${camp.food}</b> (${K.foodDays(D, camp)} days)` : ''} · Squad ${sq.length} of ${G$.squadMax} · Bench ${bn.length} of ${G$.rosterMax - G$.squadMax} <button type="button" class="invAll" data-inv="">Inventory</button></p>${onMap() && K.troubled(camp) ? `<p class="warn">${camp.unpaid ? `Unpaid for ${camp.unpaid} day${camp.unpaid > 1 ? 's' : ''}` : ''}${camp.unpaid && camp.hungry ? ' and ' : ''}${camp.hungry ? `${camp.unpaid ? 'h' : 'H'}ungry for ${camp.hungry} day${camp.hungry > 1 ? 's' : ''}` : ''}: everyone starts the next battle Wavering. After ${D.campaign.upkeep.desertAfter} days, recruits start to walk out.</p>` : ''}
+  const levelText = levelLabel();
+  $('campBody').innerHTML = `${levelText ? `<button type="button" class="lvlBtn all" data-level="">${LVL_ARROW}${esc(levelText)}</button>` : ''}<p class="gold">Gold: <b>${camp.gold ?? 0}</b>${onMap() ? ` · Wages <b>${K.wagesPerDay(D, camp)}g</b> a day · Food <b>${camp.food}</b> (${K.foodDays(D, camp)} days)` : ''} · Squad ${sq.length} of ${G$.squadMax} · Bench ${bn.length} of ${G$.rosterMax - G$.squadMax} <button type="button" class="invAll" data-inv="">Inventory</button></p>${onMap() && K.troubled(camp) ? `<p class="warn">${camp.unpaid ? `Unpaid for ${camp.unpaid} day${camp.unpaid > 1 ? 's' : ''}` : ''}${camp.unpaid && camp.hungry ? ' and ' : ''}${camp.hungry ? `${camp.unpaid ? 'h' : 'H'}ungry for ${camp.hungry} day${camp.hungry > 1 ? 's' : ''}` : ''}: everyone starts the next battle Wavering. After ${D.campaign.upkeep.desertAfter} days, recruits start to walk out.</p>` : ''}
     <h3 class="rhead">Squad <span>fights the next battle</span></h3>
     <div class="roster">${sq.map(h => heroCard(h, live)).join('') || '<p class="none">Nobody. Bring someone in from the bench.</p>'}</div>
     ${bn.length ? `<h3 class="rhead">Bench <span>rests: injuries heal, no XP</span></h3><div class="roster bench">${bn.map(h => heroCard(h, live)).join('')}</div>` : ''}
     <section class="stash"><h3>Spare gear</h3><ul>${stash}</ul></section>
     ${marketHtml(live)}${memorial}`;
-  const picks = K.living(camp).reduce((n, h) => n + h.pending.length, 0);
-  $('campFight').textContent = live ? 'Back to battle' : !sq.length ? 'Pick a squad first' : (onMap() ? 'Back to the map' : `Fight battle ${camp.battle + 1}`) + (picks ? ` (${picks} pick${picks > 1 ? 's' : ''} waiting)` : '');
+  $('campFight').textContent = live ? 'Back to battle' : !sq.length ? 'Pick a squad first' : (onMap() ? 'Back to the map' : `Fight battle ${camp.battle + 1}`);
   $('campFight').disabled = !live && !sq.length;
 }
 
@@ -1120,19 +1174,16 @@ $('campBtn').onclick = () => onMap() ? openWorld() : openCamp();
 $('campClose').onclick = closeCamp;
 $('camp').onclick = e => { if (e.target.id === 'camp') closeCamp(); };
 $('campBody').addEventListener('click', e => {
-  const ib = e.target.closest('button[data-inv]');
+  const ib = e.target.closest('button[data-inv]'), lb = e.target.closest('button[data-level]');
   if (ib) { openInv(ib.dataset.inv); return; }
+  if (lb) { openLevel(lb.dataset.level); return; }
   const swap = e.target.closest('button[data-swap]');
   if (swap && draft) { K.swapDraft(D, draft, +swap.dataset.swap); drawCamp(); return; }
   const sell = e.target.closest('button[data-sell]'), hire = e.target.closest('button[data-hire]');
   if (sell && !campBattleLive() && canTrade()) { K.sell(D, camp, sell.dataset.sell); saveCamp(); drawCamp(); return; }
   if (hire && !campBattleLive() && canTrade()) { K.hire(D, camp, hire.dataset.hire); saveCamp(); drawCamp(); return; }
   const bench = e.target.closest('button[data-bench]');
-  if (bench && !campBattleLive()) { K.setBench(D, camp, bench.dataset.bench, bench.dataset.to === 'bench'); saveCamp(); drawCamp(); return; }
-  const b = e.target.closest('button[data-pick]');
-  if (!b) return;
-  K.choose(D, camp, b.dataset.hero, b.dataset.kind, b.dataset.pick);
-  saveCamp(); drawCamp();
+  if (bench && !campBattleLive()) { K.setBench(D, camp, bench.dataset.bench, bench.dataset.to === 'bench'); saveCamp(); drawCamp(); }
 });
 $('campFight').onclick = () => {
   if (camp?.over) { camp = null; draft = null; home(); return; }
@@ -1214,6 +1265,7 @@ function drawWorld() {
   $('worldInfo').innerHTML = `${W.clock(w)} · ${esc(town ? town.name : W.terrainName(D, ...w.pos))} · Gold ${camp.gold ?? 0} · Wages ${K.wagesPerDay(D, camp)}g a day · ` +
     `<span${K.foodDays(D, camp) < 2 ? ' class="low"' : ''}>Food ${K.foodDays(D, camp)} day${K.foodDays(D, camp) === 1 ? '' : 's'}</span> · Squad ${K.active(camp).length}` +
     (K.troubled(camp) ? ` · <span class="low">${camp.unpaid ? 'Unpaid' : 'Hungry'}</span>` : '');
+  syncLevelBtns();
   $('wTown').hidden = !town; if (town) $('wTown').textContent = `Enter ${town.name}`;
   $('wBattle').hidden = !(live || (s && !s.result)); // a quick battle can be left on the map and picked up again
   $('wWait').disabled = $('wTown').disabled = $('wQuick').disabled = wBusy || live;
@@ -1577,6 +1629,7 @@ $('help').onclick = e => { if (e.target.id === 'help') $('helpClose').click(); }
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('help').hidden) $('helpClose').click();
+  else if (!$('level').hidden) closeLevel();
   else if (!$('inv').hidden) closeInv();
   else if (!$('camp').hidden) closeCamp();
   else if (!$('town').hidden) closeTown();
