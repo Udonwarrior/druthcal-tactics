@@ -80,6 +80,10 @@ aside{grid-area:side;display:flex;flex-direction:column;gap:10px;padding:10px;ma
 .hacts{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
 .hacts button{min-height:46px;padding:0 18px;font:700 18px/1 Cinzel,serif}
 #game .hacts .small{grid-column:1/-1;min-height:30px;font:700 14px/1 "Alegreya Sans",sans-serif;color:var(--mute)}
+/* Wait already used, or nobody left to wait for: a flat, crossed-out slot that says why. */
+#game #btnWait.spent{opacity:1;padding:0 8px;background:#17120d;border:1px dashed #5c4a33;box-shadow:none;color:#8f8068}
+#btnWait.spent s{display:block;text-decoration:line-through 2px #c0392b}
+#btnWait.spent small{display:block;margin-top:3px;font:700 12px/1 "Alegreya Sans",sans-serif;color:#c9b48c;white-space:nowrap}
 #board .hex{stroke:#1d2416;stroke-width:1.2}
 #board .tok{transition:transform .13s linear}
 #board .tok image{image-rendering:pixelated}
