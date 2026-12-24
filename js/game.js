@@ -146,6 +146,40 @@ export function pathTo(reach, c, r) {
   return path;
 }
 
+// The best route to any open hex, however far: fewest turns first, then least AP. Returns null if there is no way through,
+// else { path, go, ap, fat, turns }: the first `go` steps are what the unit can walk now, for `ap` and `fat`.
+// `turns` is an estimate past this turn: it assumes nobody moves, full AP each turn and fatigue that recovers in between.
+export function routeTo(D, s, u, c, r) {
+  const goal = key(c, r), reach = reachable(D, s, u), near = reach.get(goal);
+  if (near) { const path = pathTo(reach, c, r); return { path, go: path.length, ap: near.ap, fat: near.fat, turns: 1 }; }
+  const start = key(u.c, u.r), full = maxAp(D, u);
+  const before = (a, b) => a.turn - b.turn || a.ap - b.ap || a.fat - b.fat;
+  const best = new Map([[start, { turn: 1, ap: 0, fat: 0, prev: null, c: u.c, r: u.r }]]);
+  const open = [best.get(start)], done = new Set();
+  while (open.length) {
+    open.sort(before);
+    const cur = open.shift(), k = key(cur.c, cur.r);
+    if (done.has(k)) continue;
+    done.add(k);
+    if (k === goal) break;
+    const held = k !== start && inZoc(s, u, cur.c, cur.r);   // stepping next to an enemy ends the move
+    for (const [nc, nr] of neighbors(cur.c, cur.r, s.cols, s.rows)) {
+      if (unitAt(s, nc, nr)) continue;
+      const cost = stepCost(D, s, [cur.c, cur.r], [nc, nr], u);
+      if (!cost || cost.ap > full) continue;
+      const fits = !held && cur.ap + cost.ap <= (cur.turn === 1 ? u.ap : full) && (cur.turn > 1 || u.fatigue + cur.fat + cost.fat <= u.maxFatigue);
+      const n = { ...(fits ? { turn: cur.turn, ap: cur.ap + cost.ap, fat: cur.fat + cost.fat } : { turn: cur.turn + 1, ap: cost.ap, fat: cost.fat }), prev: k, c: nc, r: nr };
+      const nk = key(nc, nr), old = best.get(nk);
+      if (!old || before(n, old) < 0) { best.set(nk, n); open.push(n); }
+    }
+  }
+  const end = best.get(goal);
+  if (!end || goal === start) return null;
+  const path = pathTo(best, c, r).slice(1);   // drop the hex the unit stands on
+  const now = path.map(([pc, pr]) => best.get(key(pc, pr))).filter(n => n.turn === 1), last = now[now.length - 1];
+  return { path, go: now.length, ap: last?.ap || 0, fat: last?.fat || 0, turns: end.turn };
+}
+
 export function commitMove(s, u, dest) {
   u.ap -= dest.ap;
   u.fatigue += dest.fat;

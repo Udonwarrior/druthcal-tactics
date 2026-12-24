@@ -32,7 +32,7 @@ addEventListener('resize', relayout);
 PHONE.addEventListener('change', relayout);
 { const ro = new ResizeObserver(relayout); ['top', 'logbar', 'hud', 'boardWrap'].forEach(i => ro.observe($(i))); }
 
-// UI state (not saved): planned move, chosen skill, previewed target, inspected unit.
+// UI state (not saved): planned move (the tapped hex and its route), chosen skill, previewed target, inspected unit.
 let artMode = (() => { try { return localStorage.getItem('dt-art') || 'figures'; } catch { return 'figures'; } })();
 const tpl = id => [...D.characters.squad, ...D.characters.enemies].find(t => t.id === id) || {};
 let D, s, reach = new Map(), plan = null, skill = null, aim = null, inspect = null, busy = false, armed = false, blockedAim = null;
@@ -422,14 +422,16 @@ function drawOverlay() {
         o += `<polygon class="reach${G.inZoc(s, u, n.c, n.r) ? ' zoc' : ''}" points="${corners(x, y, S - 2)}"/>`;
       }
       if (plan) {
-        const n = reach.get(plan);
-        const pts = [[u.c, u.r], ...G.pathTo(reach, n.c, n.r)].map(([c, r]) => toPixel(c, r, S).join(',')).join(' ');
-        const [x, y] = toPixel(n.c, n.r, S);
-        o += `<polygon class="dest" points="${corners(x, y, S - 2)}"/>
-          <polyline points="${pts}" fill="none" stroke="#f6d77a" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round"/>
-          <rect x="${x - 22}" y="${y - S - 16}" width="44" height="22" rx="6" fill="#111" fill-opacity=".85"/>
-          <text x="${x}" y="${y - S}" text-anchor="middle" font-size="14" font-weight="700" fill="#f6d77a">${n.ap} AP</text>`;
-        for (const t of G.threatsOnPath(D, s, u, G.pathTo(reach, n.c, n.r))) {
+        // Gold is the part walked on the next tap; a hex too far for this turn gets the rest of the way in white.
+        const { path, go, ap, turns } = plan, all = [[u.c, u.r], ...path];
+        const line = (pts, cls) => pts.length > 1 ? `<polyline class="${cls}" points="${pts.map(([c, r]) => toPixel(c, r, S).join(',')).join(' ')}"/>` : '';
+        const tag = ([c, r], text, cls = '') => { const [x, y] = toPixel(c, r, S), w = 12 + text.length * 8; return `<g class="rtag ${cls}"><rect x="${x - w / 2}" y="${y - S - 16}" width="${w}" height="22" rx="6"/><text x="${x}" y="${y - S}">${text}</text></g>`; };
+        if (go) o += `<polygon class="dest" points="${corners(...toPixel(...all[go], S), S - 2)}"/>`;
+        if (go < path.length) o += `<polygon class="dest far" points="${corners(...toPixel(...path[path.length - 1], S), S - 2)}"/>` + line(all.slice(go), 'route far');
+        o += line(all.slice(0, go + 1), 'route');
+        if (go) top += tag(all[go], `${ap} AP`);
+        if (go < path.length) top += tag(path[path.length - 1], `~${turns} turns`, 'far');
+        for (const t of G.threatsOnPath(D, s, u, path.slice(0, go))) {
           const [tx, ty] = toPixel(t.o.c, t.o.r, S);
           o += `<circle cx="${tx}" cy="${ty}" r="${S * 0.95}" fill="none" stroke="#ff4d3d" stroke-width="4" stroke-dasharray="7 4"/>
             <rect x="${tx - 20}" y="${ty - S - 14}" width="40" height="20" rx="6" fill="#ff4d3d"/>
@@ -734,17 +736,23 @@ function onBoardClick(e) {
   }
   if (who && who !== a) { inspect = who; plan = null; render(); return; }
   inspect = null;
-  if (!reach.has(k)) { plan = null; render(); return; }
-  if (plan !== k) {
-    plan = k; render();
-    const th = G.threatsOnPath(D, s, a, G.pathTo(reach, c, r));
-    const warn = th.map(x => `${x.o.name} (${x.kind === 'spearwall' ? 'spearwall, ' : ''}${x.chance}% to hit)`).join(', ');
-    log(`Move costs ${reach.get(k).ap} AP and ${reach.get(k).fat} fatigue.${th.length ? ` ⚠ ${th.length === 1 ? 'An attack' : th.length + ' attacks'} of opportunity: ${warn}.` : ''} Tap again to march.`);
+  // Second tap on the same hex, or on the hex where a longer route stops this turn: go.
+  if (plan && (k === plan.k || (plan.go && k === key(...plan.path[plan.go - 1])))) {
+    if (!plan.go) return;
+    const path = plan.path.slice(0, plan.go);
+    plan = null;
+    act(G.resolveMove(D, s, a, path));
     return;
   }
-  const path = G.pathTo(reach, c, r);
-  plan = null;
-  act(G.resolveMove(D, s, a, path));
+  const route = who === a ? null : G.routeTo(D, s, a, c, r);
+  plan = route && { k, ...route };
+  render();
+  if (!plan) { if (who !== a) log('No way through to there.'); return; }
+  const { path, go, ap, fat, turns } = plan, far = go < path.length;
+  if (!go) { log(`About ${turns - 1} more turn${turns > 2 ? 's' : ''} away. ${a.name} can't take the first step this turn.`); return; }
+  const th = G.threatsOnPath(D, s, a, path.slice(0, go));
+  const warn = th.map(x => `${x.o.name} (${x.kind === 'spearwall' ? 'spearwall, ' : ''}${x.chance}% to hit)`).join(', ');
+  log(`${far ? `About ${turns} turns away. This turn: ${go} hex${go > 1 ? 'es' : ''} for` : 'Move costs'} ${ap} AP and ${fat} fatigue.${th.length ? ` ⚠ ${th.length === 1 ? 'An attack' : th.length + ' attacks'} of opportunity: ${warn}.` : ''} Tap again to march.`);
 }
 
 function showResult() {
