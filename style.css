@@ -353,23 +353,31 @@ img.ico{display:block;object-fit:contain}
 .rbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 #worldInfo{margin:2px 0 0;color:var(--mute);font-weight:600}
 .wbtns{display:flex;flex-wrap:wrap;gap:8px}
-#worldWrap{overflow-x:auto;border-radius:10px;background:#123}
-#worldMap{display:block;width:100%;min-width:1000px;height:auto;touch-action:manipulation}
-#worldMap .wh{fill:#fff;fill-opacity:0;stroke:#fff;stroke-opacity:.22;stroke-width:1.5;cursor:pointer}
+#worldWrap{position:relative;overflow:hidden;border-radius:10px;background:#0f3140}
+/* js/battlefield-camera.js pans and zooms the map inside .bf-view. */
+#worldWrap .bf-view{height:max(300px,calc(100dvh - 190px))}
+#worldMap{display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+#worldMap:focus{outline:none}#worldMap:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+#worldMap .wh{fill:#fff;fill-opacity:0;stroke:#fff;stroke-opacity:.2;stroke-width:1;cursor:pointer}
 #worldMap .wh:hover{fill-opacity:.12}
-#worldMap .wfog polygon{fill:#0b1014;fill-opacity:.42;stroke:#0b1014;stroke-opacity:.42;stroke-width:1}
-#worldMap .wroute{fill:none;stroke:#f6d77a;stroke-width:6;stroke-dasharray:12 9;stroke-linecap:round}
+#worldMap .wfog{fill-rule:evenodd;fill:#0b1014;fill-opacity:.36}
+#worldMap .wname{fill:#fff3d6;font:700 17px Cinzel,serif;stroke:#1a120a;stroke-width:4;stroke-linejoin:round;paint-order:stroke}
+#worldMap .wname.home{font-size:21px}#worldMap .wname.mark{font-size:14px;fill:#e6d3f5}
+#worldMap .wregion{fill:#fff3d6;fill-opacity:.85;font:700 40px Cinzel,serif;letter-spacing:.5em;text-anchor:middle;text-transform:uppercase;stroke:#10261a;stroke-opacity:.6;stroke-width:5;paint-order:stroke}
+#worldMap .wscale path{fill:none;stroke:#fff3d6;stroke-width:3}
+#worldMap .wscale text{fill:#fff3d6;font:700 16px "Alegreya Sans",sans-serif;text-anchor:middle;stroke:#0b2230;stroke-width:4;paint-order:stroke}
+#worldMap .wroute{fill:none;stroke:#f6d77a;stroke-width:5;stroke-dasharray:9 8;stroke-linecap:round}
 #worldMap .wdest{fill:#f6d77a;fill-opacity:.35;stroke:#f6d77a;stroke-width:3}
 #worldMap .wtag{fill:#111;fill-opacity:.85}
 #worldMap .wtagt{fill:#f6d77a;font:800 18px "Alegreya Sans",sans-serif;text-anchor:middle}
 #worldMap .wfig image{image-rendering:pixelated}
 #worldMap .lair circle{fill:#111;fill-opacity:.8;stroke:#d9a521;stroke-width:2}
 #worldMap .lair path{fill:#d9a521}
-#worldMap .lair text{fill:#fff;font:700 16px "Alegreya Sans",sans-serif;text-anchor:middle;stroke:#111;stroke-width:4;paint-order:stroke}
+#worldMap .lair text{fill:#fff;font:700 13px "Alegreya Sans",sans-serif;text-anchor:middle;stroke:#111;stroke-width:4;paint-order:stroke}
 #worldMap .party>circle{fill-opacity:.75;stroke:#fff;stroke-width:2.5}
 #worldMap .party.chase>circle{stroke:#ff4d3d;stroke-width:4;animation:pulse 1.2s infinite}
 #worldMap .party .cnt circle{fill:#c0392b;stroke:#fff;stroke-width:2}
-#worldMap .party .cnt text{fill:#fff;font:800 15px "Alegreya Sans",sans-serif;text-anchor:middle}
+#worldMap .party .cnt text{fill:#fff;font:800 13px "Alegreya Sans",sans-serif;text-anchor:middle}
 #worldMap .me circle{fill:#c0392b;fill-opacity:.55;stroke:#f6d77a;stroke-width:4}
 #worldLog{margin:8px 2px 0;font-weight:500;min-height:3em}
 #worldPrompt{position:absolute;inset:0;background:#000a;display:grid;place-items:center;border-radius:14px}
@@ -395,7 +403,7 @@ p.warn{margin:0 0 10px;padding:6px 10px;border-radius:8px;background:light-dark(
 #worldPrompt h2{font:700 32px/1.05 Cinzel,serif;margin:0 0 8px}
 #worldPrompt button{width:100%}
 @media(prefers-reduced-motion:reduce){#worldMap .party.chase>circle{animation:none}}
-@media(max-width:860px){.wcard{padding:0 0 10px}.whead{border-radius:0;border-width:0 0 2px;padding:8px 10px}.whead h2{font-size:17px}.wbtns{gap:6px}.wbtns button{padding:0 10px;min-height:40px;font-size:15px}#worldWrap{border-width:2px 0}#worldLog,#worldJob{margin-left:10px;margin-right:10px}
+@media(max-width:860px){.wcard{padding:0 0 10px}.whead{border-radius:0;border-width:0 0 2px;padding:8px 10px}.whead h2{font-size:17px}.wbtns{gap:6px}.wbtns button{padding:0 10px;min-height:40px;font-size:15px}#worldWrap{border-width:2px 0;border-radius:0}#worldWrap .bf-view{height:max(300px,calc(100dvh - 275px))}#worldLog,#worldJob{margin-left:10px;margin-right:10px}
   #town{padding:0}#town .tcard{border-radius:0;border-width:0;min-height:100%}.thead{padding:12px 12px 8px}.thead h2{font-size:24px}#townText{font-size:15px}#townInfo{padding:8px 12px;font-size:15px}#townBody{grid-template-columns:minmax(0,1fr);padding:10px 10px 16px;gap:10px}.tsec.board{grid-row:auto}.trow{flex-wrap:wrap}}
 .recruits.draft{margin-top:4px}
 .recruit.named{border-style:solid;border-color:#c9a46a}

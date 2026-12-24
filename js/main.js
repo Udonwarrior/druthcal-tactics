@@ -1156,9 +1156,12 @@ armTwice('wNew', 'New game', 'Tap again: start over', endCampaign);
 const onMap = () => !!(camp && !camp.over && camp.world && D.world);
 const canTrade = () => !onMap() || !!W.inTown(D, camp.world);
 const BAND_RING = { hobgoblins: '#3d5a80', sellswords: '#8a8378', wolves: '#2b2b2b', beasts: '#7a4f2a' };
-let wPlan = null, wBusy = false, wMsg = '', wPending = null;
+let wOpened = false, wPlan = null, wBusy = false, wMsg = '', wPending = null;
 const WS = () => D.world.hex;
-const wPix = (c, r) => toPixel(c, r, WS());
+const wPix = (c, r) => { const [x, y] = toPixel(c, r, WS()), [ox, oy] = D.world.origin || [0, 0]; return [x + ox, y + oy]; };
+const WT = 30;   // size of the figures on the map: bigger than a hex, so they read at phone size
+const worldCamera = createBattlefieldCamera($('worldMap'), $('worldWrap'), { name: 'Map view', tags: false, maxScale: 2.2,
+  label: 'World map of the land around Dunmarrow.', help: 'Pinch or scroll to zoom · drag to pan · tap a hex to travel' });
 const wSay = t => { wMsg = t; $('worldLog').textContent = t; };
 const partyName = p => `${B.bandNoun(D, p.band)} (${p.lineup.length})`;
 const cap = t => t[0].toUpperCase() + t.slice(1);
@@ -1177,9 +1180,13 @@ function openWorld() {
   drawWorld();
   const live = campBattleLive();
   wSay(live ? 'A battle is under way. Finish it, or flee, before moving on.' : wMsg || `${W.clock(camp.world)}. Tap a hex to see the route, then tap it again to travel.`);
-  // On a phone the map is wider than the screen: bring the company into view.
-  const wrap = $('worldWrap'), [x] = wPix(...camp.world.pos), svg = $('worldMap');
-  requestAnimationFrame(() => { wrap.scrollLeft = x / D.world.width * svg.clientWidth - wrap.clientWidth / 2; });
+  // First time: open close enough to tap a hex, on the company. After that the player's own zoom is kept.
+  const at = wPix(...camp.world.pos);
+  if (wOpened) { worldCamera.resize(); worldCamera.reveal(...at); return; }
+  const view = document.querySelector('#worldWrap .bf-view'), Wd = D.world;
+  worldCamera.setBounds({ x: 0, y: 0, w: Wd.width, h: Wd.height }, 'world');
+  worldCamera.openAt(...at, Math.max(view.clientWidth / Wd.width, view.clientHeight / Wd.height, 0.9));
+  wOpened = true;
 }
 const closeWorld = () => { $('world').hidden = true; };
 
@@ -1194,41 +1201,54 @@ function drawWorld() {
   $('wWait').disabled = $('wTown').disabled = $('wQuick').disabled = wBusy || live;
   const job = J.active(camp);
   $('worldJob').hidden = !job; $('worldJob').textContent = job ? J.status(D, camp) : '';
-  const sight = W.sight(D, w), rt = !live && !wBusy ? W.routes(D, w) : new Map();
-  let hexes = '', fog = '', marks = '', plan = '';
+  const sight = W.sight(D, w), tk = WT, rt = !live && !wBusy ? W.routes(D, w) : new Map();
+  let hexes = '', fog = `M0 0H${Wd.width}V${Wd.height}H0Z`, marks = '', plan = '';
+  const M = $('worldMap'), fresh = !$('wHexes');
   for (let c = 0; c < Wd.cols; c++) for (let r = 0; r < Wd.rows; r++) {
     const [x, y] = wPix(c, r), pts = corners(x, y, sz);
-    if (distance(c, r, w.pos[0], w.pos[1]) > sight) fog += `<polygon points="${pts}"/>`;
-    if (W.passable(D, c, r) || W.landmarkAt(D, c, r)) hexes += `<polygon class="wh" data-k="${c},${r}" points="${pts}"/>`;
+    if (distance(c, r, w.pos[0], w.pos[1]) <= sight) fog += `M${pts.replaceAll(' ', 'L')}Z`;
+    if (fresh && (W.passable(D, c, r) || W.landmarkAt(D, c, r))) hexes += `<polygon class="wh" data-k="${c},${r}" points="${pts}"/>`;
   }
   for (const l of Wd.lairs) {
     const [x, y] = wPix(l.c, l.r);
     // Lair marks sit at the hex's lower edge, so a party standing on its lair doesn't hide the name.
-    marks += `<g class="lair"><circle cx="${x - 24}" cy="${y + 20}" r="11"/><path d="M${x - 29} ${y + 25}L${x - 24} ${y + 14}L${x - 19} ${y + 25}Z"/><text x="${x}" y="${y + sz + 16}">${esc(l.name)}</text></g>`;
+    marks += `<g class="lair"><circle cx="${x}" cy="${y + 13}" r="9"/><path d="M${x - 5} ${y + 17}L${x} ${y + 8}L${x + 5} ${y + 17}Z"/><text x="${x}" y="${y + sz + 12}">${esc(l.name)}</text></g>`;
   }
   // The contract's goal: the town to reach (escort, or a bounty to collect) gets a gold ring; the bounty's party is
   // always shown, even out of sight, since the town says where it roams.
   const goalTown = job && (job.type === 'escort' ? job.dest : job.state === 'done' ? job.town : null);
-  if (goalTown) { const t = Wd.towns.find(x => x.id === goalTown), [x, y] = wPix(t.c, t.r); marks += `<circle class="wgoal" cx="${x}" cy="${y}" r="${sz * 0.95}"/>`; }
+  if (goalTown) { const t = Wd.towns.find(x => x.id === goalTown), [x, y] = wPix(t.c, t.r); marks += `<circle class="wgoal" cx="${x}" cy="${y}" r="${tk * 0.95}"/>`; }
   const bounty = job?.type === 'hunt' && job.state === 'active' ? w.parties.find(p => p.id === job.party) : null;
   const shown = W.visibleParties(D, w);
   if (bounty && !shown.includes(bounty)) shown.push(bounty);
   for (const p of shown) {
     const [x, y] = wPix(p.c, p.r), lead = tpl(p.lineup[0]), mood = W.attitude(D, w, p, K.active(camp).length);
-    if (p === bounty) marks += `<circle class="wgoal" cx="${x}" cy="${y}" r="${sz * 0.95}"/><text class="wbounty" x="${x}" y="${y - sz - 8}">Bounty</text>`;
-    marks += `<g class="party ${mood}"><circle cx="${x}" cy="${y}" r="${sz * 0.78}" fill="${BAND_RING[p.band] || '#333'}"/>` +
-      (lead.sprite ? wFigure(lead.sprite, lead.cell || 48, x, y, sz * 1.5) : '') +
-      `<g class="cnt"><circle cx="${x + sz * 0.62}" cy="${y - sz * 0.55}" r="12"/><text x="${x + sz * 0.62}" y="${y - sz * 0.55 + 5}">${p.lineup.length}</text></g></g>`;
+    if (p === bounty) marks += `<circle class="wgoal" cx="${x}" cy="${y}" r="${tk * 0.95}"/><text class="wbounty" x="${x}" y="${y - tk - 8}">Bounty</text>`;
+    marks += `<g class="party ${mood}"><circle cx="${x}" cy="${y}" r="${tk * 0.78}" fill="${BAND_RING[p.band] || '#333'}"/>` +
+      (lead.sprite ? wFigure(lead.sprite, lead.cell || 48, x, y, tk * 1.5) : '') +
+      `<g class="cnt"><circle cx="${x + tk * 0.66}" cy="${y - tk * 0.6}" r="10"/><text x="${x + tk * 0.66}" y="${y - tk * 0.6 + 4.5}">${p.lineup.length}</text></g></g>`;
   }
   const lead = K.active(camp)[0] || K.living(camp)[0], hero = lead ? K.baseOf(D, lead) : {}, [px, py] = wPix(...w.pos);
-  marks += `<g class="me"><circle cx="${px}" cy="${py}" r="${sz * 0.8}"/>${hero.sprite ? wFigure(hero.sprite, hero.cell || 48, px, py, sz * 1.6) : ''}</g>`;
+  marks += `<g class="me"><circle cx="${px}" cy="${py}" r="${tk * 0.8}"/>${hero.sprite ? wFigure(hero.sprite, hero.cell || 48, px, py, tk * 1.6) : ''}</g>`;
   if (wPlan && rt.has(wPlan)) {
     const n = rt.get(wPlan), path = [w.pos, ...W.routeTo(rt, n.c, n.r)], [x, y] = wPix(n.c, n.r);
-    plan = `<polyline class="wroute" points="${path.map(([c, r]) => wPix(c, r).join(',')).join(' ')}"/><polygon class="wdest" points="${corners(x, y, sz - 3)}"/>
-      <rect x="${x - 46}" y="${y - sz - 30}" width="92" height="28" rx="8" class="wtag"/><text class="wtagt" x="${x}" y="${y - sz - 10}">${esc(hrs(n.hours))}</text>`;
+    plan = `<polyline class="wroute" points="${path.map(([c, r]) => wPix(c, r).join(',')).join(' ')}"/><polygon class="wdest" points="${corners(x, y, sz - 2)}"/>
+      <rect x="${x - 46}" y="${y - sz - 32}" width="92" height="28" rx="8" class="wtag"/><text class="wtagt" x="${x}" y="${y - sz - 12}">${esc(hrs(n.hours))}</text>`;
   }
-  $('worldMap').innerHTML = `<image href="${esc(Wd.image)}" width="${Wd.width}" height="${Wd.height}"/>
-    <g id="wHexes">${hexes}</g><g class="wfog" pointer-events="none">${fog}</g><g pointer-events="none">${plan}</g><g pointer-events="none">${marks}</g>`;
+  // The picture, hexes and names never change, so they are drawn once; the rest is redrawn every step.
+  if (fresh) M.innerHTML = `<image href="${esc(Wd.image)}" width="${Wd.width}" height="${Wd.height}"/><g id="wHexes">${hexes}</g>
+    <path id="wFog" class="wfog" pointer-events="none"/><g pointer-events="none">${worldNames()}</g><g id="wPlanG" pointer-events="none"></g><g id="wMarks" pointer-events="none"></g>`;
+  $('wFog').setAttribute('d', fog);   // the whole map with the hexes in sight cut out
+  $('wPlanG').innerHTML = plan; $('wMarks').innerHTML = marks;
+}
+
+// Town and landmark names (the painted map has none), and a bar showing a day's travel by road.
+function worldNames() {
+  const Wd = D.world, name = (t, cls) => { const [x, y] = wPix(t.c, t.r), [dx, dy, anchor] = t.label || [0, 40]; return `<text class="wname ${cls}" x="${x + dx}" y="${y + dy}" text-anchor="${anchor || 'middle'}">${esc(t.name)}</text>`; };
+  const { x, y, w, text } = Wd.scaleBar;
+  return Wd.towns.map(t => name(t, t.id === Wd.start ? 'home' : '')).join('') + Wd.landmarks.map(t => name(t, 'mark')).join('') +
+    Wd.regions.map(t => `<text class="wregion" x="${t.x}" y="${t.y}">${esc(t.name)}</text>`).join('') +
+    `<g class="wscale"><path d="M${x} ${y - 8}V${y}H${x + w}V${y - 8}"/><text x="${x + w / 2}" y="${y - 12}">${esc(text)}</text></g>`;
 }
 
 $('worldMap').addEventListener('click', e => {
@@ -1274,7 +1294,8 @@ async function travel(destKey, targetId) {
     w.pos = [c, r];
     const ev = W.passTime(D, w, W.stepHours(D, c, r), squad());
     timePassed();
-    drawWorld(); await wait(170);
+    drawWorld(); worldCamera.reveal(...wPix(c, r));
+    await wait(90 + 14 * W.stepHours(D, c, r));   // slow ground looks slow: about 0.17 s for a road hex, 0.3 s in jungle
     const hit = ev.find(e => e.type === 'contact');
     if (hit) { wBusy = false; ambush(hit.party); return; }
     const seen = ev.filter(e => e.type === 'seen');

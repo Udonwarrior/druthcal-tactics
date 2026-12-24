@@ -29,8 +29,8 @@
   "upkeep": { "heroWage": 5, "recruitWageDiv": 10, "levelPct": 10, "foodPerHero": 1, "foodPrice": 1, "startFood": 50,
               "stockDays": 10, "desertAfter": 3, "troubledMorale": 2 },
   "contracts": { "perTown": 2, "refreshDays": 3, "advance": [0, 25, 50], "advanceCut": 0.2, "failCooldownDays": 6,
-                 "hunt": { "base": 40, "perEnemy": 35, "days": 5, "maxLairDist": 8 },
-                 "escort": { "base": 60, "perHour": 1.6, "maxHours": 110, "slack": 1.5, "extraHours": 24, "raiderExtra": [0, 1], "raiderAt": [0.4, 0.6], "raiderBands": ["sellswords", "hobgoblins"] } },
+                 "hunt": { "base": 110, "perEnemy": 35, "days": 6, "maxLairDist": 10 },
+                 "escort": { "base": 60, "perHour": 2.2, "minHours": 24, "maxHours": 150, "slack": 1.5, "extraHours": 24, "raiderExtra": [0, 1], "raiderAt": [0.4, 0.6], "raiderBands": ["sellswords", "hobgoblins"] } },
   "loot": { "rollsOnWin": [1, 3], "dropChance": 0.75 },
   "enemyCount": [[4, 7], [4, 7], [4, 7], [5, 8], [5, 8], [5, 8], [6, 9]],
   "scaling": {

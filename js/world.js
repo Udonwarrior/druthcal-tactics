@@ -79,8 +79,34 @@ export function spawn(D, w, lair, rand) {
 
 export function newWorld(D, rand = Math.random) {
   const home = W(D).towns.find(t => t.id === W(D).start);
-  const w = { v: 1, hour: W(D).startHour, pos: [home.c, home.r], parties: [], nextId: 1, spawned: {}, restockDay: 1, visited: [home.id] };
+  const w = { v: 2, hour: W(D).startHour, pos: [home.c, home.r], parties: [], nextId: 1, spawned: {}, restockDay: 1, visited: [home.id] };
   for (const l of W(D).lairs) { spawn(D, w, l, rand); w.spawned[l.id] = 1; }
+  return w;
+}
+
+// Saves from the first map (v 1, a 30 x 12 grid): its hexes mean nothing on the map drawn to scale. The company goes to
+// the town it was in or nearest to, every party back to its lair, and a contract gets time for the new distances.
+const V1_TOWNS = { dunmarrow: [9, 6], blackbriar: [9, 5], briarglen: [9, 2], willowford: [4, 7], eastmere: [17, 6], alderbridge: [17, 0] };
+export function toScaleMap(D, w) {
+  if (w.v !== 1) return w;
+  const byId = id => W(D).towns.find(t => t.id === id);
+  const near = Object.entries(V1_TOWNS).sort((a, b) => distance(...a[1], ...w.pos) - distance(...b[1], ...w.pos))[0][0];
+  w.v = 2;
+  w.pos = [byId(near).c, byId(near).r];
+  for (const p of w.parties) {
+    const l = W(D).lairs.find(x => x.id === p.lair) || W(D).lairs[0];
+    p.c = l.c; p.r = l.r; p.target = null; p.budget = 0;
+  }
+  w.offers = {};
+  const job = w.contract;
+  if (job?.state === 'active') {
+    const way = job.type === 'escort' ? routeTo(routes(D, w), byId(job.dest).c, byId(job.dest).r) : [];
+    const hours = way.reduce((n, [c, r]) => n + stepHours(D, c, r), 0);
+    job.due = Math.max(job.due + 48, w.hour + Math.ceil(hours * D.campaign.contracts.escort.slack + D.campaign.contracts.escort.extraHours));
+    // The wagon's raiders wait on the road again, about halfway.
+    const raiders = w.parties.find(p => p.id === job.raiders), spot = way.length > 2 && way[Math.floor(way.length / 2)];
+    if (raiders && spot && !townAt(D, ...spot)) { [raiders.c, raiders.r] = spot; raiders.target = [...spot]; }
+  }
   return w;
 }
 

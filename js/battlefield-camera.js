@@ -17,22 +17,24 @@ export function clampPan(vw, vh, b, k, sx, tx, ty) {
 // Change scale from k to k2 keeping the view point (ax, ay) over the same spot of the board.
 export const zoomPan = (k, k2, ax, ay, tx, ty) => ({ tx: ax - (ax - tx) * k2 / k, ty: ay - (ay - ty) * k2 / k });
 
-export function createBattlefieldCamera(svg, wrap) {
+// opts (the world map uses them): label and help texts, tags: false for no labels button, maxScale: how many CSS px per
+// board unit the closest zoom may reach (default: MAX_ZOOM times the whole-board view).
+export function createBattlefieldCamera(svg, wrap, opts = {}) {
   const view = document.createElement('div'), pan = document.createElement('div');
   view.className = 'bf-view'; pan.className = 'bf-pan';
   svg.replaceWith(view); pan.append(svg); view.append(pan);
   const controls = document.createElement('div');
   controls.className = 'battle-camera';
   controls.setAttribute('role', 'group');
-  controls.setAttribute('aria-label', 'Battlefield camera');
+  controls.setAttribute('aria-label', opts.name || 'Battlefield camera');
   controls.innerHTML = '<button type="button" data-camera="out" aria-label="Zoom out" title="Zoom out (minus)">−</button>' +
     '<output aria-label="Battlefield zoom">100%</output>' +
     '<button type="button" data-camera="in" aria-label="Zoom in" title="Zoom in (plus)">+</button>' +
-    '<button type="button" data-camera="fit" title="Show the whole battlefield (0)">Fit</button>';
+    '<button type="button" data-camera="fit" title="Show the whole map (0)">Fit</button>';
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = 'camera-toggle';
-  toggle.setAttribute('aria-label', 'Battlefield view controls');
+  toggle.setAttribute('aria-label', 'View controls');
   toggle.innerHTML = '<svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5M5 8h6M8 5v6"/></svg>';
   controls.prepend(toggle);
   const names = document.createElement('button');
@@ -41,7 +43,7 @@ export function createBattlefieldCamera(svg, wrap) {
   names.setAttribute('aria-label', 'Show unit labels');
   names.setAttribute('aria-pressed', 'true');
   names.onclick = () => names.setAttribute('aria-pressed', String(!wrap.classList.toggle('no-tags')));
-  controls.append(names);
+  if (opts.tags !== false) controls.append(names);
   if (document.fullscreenEnabled) {
     const full = document.createElement('button');
     full.type = 'button';
@@ -74,11 +76,11 @@ export function createBattlefieldCamera(svg, wrap) {
   });
   const help = document.createElement('p');
   help.className = 'battle-camera-help';
-  help.textContent = 'Pinch or scroll to zoom · drag to pan · tap a hex to play';
+  help.textContent = opts.help || 'Pinch or scroll to zoom · drag to pan · tap a hex to play';
   wrap.append(controls, help);
   setTimeout(() => help.hidden = true, 5500);
   svg.setAttribute('tabindex', '0');
-  svg.setAttribute('aria-label', 'Hex battlefield. Scroll or pinch to zoom, drag to pan. Plus and minus zoom; 0 fits the map.');
+  svg.setAttribute('aria-label', (opts.label || 'Hex battlefield.') + ' Scroll or pinch to zoom, drag to pan. Plus and minus zoom; 0 fits the map.');
 
   // b: bounds in board units. k: scale the SVG is drawn at. g: extra scale shown during a pinch or wheel, not yet drawn.
   let b = null, id = null, k = 0, g = 1, tx = 0, ty = 0, vw = 0, vh = 0, sx = 1, fitted = true;
@@ -87,6 +89,7 @@ export function createBattlefieldCamera(svg, wrap) {
   let drag = null, pinch = null, suppressClick = false, suppressTimer = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const k0 = () => fitScale(vw, vh, b, sx), kv = () => k * g;
+  const maxZoom = () => opts.maxScale ? Math.max(1, opts.maxScale / k0()) : MAX_ZOOM;
 
   function measure() {
     vw = view.clientWidth; vh = view.clientHeight;
@@ -101,7 +104,7 @@ export function createBattlefieldCamera(svg, wrap) {
     const z = kv() / k0();
     controls.querySelector('output').value = `${Math.round(z * 100)}%`;
     controls.querySelector('[data-camera="out"]').disabled = controls.querySelector('[data-camera="fit"]').disabled = z <= 1.001;
-    controls.querySelector('[data-camera="in"]').disabled = z >= MAX_ZOOM - .001;
+    controls.querySelector('[data-camera="in"]').disabled = z >= maxZoom() - .001;
     wrap.classList.toggle('can-pan', z > 1.001);
   }
   const schedule = () => { if (!frame) frame = requestAnimationFrame(paint); };
@@ -129,7 +132,7 @@ export function createBattlefieldCamera(svg, wrap) {
     if (!b || !k) return;
     opening = false;
     stopMotion();
-    const lo = k0(), to = clamp(k2, lo, lo * MAX_ZOOM);
+    const lo = k0(), to = clamp(k2, lo, lo * maxZoom());
     ({ tx, ty } = zoomPan(kv(), to, ax, ay, tx, ty));
     fitted = to <= lo * 1.001;
     g = to / k; settle();
@@ -146,7 +149,7 @@ export function createBattlefieldCamera(svg, wrap) {
     if (!focus || !b || !k || pointers.size) return;
     const [x, y] = focus;
     if (opening) {
-      k = Math.min(k0() * MAX_ZOOM, Math.max(k0() * 1.82, vh / b.h));
+      k = Math.min(k0() * maxZoom(), Math.max(k0() * 1.82, vh / b.h));
       g = 1; fitted = false; commit();
     }
     if (fitted) return;
@@ -157,7 +160,7 @@ export function createBattlefieldCamera(svg, wrap) {
   // Layout changed (phone toolbar, rotation, the HUD). A fitted board refits; a zoomed one keeps its scale.
   function resize() {
     if (!b || !measure()) return;
-    k = fitted || !k ? k0() : clamp(kv(), k0(), k0() * MAX_ZOOM); g = 1;
+    k = fitted || !k ? k0() : clamp(kv(), k0(), k0() * maxZoom()); g = 1;
     commit();
   }
   new ResizeObserver(() => resize()).observe(view);
@@ -211,7 +214,7 @@ export function createBattlefieldCamera(svg, wrap) {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && pointers.size >= 2) {
       const [p, q] = [...pointers.values()], [mx, my] = local((p.x + q.x) / 2, (p.y + q.y) / 2);
-      const lo = k0(), to = clamp(pinch.k * Math.hypot(p.x - q.x, p.y - q.y) / pinch.d, lo, lo * MAX_ZOOM);
+      const lo = k0(), to = clamp(pinch.k * Math.hypot(p.x - q.x, p.y - q.y) / pinch.d, lo, lo * maxZoom());
       // The board point first under the fingers' midpoint stays under it as they spread and move.
       tx = mx - (pinch.mx - pinch.tx) * to / pinch.k; ty = my - (pinch.my - pinch.ty) * to / pinch.k;
       g = to / k; fitted = to <= lo * 1.001; settle(); schedule();
@@ -276,9 +279,17 @@ export function createBattlefieldCamera(svg, wrap) {
       wrap.classList.remove('panning'); stopMotion(); g = 1;
       if (!measure()) { fitted = true; return; }     // hidden for now: resize() fits it once it has a size
       if (!same) { fit(); opening = matchMedia('(max-width: 860px) and (orientation: portrait)').matches; return; }
-      k = clamp(k, k0(), k0() * MAX_ZOOM); commit();
+      k = clamp(k, k0(), k0() * maxZoom()); commit();
     },
     resize,
+    // Open on board point (x, y) at scale k2 (CSS px per board unit), without gliding there.
+    openAt(x, y, k2) {
+      if (!b || !measure()) return;
+      stopMotion(); opening = false;
+      k = clamp(k2, k0(), k0() * maxZoom()); g = 1; fitted = k <= k0() * 1.001;
+      tx = vw / 2 - (x - b.x) * k * sx; ty = vh / 2 - (y - b.y) * k;
+      commit();
+    },
     // Height over width of the board as drawn, so the page can size the view to it.
     aspect() { if (!b) return .75; measure(); return b.h / (b.w * sx); },
     // Bring board point (x, y) into view when zoomed in, gliding there. Used to follow whoever's turn it is.

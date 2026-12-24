@@ -1,5 +1,5 @@
 import { rng, pickBand, rollLineup } from './bands.js';
-import { newWorld, day } from './world.js';
+import { newWorld, day, toScaleMap } from './world.js';
 
 // Campaign: a persistent roster that carries XP, level boosts, injuries and gear between battles.
 // Pure functions on plain JSON, so the state can live in localStorage.
@@ -125,6 +125,8 @@ export function migrate(camp, D) {
   if (D && camp.gold === undefined) { camp.gold = D.campaign.gold.start; restock(D, camp); }
   // Campaigns from before the world map start on it at Dunmarrow.
   if (D?.world && !camp.world) camp.world = newWorld(D);
+  // Campaigns from before the map was redrawn to scale (2026-12-24) move onto its hexes.
+  if (D?.world) toScaleMap(D, camp.world);
   // Campaigns from before wages and food: a full larder, and pay starts from today.
   if (D?.world && camp.food === undefined) startUpkeep(D, camp);
   // Saves from before helmets were their own slot: armour then covered the head too, so each hero

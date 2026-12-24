@@ -1,39 +1,54 @@
-# Builds data/world.json for the world map: the hand-drawn terrain grid over Tim's regional map
-# (assets/world/region.jpg, 1846 x 852), plus roads and the river traced as polylines in image pixels.
+# Builds data/world.json for the world map: the terrain grid over Tim's regional map (assets/world/region.webp, painted
+# to scale), plus roads and the river traced as polylines. All positions are in map units, 1536 x 1024; the picture
+# is twice that size so it stays sharp when zoomed in.
 # Run: python3 tools/world-build.py   (then python3 tools/world-build.py --preview /tmp/world.png to check by eye)
 import json, math, sys
-S, COLS, ROWS, R3 = 40, 30, 12, math.sqrt(3)
-center = lambda c, r: (S * 1.5 * c + S, R3 * S * (r + 0.5 * (c & 1)) + R3 * S / 2)
+WIDTH, HEIGHT = 1536, 1024
+S, COLS, ROWS, R3 = 24, 42, 24, math.sqrt(3)
+ORIGIN = (6, -8)   # shifts the grid so the towns sit close to the middle of their hexes
+center = lambda c, r: (S * 1.5 * c + S + ORIGIN[0], R3 * S * (r + 0.5 * (c & 1)) + R3 * S / 2 + ORIGIN[1])
 # M mountains, ~ sea (both impassable), h hills, f forest, j jungle (Seluva), . plains and fields,
 # T town, H landmark. Rows are hex rows of the odd-q layout (odd columns sit half a hex lower).
 GRID = [
- "MMMMMMh~~~~~~~~~.T~~~~~~~~~~~~",
- "MMMMMMhf.f~f~~~~.~~~~~~~~~~~~~",
- "MMMMMhfffTfffhfh.M~~~~~~~~~~~~",
- "MMMMhffffffffMMMMMMh~~~~~~~~~~",
- "MMMMhfffffffffMMMMMhff~~~~~~~~",
- "MMMhfffffTff..ffhfh.f...~~~~~~",
- "MMMhf.f.fT......fT.....~~~~~~~",
- "MMMhT...........f.....~~~~~~~~",
- "MMMMhffhMh.f.ffffHfff..~~~~~~~",
- "MMMMhffhhfffffffffff.~~~~~~~~~",
- "MMMMhfjjjjjjjjjjjjjjj~~~~~~~~~",
- "MMMMMhjjjjjjjjjjjjjjj~~~~~~~~~",
+ "MMMMMMMMMh..~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+ "MMMMMMMMMh..~~~~~~~~~~~~~~~~~~~~~.~~~~~~~~",
+ "MMMMMMMMMh..~~~~~~~~~~~~~~~~~~~~.T~~~~~~~~",
+ "MMMMMMMMMh....~~~.~~~.~.~.~.~.~...~~~~~~~~",
+ "MMMMMMMMMh.fff.....f...............~~~~~~~",
+ "MMMMMMMMh..ffff.....f......h.......~~~~~~~",
+ "MMMMMMMhh..ff...T..f...hhhhMhhhh.f..~~~~~~",
+ "MMMMMMMh.fffff...fffff.hMMMMMMMMhff.~~~~~~",
+ "MMMMMMMh.ffffff..ffffhhMMMMMMMMMhff.~~~~~~",
+ "MMMMMhh..ffffff...fffhMMMMMMMMMMh...~~~~~~",
+ "MMMMMh...ffffff....fffhhMhMhMhMhhf..~~~~~~",
+ "MMMMh.....fffff...fffff.h.h.h.hfff...~~~~~",
+ "MMMMh....fffff....f.f................~~~~~",
+ "MMMMh.....f.f...T........T...........~~~~~",
+ "MMMMh..T........T..............f...~~~~~~~",
+ "MMMMhh........................f....~~~~~~~",
+ "MMMMMh.......h......................~~~~~~",
+ "MMMMMMhfff..hHh........H....ffff....~~~~~~",
+ "MMMMMMhffff.hhhf.f.fffff.f..fff....~~~~~~~",
+ "MMMMMMh.f.....fffffffffff.f......~~~~~~~~~",
+ "MMMMMMjjjjjjjj.j.j.jfjjjjjjjjjjjjj~~~~~~~~",
+ "MMMMMjjjjjjjjjjjjjjjjjjjjjjjjjjjjj~~~~~~~~",
+ "MMMMMjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj~~~~~~~",
+ "MMMMMMjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj~~~~~~",
 ]
 ROADS = [
-  [[290, 515], [360, 520], [420, 515], [480, 505], [580, 488]],                                   # Willowford - Dunmarrow
-  [[600, 495], [700, 500], [780, 495], [860, 485], [940, 490], [1050, 490], [1120, 505], [1200, 515]],  # Dunmarrow - Eastmere - coast
-  [[580, 485], [578, 450], [575, 415], [570, 370], [585, 310], [595, 265], [580, 215]],           # Dunmarrow - Blackbriar - Briar Glen
-  [[600, 255], [680, 212], [760, 195], [860, 180], [940, 165], [990, 135], [1000, 95], [1060, 70]],  # Briar Glen - Alderbridge
-  [[585, 500], [595, 560], [612, 600], [650, 622], [720, 632], [800, 630], [880, 612], [960, 600], [1060, 615]],  # Dunmarrow - South Bridge - Harrowdeep
+  [[610, 590], [589, 584], [560, 577], [530, 574], [503, 579], [477, 589], [450, 598], [423, 608], [397, 617], [370, 622], [341, 618], [312, 610], [292, 604]],  # Dunmarrow - Willowford
+  [[610, 590], [631, 583], [660, 574], [690, 569], [717, 574], [743, 583], [770, 592], [797, 601], [824, 610], [850, 615], [879, 610], [907, 601], [927, 594]],  # Dunmarrow - Eastmere
+  [[610, 590], [609, 578], [609, 561], [608, 549]],  # Dunmarrow - Blackbriar
+  [[608, 549], [600, 525], [589, 490], [585, 455], [592, 423], [606, 391], [613, 360], [609, 327], [598, 295], [590, 272]],  # Blackbriar - Briar Glen
+  [[590, 272], [618, 259], [658, 241], [700, 227], [742, 223], [786, 224], [830, 223], [874, 218], [917, 212], [960, 207], [1002, 207], [1043, 209], [1080, 208], [1110, 195], [1146, 170], [1182, 145], [1200, 118]],  # Briar Glen - Alderbridge (last bend cut a little, so the hexes don't zigzag)
+  [[610, 590], [609, 611], [608, 641], [612, 668], [622, 687], [638, 702], [655, 715], [675, 725], [698, 732], [720, 738], [742, 742], [764, 744], [785, 745], [806, 746], [826, 747], [840, 748]],  # Dunmarrow - Harrowdeep House
+  [[927, 594], [948, 598], [979, 603], [1010, 606], [1040, 604], [1070, 599], [1100, 596], [1130, 598], [1160, 601], [1180, 604]],  # Eastmere - coast
 ]
-RIVER = [[330, 250], [360, 300], [310, 350], [260, 390], [230, 440], [220, 500], [240, 540], [300, 552], [360, 552],
-         [420, 560], [480, 556], [540, 546], [600, 556], [660, 540], [720, 526], [780, 520], [840, 530], [900, 545],
-         [960, 540], [1020, 540], [1080, 530], [1140, 540], [1200, 555], [1260, 562], [1300, 552], [1345, 540]]  # to the bay
+RIVER = [[255, 150], [270, 164], [291, 184], [310, 205], [327, 223], [343, 242], [352, 262], [350, 284], [341, 307], [330, 330], [319, 352], [307, 374], [292, 395], [272, 413], [250, 431], [232, 450], [219, 474], [211, 499], [205, 525], [203, 551], [203, 577], [208, 600], [216, 620], [229, 638], [245, 652], [266, 661], [292, 666], [320, 668], [351, 665], [386, 659], [420, 655], [454, 657], [487, 660], [520, 662], [551, 659], [581, 655], [612, 650], [645, 646], [678, 641], [710, 640], [740, 644], [770, 650], [800, 655], [833, 658], [866, 660], [900, 660], [933, 656], [967, 651], [1000, 648], [1033, 652], [1067, 659], [1100, 664], [1133, 662], [1167, 658], [1200, 655], [1237, 655], [1274, 657], [1300, 658]]  # from the western mountains to the sea
 # Tim (2026-12-20): the river can't be crossed; going south means going through Dunmarrow, over the south bridge.
 # The river is a line between hexes: a step whose centre-to-centre line crosses it is blocked, except at a bridge.
-BRIDGES = [(597, 556)]
-BRIDGE_REACH = 45
+BRIDGES = [(612, 650)]
+BRIDGE_REACH = 22
 
 def hexes_on(poly):
     out = []
@@ -76,13 +91,14 @@ BLOCKED = river_edges(BRIDGES)
 blocked = lambda a, b: (min(a, b), max(a, b)) in BLOCKED
 
 # ---------- travel time ----------
-# Tim (2026-12-19): from Dunmarrow, Willowford, Briar Glen and Eastmere are each 2 days by wagon. The grid isn't to
-# scale (Briar Glen is 4 hexes away, Eastmere 8), so each of those roads is calibrated to 48 hours, and every other
-# hex takes the time scale of the nearest calibrated road hex. Entering or leaving a town costs TOWN_HOURS.
-BASE = {'.': 4, 'f': 6, 'h': 6, 'j': 8, 'H': 4}          # relative cost, road = 3
-ROAD_BASE, TOWN_HOURS = 3, 2
-LEGS = [('dunmarrow', 'willowford', 48), ('dunmarrow', 'briarglen', 48), ('dunmarrow', 'eastmere', 48),
-        ('briarglen', 'alderbridge', 48)]  # my assumption: about as far on the map as Dunmarrow - Eastmere
+# One scale for the whole map: the picture is painted so that a day by wagon is the same length of road everywhere
+# (165 map units), which makes a road hex about 6 hours. Off the road every hex costs the same for its terrain, wherever
+# it is. Tim's distances (2026-12-20 and 2026-12-22) are the LEGS. Hexes can't follow a road exactly, so each leg's
+# hours are spread over its hexes: 5 to 7 hours each, adding up to exactly what Tim said.
+BASE = {'.': 7, 'f': 10, 'h': 10, 'j': 14, 'H': 7}
+ROAD_HOURS = TOWN_HOURS = 6
+LEGS = [('dunmarrow', 'blackbriar', 6), ('dunmarrow', 'willowford', 48), ('dunmarrow', 'briarglen', 48),
+        ('dunmarrow', 'eastmere', 48), ('briarglen', 'alderbridge', 96), ('dunmarrow', 'harrowdeep', 48)]
 TOWNS = {}  # filled from world below
 def nbrs(c, r):
     for n in nbrs_raw(c, r):
@@ -98,7 +114,7 @@ def dijkstra(cost, start):
         if d > best[cur][0]: continue
         for n in nbrs(*cur):
             h = cost(*n)
-            if h is None or GRID[n[1]][n[0]] == 'H': continue
+            if h is None or GRID[cur[1]][cur[0]] == 'H': continue   # a landmark can end a route, never be passed through
             if n not in best or d + h < best[n][0]: best[n] = (d + h, cur); heapq.heappush(pq, (d + h, n))
     return best
 def path_to(best, dest):
@@ -109,46 +125,48 @@ def base_cost(c, r):
     g = GRID[r][c]
     if g in '~M': return None
     if g == 'T': return TOWN_HOURS
-    if (c, r) in roads: return ROAD_BASE
+    if (c, r) in roads and g != 'H': return ROAD_HOURS
     return BASE[g]
 world = {
-  "image": "assets/world/region.jpg", "width": 1846, "height": 852, "hex": S, "cols": COLS, "rows": ROWS,
+  "image": "assets/world/region.webp", "width": WIDTH, "height": HEIGHT, "hex": S, "origin": list(ORIGIN), "cols": COLS, "rows": ROWS,
   "grid": GRID,
   "terrain": {
-    ".": {"name": "Plains", "hours": 4, "biome": "plains"},
-    "f": {"name": "Forest", "hours": 6, "biome": "forest"},
-    "h": {"name": "Hills", "hours": 6, "biome": "hills"},
-    "j": {"name": "Jungle", "hours": 8, "biome": "jungle"},
-    "T": {"name": "Town", "hours": 3, "biome": "plains"},
-    "H": {"name": "Manor grounds", "hours": 4, "biome": "plains"},
+    ".": {"name": "Plains", "hours": 7, "biome": "plains"},
+    "f": {"name": "Forest", "hours": 10, "biome": "forest"},
+    "h": {"name": "Hills", "hours": 10, "biome": "hills"},
+    "j": {"name": "Jungle", "hours": 14, "biome": "jungle"},
+    "T": {"name": "Town", "hours": 6, "biome": "plains"},
+    "H": {"name": "Manor grounds", "hours": 7, "biome": "plains"},
     "M": {"name": "Mountains", "hours": None},
     "~": {"name": "Sea", "hours": None}
   },
-  "roadHours": 3,
+  "roadHours": 6,
   "roads": [list(h) for h in roads], "river": [list(h) for h in river],
   "riverEdges": [[a[0], a[1], b[0], b[1]] for a, b in sorted(BLOCKED)],
   "towns": [
-    {"id": "dunmarrow", "name": "Dunmarrow", "c": 9, "r": 6, "text": "Quarry and craft town, home of Dunmarrow's Best."},
-    {"id": "blackbriar", "name": "Blackbriar", "c": 9, "r": 5, "text": "Small north-road settlement with an unsavoury name."},
-    {"id": "briarglen", "name": "Briar Glen", "c": 9, "r": 2, "text": "Merchant town and freight hub."},
-    {"id": "willowford", "name": "Willowford", "c": 4, "r": 7, "text": "Lumber and river-crossing town with a small arena."},
-    {"id": "eastmere", "name": "Eastmere", "c": 17, "r": 6, "text": "Hot-spring village."},
-    {"id": "alderbridge", "name": "Alderbridge", "c": 17, "r": 0, "text": "Coastal city of arts, commerce and fishing."}
+    {"id": "dunmarrow", "name": "Dunmarrow", "label": [30, 22, "start"], "c": 16, "r": 14, "text": "Quarry and craft town, home of Dunmarrow's Best."},
+    {"id": "blackbriar", "name": "Blackbriar", "label": [30, 0, "start"], "c": 16, "r": 13, "text": "Small north-road settlement with an unsavoury name."},
+    {"id": "briarglen", "name": "Briar Glen", "label": [-30, -14, "end"], "c": 16, "r": 6, "text": "Merchant town and freight hub."},
+    {"id": "willowford", "name": "Willowford", "label": [0, -26], "c": 7, "r": 14, "text": "Lumber and river-crossing town with a small arena."},
+    {"id": "eastmere", "name": "Eastmere", "label": [0, -12], "c": 25, "r": 13, "text": "Hot-spring village."},
+    {"id": "alderbridge", "name": "Alderbridge", "label": [0, -34], "c": 33, "r": 2, "text": "Coastal city of arts, commerce and fishing."}
   ],
   "landmarks": [
-    {"name": "High Spur", "c": 8, "r": 8, "text": "Varkhess's mountain. The accord holds: nobody hunts here."},
-    {"name": "Harrowdeep House", "c": 17, "r": 8, "text": "Manor on the south road."}
+    {"name": "High Spur", "label": [0, 38], "c": 13, "r": 17, "text": "Varkhess's mountain. The accord holds: nobody hunts here."},
+    {"id": "harrowdeep", "name": "Harrowdeep House", "label": [26, 6, "start"], "c": 23, "r": 17, "text": "Manor on the south road."}
   ],
-  "start": "dunmarrow", "startHour": 8, "sight": 4, "hillSight": 1,
-  "chaseRange": 3, "restAfterBattle": 36, "growEveryDays": 12, "growMax": 3, "waitHours": 12, "lingerCap": 12,
+  "regions": [{"name": "Seluva", "x": 830, "y": 955}],
+  "scaleBar": {"x": 1330, "y": 985, "w": 165, "text": "1 day by road"},
+  "start": "dunmarrow", "startHour": 8, "sight": 6, "hillSight": 2,
+  "chaseRange": 5, "restAfterBattle": 36, "growEveryDays": 12, "growMax": 3, "waitHours": 12, "lingerCap": 16,
   "speed": {"hobgoblins": 0.8, "sellswords": 0.9, "wolves": 1.15, "beasts": 0.7},
   "territorial": ["beasts"],
   "lairs": [
-    {"id": "thornwall", "name": "Ruined tower", "band": "hobgoblins", "c": 15, "r": 5, "radius": 4, "max": 2, "respawnDays": 9, "size": [3, 5], "text": "Thornwall hobgoblins hold a ruined tower in the eastern hills."},
-    {"id": "deserters", "name": "Deserters' camp", "band": "sellswords", "c": 11, "r": 3, "radius": 4, "max": 2, "respawnDays": 9, "size": [3, 5], "text": "Sellswords with no contract, living off the north road."},
-    {"id": "wolfden", "name": "Wolf den", "band": "wolves", "c": 6, "r": 4, "radius": 4, "max": 2, "respawnDays": 6, "size": [2, 4], "text": "Wolves in the woods north of Willowford."},
-    {"id": "southwoods", "name": "South woods", "band": "beasts", "c": 13, "r": 9, "radius": 3, "max": 2, "respawnDays": 9, "size": [3, 5], "text": "Bears, boars and worse in the woods south of the river."},
-    {"id": "seluva", "name": "Seluva edge", "band": "beasts", "c": 9, "r": 10, "radius": 3, "max": 1, "respawnDays": 12, "size": [4, 6], "text": "Where the forest turns to jungle."}
+    {"id": "thornwall", "name": "Ruined tower", "band": "hobgoblins", "c": 31, "r": 10, "radius": 6, "max": 2, "respawnDays": 9, "size": [3, 5], "text": "Thornwall hobgoblins hold a ruined tower in the eastern hills."},
+    {"id": "deserters", "name": "Deserters' camp", "band": "sellswords", "c": 20, "r": 9, "radius": 6, "max": 2, "respawnDays": 9, "size": [3, 5], "text": "Sellswords with no contract, living off the north road."},
+    {"id": "wolfden", "name": "Wolf den", "band": "wolves", "c": 11, "r": 9, "radius": 6, "max": 2, "respawnDays": 6, "size": [2, 4], "text": "Wolves in the woods north of Willowford."},
+    {"id": "southwoods", "name": "South woods", "band": "beasts", "c": 20, "r": 19, "radius": 5, "max": 2, "respawnDays": 9, "size": [3, 5], "text": "Bears, boars and worse in the woods south of the river."},
+    {"id": "seluva", "name": "Seluva edge", "band": "beasts", "c": 16, "r": 21, "radius": 5, "max": 1, "respawnDays": 12, "size": [4, 6], "text": "Where the forest turns to jungle."}
   ],
   "biomes": {
     "plains": {"forestBlobs": [1, 2], "hillBlobs": [1, 3], "swampBlobs": [0, 1], "brushBlobs": [2, 4], "mountainBlobs": [0, 0]},
@@ -158,40 +176,25 @@ world = {
     "river": {"swampBlobs": [2, 4], "swampBlobSize": [3, 5], "forestBlobs": [1, 3], "mountainBlobs": [0, 0]}
   }
 }
-TOWNS.update({t['id']: (t['c'], t['r']) for t in world['towns']})
-fixed = {}   # calibrated road hexes: hours
+TOWNS.update({t['id']: (t['c'], t['r']) for t in world['towns'] + world['landmarks'] if 'id' in t})
+fixed = {}   # road hexes on a leg: hours
 for a, b, total in LEGS:
-    path = path_to(dijkstra(base_cost, TOWNS[a]), TOWNS[b])
-    open_ = [h for h in path if GRID[h[1]][h[0]] != 'T']
+    path = path_to(dijkstra(lambda c, r: base_cost(c, r) if (c, r) in roads or GRID[r][c] in 'TH' else None, TOWNS[a]), TOWNS[b])
+    open_ = [h for h in path if GRID[h[1]][h[0]] not in 'TH']
     left = total - TOWN_HOURS * (len(path) - len(open_))
     for i, h in enumerate(open_):  # spread the hours evenly, whole hours only
         fixed[h] = round(left * (i + 1) / len(open_)) - round(left * i / len(open_))
-scale = {h: v / ROAD_BASE for h, v in fixed.items()}
-def local_scale(c, r):
-    d = min(hexdist((c, r), h) for h in scale)
-    near = [scale[h] for h in scale if hexdist((c, r), h) == d]
-    return sum(near) / len(near)
-hours = []
-for r in range(ROWS):
-    row = []
-    for c in range(COLS):
-        b = base_cost(c, r)
-        if b is None: row.append(None)
-        elif GRID[r][c] == 'T': row.append(TOWN_HOURS)
-        elif (c, r) in fixed: row.append(fixed[(c, r)])
-        else:
-            k = local_scale(c, r)
-            row.append(max(1, round((ROAD_BASE if (c, r) in roads else BASE[GRID[r][c]]) * k)))
-    hours.append(row)
+        assert 5 <= fixed[h] <= 7, f'{a} - {b}: {fixed[h]} h on one road hex is off the map scale'
+hours = [[TOWN_HOURS if GRID[r][c] == 'H' else fixed.get((c, r), base_cost(c, r)) for c in range(COLS)] for r in range(ROWS)]
 world['hours'] = hours
 cost = lambda c, r: hours[r][c]
 for a, b, total in LEGS:
-    there = dijkstra(cost, TOWNS[a])[TOWNS[b]][0]; back = dijkstra(cost, TOWNS[b])[TOWNS[a]][0]
+    there = dijkstra(cost, TOWNS[a])[TOWNS[b]][0]; back = there if b == 'harrowdeep' else dijkstra(cost, TOWNS[b])[TOWNS[a]][0]
     print(f'{a} -> {b}: {there} h, back {back} h (want {total})')
-    assert there == total and back == total, 'a cheaper way round: adjust BASE or the roads'
+    assert there == total and back == total, f'{a} - {b}: a cheaper way round, adjust BASE or the roads'
 home = dijkstra(cost, TOWNS['dunmarrow'])
 # The south bank (Harrowdeep's road, the South woods, the Seluva edge) is reachable only over the bridge.
-south = (13, 9)
+south = (20, 19)
 assert south in home, 'the south bank should be reachable over the bridge'
 BLOCKED_ALL = river_edges([])
 saved = set(BLOCKED); BLOCKED.clear(); BLOCKED.update(BLOCKED_ALL)
@@ -204,7 +207,7 @@ print('roads', len(roads), 'river', len(river))
 
 if '--preview' in sys.argv:
     from PIL import Image, ImageDraw
-    im = Image.open('assets/world/region.jpg').convert('RGBA'); ov = Image.new('RGBA', im.size); d = ImageDraw.Draw(ov)
+    im = Image.open('assets/world/region.webp').convert('RGBA').resize((WIDTH, HEIGHT)); ov = Image.new('RGBA', im.size); d = ImageDraw.Draw(ov)
     col = {'M': (120, 120, 120, 110), '~': (0, 60, 200, 90), 'h': (180, 140, 60, 110), 'f': (0, 120, 0, 90), 'j': (0, 200, 120, 90), '.': (255, 255, 120, 70), 'T': (255, 0, 0, 140), 'H': (255, 0, 255, 140)}
     for c in range(COLS):
         for r in range(ROWS):
@@ -212,7 +215,7 @@ if '--preview' in sys.argv:
             fill = col[GRID[r][c]]
             if (c, r) in river: fill = (0, 200, 255, 150)
             d.polygon(pts, fill=fill, outline=(255, 255, 255, 120))
-            if (c, r) in roads: d.ellipse([x - 8, y - 8, x + 8, y + 8], fill=(255, 220, 120, 230))
+            if (c, r) in roads: d.ellipse([x - 5, y - 5, x + 5, y + 5], fill=(255, 220, 120, 230))
     for l in world['lairs']:
         x, y = center(l['c'], l['r']); d.rectangle([x - 10, y - 10, x + 10, y + 10], fill=(0, 0, 0, 230))
     Image.alpha_composite(im, ov).convert('RGB').save(sys.argv[sys.argv.index('--preview') + 1])
