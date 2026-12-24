@@ -429,3 +429,10 @@ details.intro{margin:8px 0}details.intro summary{cursor:pointer;font-weight:700}
 #trio article svg{width:76px;height:76px;flex:none;overflow:hidden;background:radial-gradient(#dfc799,#86704b);border-radius:6px}
 #trio small{display:block;color:#e8d4ad;line-height:1.4}
 #trio>button{display:block;width:100%;margin-top:7px}
+
+/* "New version" message (js/update-check.js) */
+#newVersion{position:fixed;z-index:20;inset-inline:0;bottom:12px;margin-inline:auto;width:min(420px,calc(100vw - 20px));display:flex;align-items:center;gap:8px;padding:10px 12px;border:2px solid #c9a25a;border-radius:10px;background:#2a2119;color:#f1e4c3;box-shadow:0 6px 24px #000a}
+#newVersion[hidden]{display:none}
+#newVersion p{flex:1;margin:0;line-height:1.25}#newVersion b,#newVersion span{display:block}#newVersion span{color:#b9a888;font-size:14px}
+#newVersion button{min-height:44px;padding:0 14px;background:linear-gradient(#3f3020,#2a2016);border:1px solid #7a5c33;color:#f1e4c3}
+#newVersion .now{background:linear-gradient(#b13a2a,#7e2116);border-color:#d0884a;color:#fff6e4}

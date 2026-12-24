@@ -33,6 +33,7 @@ Plain HTML, ES modules and SVG. No build step, no framework, no npm packages in 
 ## Things that break playtesters
 
 - Saves live in localStorage (`dt-campaign-v1`, `dt-match-v1`). A new field on the campaign needs a default in `migrate()` in `js/campaign.js`, or old saves break.
+- Tabs stay open across a merge and keep running the old game until the player reloads (`js/update-check.js` offers it). When you replace or rename an image, leave the old file in place for a release or two, or those tabs show a missing picture.
 - The How to play dialog (`#help` in `index.html`) is tabbed, with short cards and tables. Update it when a rule changes; don't add paragraphs.
 
 ## Canon and art

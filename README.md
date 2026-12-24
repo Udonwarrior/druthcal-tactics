@@ -63,6 +63,10 @@ The map has one scale: a day by wagon is 165 map units of road everywhere, so a 
 
 Rules in `js/world.js`: parties move while the hours pass, at their band's speed; the company sees 6 hexes (8 on hills). A party at least as big as the squad hunts within 5 hexes, a smaller one keeps away, beasts only near their lair, nobody inside a town. Contact starts a battle with that party's own lineup, on a battlefield tuned by the hex's biome (`biomes` → `rules.map` overrides in `generateMap`). A beaten party is removed; survivors of a lost or fled battle rest 36 hours. Lairs refill every 6 to 12 days and parties grow +1 every 12 days (max +3). Wait passes 12 hours. Hiring and selling only in towns; resting a day in town heals injuries as one battle would. The map pans and zooms with the battlefield's camera (`js/battlefield-camera.js`). Saves from the first map (`world.v` 1) are moved over by `toScaleMap`: company to its nearest town, parties to their lairs, extra time on a contract.
 
+## New version message
+
+`js/update-check.js` compares the code and data files the page loaded with what the site serves now: soon after loading, on coming back to the tab, and every 5 minutes. If any differ, a bar offers a reload. It only shows on the map, in a town or in camp, never during a battle. There is no version number to bump. Image-only changes don't trigger it.
+
 ## Line of sight
 
 Ranged attacks (`isRangedAttack`: a ranged weapon's skill with range over 1) need a clear line (`sightLine` in `js/game.js`). Each hex on the line counts its ground height plus the terrain's `sightHeight` (forest and rock 1, mountain 3; other `blocksSight` terrain 1); a hex on the line that stands higher than both the shooter's and the target's hex blocks the shot. Lines that run along hex edges are tried both ways and the clearer one counts. Fighters on the line don't block, they give "Obstructed" (−25). With a skill picked, the board shows each target's hit chance (green 70%+, amber 40%+, red below) and greys out enemies in range but out of sight; tapping one shows the line and what blocks it. Sim after the change: classic 69%, hobgoblins 69%, sellswords 65%.
