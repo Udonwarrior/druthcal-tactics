@@ -205,10 +205,7 @@ aside{grid-area:side;display:flex;flex-direction:column;gap:10px;padding:10px;ma
 .xp{height:6px;border-radius:3px;background:#0003;overflow:hidden;margin:3px 0 1px}.xp i{display:block;height:100%;background:var(--gold)}
 .cstats{display:flex;flex-wrap:wrap;gap:0 12px;font-size:13px;color:var(--mute)}.cstats b{color:var(--ink)}.cstats .low,.cstats .low b{color:#e0604f}
 .injs{list-style:none;margin:0;padding:0;font-size:13px}
-.lvl p{font-size:14px;margin-bottom:4px}
-.lvl.perks div{display:grid;gap:6px}.lvl.perks button{min-height:44px;height:auto;padding:6px 10px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:0}
-.lvl.perks button span{font-weight:400;font-size:13px;color:var(--mute)}
-.hero .traits{margin:0}.trait.perk{border-color:var(--gold)}.trait.off{opacity:.45;text-decoration:line-through}.lvl div{display:flex;flex-wrap:wrap;gap:6px}.lvl button{min-height:36px;padding:0 10px;font-size:14px;border-color:var(--gold)}
+.hero .traits{margin:0}.trait.perk{border-color:var(--gold)}.trait.off{opacity:.45;text-decoration:line-through}
 .anote{font-size:13px;color:var(--mute)}
 .stash ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px;padding:0;font-size:14px}
 .stash li{border:1px solid var(--line);border-radius:14px;padding:2px 10px}
@@ -436,3 +433,23 @@ details.intro{margin:8px 0}details.intro summary{cursor:pointer;font-weight:700}
 #newVersion p{flex:1;margin:0;line-height:1.25}#newVersion b,#newVersion span{display:block}#newVersion span{color:#b9a888;font-size:14px}
 #newVersion button{min-height:44px;padding:0 14px;background:linear-gradient(#3f3020,#2a2016);border:1px solid #7a5c33;color:#f1e4c3}
 #newVersion .now{background:linear-gradient(#b13a2a,#7e2116);border-color:#d0884a;color:#fff6e4}
+
+/* Level up: solid gold is used for nothing else, so it reads as "tap me" next to the red and plain buttons. */
+button.lvlBtn,.wcard button.lvlBtn{display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(#f6cf5a,#d79a1c);border:1px solid #8a5f10;color:#2a1b05;font-weight:800;box-shadow:0 0 0 2px #f6cf5a66}
+button.lvlBtn[hidden]{display:none}
+.lvlBtn svg{width:16px;height:16px;flex:none}
+.hero .lvlBtn{min-height:48px;font-size:17px}
+.lvlBtn.all{width:100%;min-height:52px;font-size:18px;margin:0 0 12px}
+#resultLevel{flex:1 0 100%;min-height:52px;font-size:18px}
+#level{position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:16px;z-index:7;overflow-y:auto}
+#level[hidden]{display:none}
+#level .card{width:min(440px,100%);max-width:none;padding:20px;border:2px solid var(--gold)}
+#levelWho{display:flex;align-items:center;gap:14px;text-align:left}
+#levelWho .pt{width:80px;height:80px}
+#levelWho h2{font:700 26px/1.1 Cinzel,serif;margin:0 0 4px;outline:none}#levelWho p{margin:0;color:var(--mute)}
+#levelAsk{font:700 18px/1.2 "Alegreya Sans",sans-serif;margin:16px 0 8px;text-align:left}
+#levelPicks{display:grid;gap:10px;margin-bottom:10px}
+#levelPicks button{min-height:64px;padding:10px 14px;text-align:left;border:2px solid var(--gold);display:flex;flex-direction:column;justify-content:center;gap:2px}
+#levelPicks button>b{font-size:18px}#levelPicks button>span{font-weight:400;color:var(--mute)}#levelPicks span b{color:var(--ink)}
+@media(hover:hover){#levelPicks button:hover{background:light-dark(#f6e7b8,#3a3220)}}
+#level .link{min-height:44px}
