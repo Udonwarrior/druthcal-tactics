@@ -7,6 +7,7 @@ import * as G from '../js/game.js';
 import * as K from '../js/campaign.js';
 import * as W from '../js/world.js';
 import * as C from '../js/contracts.js';
+import { partyStrength } from '../js/bands.js';
 import { distance } from '../js/hex.js';
 const get = n => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const D = Object.fromEntries(['rules', 'terrain', 'weapons', 'characters', 'armour', 'traits', 'campaign', 'bands', 'recruits', 'world'].map(k => [k, get(k)]));
@@ -17,6 +18,8 @@ if (process.env.WAGES === '0') Object.assign(D.campaign.upkeep, { heroWage: 0, r
 if (process.env.DEATH === '0') D.campaign.lostOnDefeat = false;
 const N = +process.argv[2] || 30, DAYS = +process.argv[3] || 60, MARKS = [3, 5, 7, 10, 20, 30, 45, 60].filter(d => d <= DAYS);
 let seed = 5000;
+// The AI company takes on parties up to its own strength.
+const fair = (camp, p) => p && partyStrength(D, p) <= K.might(D, camp).field;
 
 function fight(camp, p, at) {
   const o = { ...K.partyBattle(D, camp, p), biome: D.world.biomes[W.biomeAt(D, ...at)] };
@@ -72,16 +75,16 @@ for (let n = 0; n < N; n++) {
       for (;;) { const ok = (camp.market || []).filter(h => camp.gold - h.base.cost >= 3 * (K.wagesPerDay(D, camp) + K.wageOf(D, h))).sort((a, b) => b.base.cost - a.base.cost);
         if (!ok.length || K.squadFull(D, camp) || !K.hire(D, camp, ok[0].id)) break; }
       if (!C.active(camp) && process.env.JOBS !== '0') {
-        const sq = K.active(camp).length, list = C.offers(D, camp, town);
-        const job = list.filter(j => j.type === 'hunt' && j.size <= sq).sort((a, b) => b.pay - a.pay)[0] || list.find(j => j.type === 'escort');
+        const list = C.offers(D, camp, town);
+        const job = list.filter(j => j.type === 'hunt' && fair(camp, w.parties.find(p => p.id === j.party))).sort((a, b) => b.pay - a.pay)[0] || list.find(j => j.type === 'escort');
         if (job) C.accept(D, camp, town, job.id, 25);
       }
-      if (!C.active(camp) && process.env.JOBS !== '0') { W.passTime(D, w, 12, K.active(camp).length); tick(); continue; }
+      if (!C.active(camp) && process.env.JOBS !== '0') { W.passTime(D, w, 12, K.might(D, camp)); tick(); continue; }
     }
     const c = C.active(camp);
     let goal;
     // No contracts (JOBS=0): hunt the nearest party smaller than the squad, wherever it is.
-    const prey = !c && process.env.JOBS === '0' ? w.parties.filter(p => p.lineup.length <= K.active(camp).length).sort((a, b) => distance(a.c, a.r, ...w.pos) - distance(b.c, b.r, ...w.pos))[0] : null;
+    const prey = !c && process.env.JOBS === '0' ? w.parties.filter(p => fair(camp, p)).sort((a, b) => distance(a.c, a.r, ...w.pos) - distance(b.c, b.r, ...w.pos))[0] : null;
     if (prey && W.adjacent(D, prey.c, prey.r, ...w.pos)) { battle(prey, [prey.c, prey.r]); tick(); continue; }
     if (prey) goal = prey;
     else if (!c) goal = D.world.towns.slice().sort((a, b) => distance(a.c, a.r, ...w.pos) - distance(b.c, b.r, ...w.pos))[0];
@@ -92,11 +95,11 @@ for (let n = 0; n < N; n++) {
       goal = p;
     } else goal = D.world.towns.find(t => t.id === (c.type === 'hunt' ? c.town : c.dest));
     const path = W.routeTo(W.routes(D, w), goal.c, goal.r);
-    if (!path.length) { W.passTime(D, w, 6, K.active(camp).length); tick(); continue; }
+    if (!path.length) { W.passTime(D, w, 6, K.might(D, camp)); tick(); continue; }
     const [nc, nr] = path[0], blocker = W.partyAt(w, nc, nr);
     if (blocker) { battle(blocker, [nc, nr]); tick(); continue; }
     w.pos = [nc, nr];
-    const ev = W.passTime(D, w, W.stepHours(D, nc, nr), K.active(camp).length);
+    const ev = W.passTime(D, w, W.stepHours(D, nc, nr), K.might(D, camp));
     tick();
     const hit = ev.find(e => e.type === 'contact');
     if (hit) { battle(hit.party, w.pos); tick(); }

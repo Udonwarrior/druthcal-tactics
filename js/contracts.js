@@ -6,11 +6,11 @@
 // for a few days. Pure functions on the campaign save.
 import { distance } from './hex.js';
 import * as W from './world.js';
-import { bandNoun } from './bands.js';
+import { bandNoun, partyStrength } from './bands.js';
+import { might } from './campaign.js';
 
 const C = D => D.campaign.contracts;
 const pickR = (rand, arr) => arr[Math.floor(rand() * arr.length)];
-const between = (rand, [lo, hi]) => lo + Math.floor(rand() * (hi - lo + 1));
 const townById = (D, id) => D.world.towns.find(t => t.id === id);
 const lairById = (D, id) => D.world.lairs.find(l => l.id === id);
 export const active = camp => camp.world?.contract || null;
@@ -27,21 +27,21 @@ function makeHunt(D, camp, town, rand) {
   if (!lairs.length) return null;
   const free = w.parties.filter(p => lairs.some(l => l.id === p.lair) && !taken.has(p.id) && !p.raiders);
   let p = free.length ? pickR(rand, free) : null;
-  if (!p) { const l = pickR(rand, lairs); p = W.spawn(D, w, l, rand); }
+  if (!p) { const l = pickR(rand, lairs); p = W.spawn(D, w, l, rand, might(D, camp).full); }
   const lair = lairById(D, p.lair);
   return { id: `c${w.nextJob = (w.nextJob || 0) + 1}`, type: 'hunt', town: town.id, party: p.id, band: p.band, size: p.lineup.length,
-    lair: lair.name, pay: H.base + H.perEnemy * p.lineup.length, hours: H.days * 24 };
+    lair: lair.name, pay: Math.round(H.base + H.perStrength * partyStrength(D, p)), hours: H.days * 24 };
 }
 
-// An escort: a wagon to another town within reach. Pay grows with the road's length.
+// An escort: a wagon to another town within reach. Pay grows with the road's length and with how strong the raiders will be.
 function makeEscort(D, camp, town, rand) {
   const w = camp.world, E = C(D).escort, rt = W.routes(D, w, [town.c, town.r]);
   const dests = D.world.towns.filter(t => t.id !== town.id).map(t => ({ t, n: rt.get(`${t.c},${t.r}`) }))
     .filter(x => x.n && x.n.hours >= E.minHours && x.n.hours <= E.maxHours);
   if (!dests.length) return null;
-  const { t, n } = pickR(rand, dests);
+  const { t, n } = pickR(rand, dests), [lo, hi] = D.bands.match.raiders, raiders = (lo + hi) / 2;
   return { id: `c${w.nextJob = (w.nextJob || 0) + 1}`, type: 'escort', town: town.id, dest: t.id, roadHours: n.hours,
-    pay: Math.round(E.base + E.perHour * n.hours), hours: Math.ceil(n.hours * E.slack + E.extraHours) };
+    pay: Math.round(E.base + E.perHour * n.hours + E.perStrength * might(D, camp).full * raiders), hours: Math.ceil(n.hours * E.slack + E.extraHours) };
 }
 
 // The town's board. New offers every refreshDays; none while the town remembers a failed job.
@@ -91,11 +91,7 @@ function placeRaiders(D, camp, c, rand) {
   const lairs = D.world.lairs.filter(l => E.raiderBands.includes(l.band))
     .sort((a, b) => distance(a.c, a.r, spot[0], spot[1]) - distance(b.c, b.r, spot[0], spot[1]));
   if (!lairs.length) return null;
-  const p = W.spawn(D, w, lairs[0], rand);
-  const squad = camp.roster.filter(h => !h.dead && !h.bench).length || 1;
-  // Topped up to the squad's size or a little more, so they hunt the wagon rather than shy away from it.
-  const want = squad + between(rand, E.raiderExtra), pool = p.lineup.filter(id => !D.characters.enemies.find(e => e.id === id)?.leader);
-  while (p.lineup.length < want && pool.length) p.lineup.push(pickR(rand, pool));
+  const p = W.spawn(D, w, lairs[0], rand, might(D, camp).full, D.bands.match.raiders);
   p.c = spot[0]; p.r = spot[1]; p.raiders = c.id; p.target = [spot[0], spot[1]];
   return p.id;
 }

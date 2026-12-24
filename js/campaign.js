@@ -1,5 +1,6 @@
-import { rng, pickBand, rollLineup } from './bands.js';
-import { newWorld, day, toScaleMap } from './world.js';
+import { rng, pickBand, rollParty, fieldParty } from './bands.js';
+import { teamStrength } from './strength.js';
+import { newWorld, day, toScaleMap, targetFor } from './world.js';
 
 // Campaign: a persistent roster that carries XP, level boosts, injuries and gear between battles.
 // Pure functions on plain JSON, so the state can live in localStorage.
@@ -30,7 +31,7 @@ export function startCampaign(D, rand = Math.random, draft = startDraft(D, rand)
   const camp = newCampaign(D, draft);
   camp.gold = D.campaign.gold.start;
   restock(D, camp, rand);
-  if (D.world) { camp.world = newWorld(D, rand); startUpkeep(D, camp); }
+  if (D.world) { camp.world = newWorld(D, rand, might(D, camp).full); startUpkeep(D, camp); }
   return camp;
 }
 
@@ -124,7 +125,7 @@ export function migrate(camp, D) {
   camp.seed ||= 1 + Math.floor(Math.random() * 1e9);
   if (D && camp.gold === undefined) { camp.gold = D.campaign.gold.start; restock(D, camp); }
   // Campaigns from before the world map start on it at Dunmarrow.
-  if (D?.world && !camp.world) camp.world = newWorld(D);
+  if (D?.world && !camp.world) camp.world = newWorld(D, Math.random, might(D, camp).full);
   // Campaigns from before the map was redrawn to scale (2026-12-24) move onto its hexes.
   if (D?.world) toScaleMap(D, camp.world);
   // Campaigns from before wages and food: a full larder, and pay starts from today.
@@ -204,32 +205,26 @@ export function heroTemplate(D, camp, h) {
   return t;
 }
 
-// Enemy skill grows with every battle the company has fought: from skillStart (below zero, so a new company of three
-// meets greener foes) by skillPerBattle, up to skillCap.
-export function skillBonus(D, camp) {
-  const S = D.campaign.scaling;
-  return Math.min(S.skillCap, (S.skillStart || 0) + camp.battle * S.skillPerBattle);
+// The company's hidden strength (js/strength.js): the squad as it would fight now (decides who dares to hunt it), and
+// the best full squad it could field (decides how strong new enemy parties are, so benching heroes doesn't fool them).
+export function might(D, camp) {
+  const all = living(camp), of = list => teamStrength(D, list.map(h => heroTemplate(D, camp, h)));
+  const best = all.map(h => [h, of([h])]).sort((a, b) => b[1] - a[1]).slice(0, D.campaign.gold.squadMax);
+  return { field: of(active(camp)), full: best.reduce((n, [, v]) => n + v, 0) };
 }
 export function battleOptions(D, camp) {
-  const n = camp.battle, bonus = skillBonus(D, camp);
+  const n = camp.battle;
   // The foe for battle n is fixed by the campaign seed, so the camp can scout it before the fight.
   const rand = rng(camp.seed + 7919 * (n + 1)), band = pickBand(D, rand);
-  // How many: a random count from this battle's range ("enemyCount", the last range repeats).
-  const R = D.campaign.enemyCount, size = between(rand, R[Math.min(n, R.length - 1)]);
-  const enemies = rollLineup(D, band, size, rand);
-  enemies.forEach(e => { e.melee += bonus; e.ranged += bonus; });
-  return { mode: 'campaign', band, bonus, squad: active(camp).map(h => heroTemplate(D, camp, h)), enemies };
+  const [lo, hi] = D.bands.match.campaign, party = rollParty(D, band, targetFor(D, might(D, camp).full, lo + rand() * (hi - lo)), rand);
+  return { mode: 'campaign', band, level: party.level, squad: active(camp).map(h => heroTemplate(D, camp, h)), enemies: fieldParty(D, party) };
 }
 
-// A world-map battle: that party's own fighters (skill still grows with battles fought), on the ground where you met.
+// A world-map battle: that party's own fighters, on the ground where you met.
 export function partyBattle(D, camp, party) {
-  const bonus = skillBonus(D, camp);
-  const tpl = id => D.characters.enemies.find(e => e.id === id);
-  const enemies = party.lineup.map(id => ({ ...tpl(id) })).filter(e => e.id);
-  enemies.forEach(e => { e.melee += bonus; e.ranged += bonus; });
   const morale = startMorale(D, camp);
   const squad = active(camp).map(h => ({ ...heroTemplate(D, camp, h), ...(morale !== undefined ? { startMorale: morale } : {}) }));
-  return { mode: 'campaign', band: party.band, bonus, squad, enemies, troubled: morale !== undefined };
+  return { mode: 'campaign', band: party.band, level: party.level || 0, squad, enemies: fieldParty(D, party), troubled: morale !== undefined };
 }
 
 // Resting a day in a town: each injury heals as if a battle had passed.
@@ -377,7 +372,7 @@ export function settle(D, camp, s, rand = Math.random) {
     const fell = !u.alive && !u.fled;
     line.fell = fell;
     // Fleeing the field earns nothing. Otherwise: XP per kill, plus a share for the win or the loss.
-    line.xp = ran ? 0 : (u.kills || 0) * C.xp.kill + (u.fled ? C.xp.fled : won ? C.xp.win : C.xp.loss);
+    line.xp = ran ? 0 : Math.round((u.killWorth ?? u.kills ?? 0) * C.xp.kill) + (u.fled ? C.xp.fled : won ? C.xp.win : C.xp.loss);
     // Whoever falls where the enemy keeps the field is left there for good: after fleeing always,
     // after an outright defeat when lostOnDefeat is on. Their gear goes with them.
     if (fell && !won && (ran || C.lostOnDefeat)) {
@@ -410,10 +405,10 @@ export function settle(D, camp, s, rand = Math.random) {
       camp.stash.push(key); rep.loot.push(key);
     }
   }
-  // Pay: a win earns gold for the fight and for every enemy in it. Then new recruits turn up at camp.
+  // Pay: a win earns gold for the fight and for every enemy in it, tougher ones more. Then new recruits turn up at camp.
   rep.gold = 0;
   if (won && D.campaign.gold) {
-    rep.gold = D.campaign.gold.perWin + D.campaign.gold.perEnemy * s.units.filter(u => u.side === 'enemy').length;
+    rep.gold = D.campaign.gold.perWin + Math.round(D.campaign.gold.perStrength * s.units.filter(u => u.side === 'enemy').reduce((n, u) => n + (u.worth ?? 1), 0));
     camp.gold = (camp.gold || 0) + rep.gold;
   }
   if (D.recruits) restock(D, camp, rand);

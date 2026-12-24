@@ -162,11 +162,11 @@ world = {
   "speed": {"hobgoblins": 0.8, "sellswords": 0.9, "wolves": 1.15, "beasts": 0.7},
   "territorial": ["beasts"],
   "lairs": [
-    {"id": "thornwall", "name": "Ruined tower", "band": "hobgoblins", "c": 31, "r": 10, "radius": 6, "max": 2, "respawnDays": 9, "size": [3, 5], "text": "Thornwall hobgoblins hold a ruined tower in the eastern hills."},
-    {"id": "deserters", "name": "Deserters' camp", "band": "sellswords", "c": 20, "r": 9, "radius": 6, "max": 2, "respawnDays": 9, "size": [3, 5], "text": "Sellswords with no contract, living off the north road."},
-    {"id": "wolfden", "name": "Wolf den", "band": "wolves", "c": 11, "r": 9, "radius": 6, "max": 2, "respawnDays": 6, "size": [2, 4], "text": "Wolves in the woods north of Willowford."},
-    {"id": "southwoods", "name": "South woods", "band": "beasts", "c": 20, "r": 19, "radius": 5, "max": 2, "respawnDays": 9, "size": [3, 5], "text": "Bears, boars and worse in the woods south of the river."},
-    {"id": "seluva", "name": "Seluva edge", "band": "beasts", "c": 16, "r": 21, "radius": 5, "max": 1, "respawnDays": 12, "size": [4, 6], "text": "Where the forest turns to jungle."}
+    {"id": "thornwall", "name": "Ruined tower", "band": "hobgoblins", "c": 31, "r": 10, "radius": 6, "max": 2, "respawnDays": 9, "text": "Thornwall hobgoblins hold a ruined tower in the eastern hills."},
+    {"id": "deserters", "name": "Deserters' camp", "band": "sellswords", "c": 20, "r": 9, "radius": 6, "max": 2, "respawnDays": 9, "text": "Sellswords with no contract, living off the north road."},
+    {"id": "wolfden", "name": "Wolf den", "band": "wolves", "c": 11, "r": 9, "radius": 6, "max": 2, "respawnDays": 6, "text": "Wolves in the woods north of Willowford."},
+    {"id": "southwoods", "name": "South woods", "band": "beasts", "c": 20, "r": 19, "radius": 5, "max": 2, "respawnDays": 9, "text": "Bears, boars and worse in the woods south of the river."},
+    {"id": "seluva", "name": "Seluva edge", "band": "beasts", "c": 16, "r": 21, "radius": 5, "max": 1, "respawnDays": 12, "text": "Where the forest turns to jungle."}
   ],
   "biomes": {
     "plains": {"forestBlobs": [1, 2], "hillBlobs": [1, 3], "swampBlobs": [0, 1], "brushBlobs": [2, 4], "mountainBlobs": [0, 0]},

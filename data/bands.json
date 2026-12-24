@@ -50,6 +50,20 @@
           "weight": 2,
           "max": 2
         }
+      ],
+      "weak": [
+        {
+          "id": "levy",
+          "weight": 3
+        },
+        {
+          "id": "levyaxe",
+          "weight": 2
+        },
+        {
+          "id": "levybow",
+          "weight": 1
+        }
       ]
     },
     "sellswords": {
@@ -73,6 +87,16 @@
           "weight": 3,
           "max": 2
         }
+      ],
+      "weak": [
+        {
+          "id": "freshblade",
+          "weight": 3
+        },
+        {
+          "id": "freshspear",
+          "weight": 2
+        }
       ]
     },
     "wolves": {
@@ -91,6 +115,20 @@
           "id": "brownwolf",
           "weight": 3,
           "max": 4
+        }
+      ],
+      "weak": [
+        {
+          "id": "youngwolf",
+          "weight": 3
+        },
+        {
+          "id": "greywolf",
+          "weight": 1
+        },
+        {
+          "id": "brownwolf",
+          "weight": 1
         }
       ]
     },
@@ -126,6 +164,16 @@
           "weight": 2,
           "max": 2
         }
+      ],
+      "weak": [
+        {
+          "id": "youngboar",
+          "weight": 2
+        },
+        {
+          "id": "youngbadger",
+          "weight": 2
+        }
       ]
     },
     "unyielding": {
@@ -152,8 +200,99 @@
       "opponentCount": 3
     }
   },
-  "quickCount": [
-    3,
-    5
-  ]
+  "match": {
+    "scale": 0.527,
+    "spread": 1.5,
+    "rangedFactor": 1.7,
+    "beastFactor": 1,
+    "floor": 1.8,
+    "tolerance": 0.08,
+    "tries": 12,
+    "groups": {
+      "few": {
+        "chance": 2,
+        "size": [
+          3,
+          4
+        ],
+        "weak": [
+          0,
+          0.7
+        ],
+        "maxLevel": 10,
+        "mayFallShort": true
+      },
+      "band": {
+        "chance": 3,
+        "size": [
+          5,
+          6
+        ],
+        "weak": [
+          0,
+          0.6
+        ],
+        "maxLevel": 10
+      },
+      "company": {
+        "chance": 3,
+        "size": [
+          7,
+          8
+        ],
+        "weak": [
+          0,
+          0.6
+        ],
+        "maxLevel": 10
+      },
+      "horde": {
+        "chance": 2,
+        "size": [
+          9,
+          12
+        ],
+        "weak": [
+          0.85,
+          1
+        ],
+        "maxLevel": 4
+      }
+    },
+    "perLevel": {
+      "hp": 3,
+      "melee": 2,
+      "ranged": 2,
+      "meleeDef": 1,
+      "rangedDef": 1,
+      "resolve": 2
+    },
+    "world": [
+      0.5,
+      1.0
+    ],
+    "dangerChance": 0.15,
+    "danger": [
+      1.1,
+      1.35
+    ],
+    "perGrow": 0.05,
+    "raiders": [
+      0.65,
+      0.85
+    ],
+    "campaign": [
+      0.55,
+      0.95
+    ],
+    "quick": [
+      0.65,
+      0.9
+    ],
+    "quickSquad": [
+      5,
+      8
+    ],
+    "huntFrom": 0.7
+  }
 }

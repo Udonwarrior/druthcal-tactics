@@ -1,9 +1,9 @@
 // World map (data/world.json): Tim's regional map with a hex grid over it. The company travels hex by hex; every
 // step costs hours, and while the hours pass the roaming enemy parties move too. Parties are only seen within sight
-// range. A party strong enough to fight hunts the company when it comes close; a weaker one keeps away. Walking into
+// range. A party strong enough to fight (js/strength.js) hunts the company when it comes close; a weaker one keeps away. Walking into
 // a party, or being caught by one, starts a battle with exactly that party's fighters. Pure functions on plain JSON.
 import { key, neighbors, distance } from './hex.js';
-import { rollLineup } from './bands.js';
+import { rollParty, partyStrength } from './bands.js';
 
 const W = D => D.world;
 const cache = new WeakMap();
@@ -67,20 +67,22 @@ export const partyAt = (w, c, r) => w.parties.find(p => p.c === c && p.r === r) 
 export const inTown = (D, w) => !!townAt(D, ...w.pos);
 
 // ---------- parties ----------
-export function spawn(D, w, lair, rand) {
+// New parties are matched to the company: its strength (full: the best squad it could field) times a ratio, never less
+// than a few weak fighters. Ratios are in bands.json "match".
+export const targetFor = (D, full, ratio) => Math.max(D.bands.match.floor, full * ratio);
+export function spawn(D, w, lair, rand, full, range) {
   const grow = Math.min(W(D).growMax, Math.floor((dayOf(w) - 1) / W(D).growEveryDays));
-  const [lo, hi] = lair.size, size = lo + Math.floor(rand() * (hi - lo + 1)) + grow;
-  // rollLineup applies the band's size adjustment, so a party's size is what the player will face.
-  const lineup = rollLineup(D, lair.band, size, rand).map(t => t.id);
-  const p = { id: w.nextId++, lair: lair.id, band: lair.band, lineup, c: lair.c, r: lair.r, budget: 0, rest: 0, target: null };
+  const M = D.bands.match, [lo, hi] = range || (rand() < M.dangerChance ? M.danger : M.world);
+  const { lineup, level } = rollParty(D, lair.band, targetFor(D, full, lo + rand() * (hi - lo) + (range ? 0 : grow * M.perGrow)), rand);
+  const p = { id: w.nextId++, lair: lair.id, band: lair.band, lineup, level, c: lair.c, r: lair.r, budget: 0, rest: 0, target: null };
   w.parties.push(p);
   return p;
 }
 
-export function newWorld(D, rand = Math.random) {
+export function newWorld(D, rand, full) {
   const home = W(D).towns.find(t => t.id === W(D).start);
   const w = { v: 2, hour: W(D).startHour, pos: [home.c, home.r], parties: [], nextId: 1, spawned: {}, restockDay: 1, visited: [home.id] };
-  for (const l of W(D).lairs) { spawn(D, w, l, rand); w.spawned[l.id] = 1; }
+  for (const l of W(D).lairs) { spawn(D, w, l, rand, full); w.spawned[l.id] = 1; }
   return w;
 }
 
@@ -135,7 +137,8 @@ function nextStep(D, w, p, mode, rand) {
   return randomStep(D, w, p, rand, (c, r) => distance(c, r, tc, tr) < distance(p.c, p.r, tc, tr)) || randomStep(D, w, p, rand, () => true);
 }
 
-// How a party behaves toward the company: hunt it if they are at least as many as the squad, keep clear if fewer.
+// How a party behaves toward the company: hunt it if they are strong enough to fancy their chances, keep clear if not.
+// squad: the strength it fields now (campaign.js might().field). Raiders on a contract always hunt.
 // Territorial bands (beasts) only hunt near their lair. Nobody attacks a company inside a town.
 export function attitude(D, w, p, squad) {
   if (p.rest > 0) return 'rest';
@@ -145,19 +148,20 @@ export function attitude(D, w, p, squad) {
     const lair = W(D).lairs.find(l => l.id === p.lair);
     if (distance(w.pos[0], w.pos[1], lair.c, lair.r) > lair.radius) return 'wander';
   }
-  return p.lineup.length >= squad ? 'chase' : 'flee';
+  return p.raiders || partyStrength(D, p) >= squad * D.bands.match.huntFrom ? 'chase' : 'flee';
 }
 
 // Let hours pass, one hour at a time. Returns events: {type:'contact', party} when a hunting party catches the
 // company (the caller starts the battle), {type:'seen', party} when a party comes into view (travel stops).
-export function passTime(D, w, hours, squad, rand = Math.random) {
+// might: { field, full } from campaign.js.
+export function passTime(D, w, hours, might, rand = Math.random) {
   const ev = [];
   const seenBefore = new Set(visibleParties(D, w).map(p => p.id));
   for (let h = 0; h < hours; h++) {
     w.hour++;
     for (const p of w.parties) {
       if (p.rest > 0) { p.rest--; continue; }
-      const mode = attitude(D, w, p, squad);
+      const mode = attitude(D, w, p, might.field);
       p.budget += W(D).speed[p.band] ?? 1;
       for (let guard = 0; guard < 3; guard++) {
         const step = nextStep(D, w, p, mode, rand);
@@ -171,7 +175,7 @@ export function passTime(D, w, hours, squad, rand = Math.random) {
     // New parties gather at lairs over the days.
     for (const l of W(D).lairs) {
       const alive = w.parties.filter(p => p.lair === l.id).length, last = w.spawned[l.id] || 1;
-      if (alive < l.max && dayOf(w) - last >= l.respawnDays) { spawn(D, w, l, rand); w.spawned[l.id] = dayOf(w); }
+      if (alive < l.max && dayOf(w) - last >= l.respawnDays) { spawn(D, w, l, rand, might.full); w.spawned[l.id] = dayOf(w); }
     }
     if (ev.length) break;
   }

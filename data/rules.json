@@ -15,6 +15,7 @@
     "cols": 12,
     "rows": 10,
     "blobScale": 1.5,
+    "crowd": { "from": 13, "map": { "cols": 14, "rows": 12, "blobScale": 2 } },
     "start": {
       "gap": [5, 7],
       "maxGap": 9,
@@ -93,5 +94,6 @@
   },
   "matchTargetMinutes": 5,
   "matchMaxMinutes": 7,
+  "matchFighters": 11,
   "initiativeFatigueLoss": 1
 }
