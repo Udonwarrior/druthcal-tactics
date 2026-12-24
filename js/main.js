@@ -137,7 +137,7 @@ function drawBoard() {
   const toks = s.units.map(u => {
     const hero = D.characters.squad.find(h => h.id === u.id);
     const t = hero || (u.sprite || u.token ? u : tpl(u.id)), useSprite = t.sprite && (artMode === 'figures' || !t.token), bust = !useSprite && t.token;
-    if (u.face === undefined) u.face = u.side === 'player' ? 2 : 6;
+    if (u.face === undefined) u.face = startFace(u);
     const tag = useSprite ? nameTag(u, 0, S * 0.62) : nameTag(u, 0, R * 0.42), side = tag.w / 2;
     const common = `
       ${u.leader ? `<text x="${useSprite ? -side - 7 : -S * 0.55}" y="${useSprite ? S * 0.62 + 11 : -11}" text-anchor="middle" font-size="14" fill="#d9a521" stroke="#111" stroke-width="2.5" paint-order="stroke">★</text>` : ''}
@@ -201,10 +201,17 @@ function placeToken(u, c = u.c, r = u.r) {
   if (b) lab.querySelector('.badge text').textContent = b[1];
 }
 // Sprites face where they walk or strike: 0 S, 1 SE, 2 E, 3 NE, 4 N, 5 NW, 6 W, 7 SW.
+const facing = (dx, dy) => ((2 - Math.round(Math.atan2(dy, dx) / (Math.PI / 4))) % 8 + 8) % 8;
+// Sides can start anywhere on the field, so a fighter first looks towards the middle of the enemy side.
+function startFace(u) {
+  const foes = s.units.filter(o => o.side !== u.side).map(o => toPixel(o.c, o.r, S)), [x, y] = toPixel(u.c, u.r, S);
+  const mid = i => foes.reduce((n, p) => n + p[i], 0) / foes.length;
+  return facing(mid(0) - x, mid(1) - y);
+}
 function face(u, c1, r1, c2, r2) {
   const [x1, y1] = toPixel(c1, r1, S), [x2, y2] = toPixel(c2, r2, S);
   if (x1 === x2 && y1 === y2) return;
-  u.face = ((2 - Math.round(Math.atan2(y2 - y1, x2 - x1) / (Math.PI / 4))) % 8 + 8) % 8;
+  u.face = facing(x2 - x1, y2 - y1);
   const spr = $('u' + u.uid)?.querySelector('.spr');
   if (spr) { const c = +spr.dataset.cell; spr.setAttribute('viewBox', `${u.face * c} 0 ${c} ${c}`); }
 }

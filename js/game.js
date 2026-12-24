@@ -1,5 +1,5 @@
 import { key, neighbors, distance, line } from './hex.js';
-import { generateMap, place } from './mapgen.js';
+import { generateMap } from './mapgen.js';
 import { classicLineup } from './bands.js';
 
 // Pure game rules. State is plain JSON so it can be snapshotted and restored.
@@ -18,9 +18,7 @@ export const initiativeOf = (D, u) => Math.max(0, u.initiative - u.weight - Math
 // opts.squad / opts.enemies: character templates to field instead of the defaults (the campaign passes its roster).
 export function newMatch(D, seed, opts = {}) {
   const squad = opts.squad || D.characters.squad, foes = opts.enemies || classicLineup(D);
-  const map = generateMap(seed, D.rules, D.terrain, opts.biome);
-  const pSpots = place(map.rand, map.deploy.player, squad.length, distance);
-  const eSpots = place(map.rand, map.deploy.enemy, foes.length, distance);
+  const map = generateMap(seed, D.rules, D.terrain, opts.biome, { player: squad.length, enemy: foes.length });
   let uid = 0;
   // Body armour sets the armour class and body points; the helmet sets head points. Beasts' hides cover both.
   const mk = (tpl, side, [c, r], ar = D.armour.pieces[tpl.armour], hl = tpl.helmet ? D.armour.pieces[tpl.helmet] : null,
@@ -41,8 +39,8 @@ export function newMatch(D, seed, opts = {}) {
     ...Object.fromEntries(['sprite', 'cell', 'token', 'standIn', 'height'].filter(k => tpl[k] !== undefined).map(k => [k, tpl[k]]))
   });
   const units = [
-    ...squad.map((t, i) => mk(t, 'player', pSpots[i])),
-    ...foes.map((t, i) => mk(t, 'enemy', eSpots[i]))
+    ...squad.map((t, i) => mk(t, 'player', map.starts.player[i])),
+    ...foes.map((t, i) => mk(t, 'enemy', map.starts.enemy[i]))
   ];
   const s = { seed, mode: opts.mode || 'quick', band: opts.band || 'hobgoblins', where: opts.where || null, cols: map.cols, rows: map.rows, tiles: map.tiles, units, round: 0, order: [], turn: 0, elapsed: 0, result: null, pending: [] };
   startRound(D, s);
